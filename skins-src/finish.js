@@ -11,6 +11,7 @@
 //   stamp   Rubber Stamp  a rubber-stamp impression on card: ink squeezed to the edges, mottled, salted by the paper
 //   gem     Folded Paper  a hexagon folded from kami: mountain creases to the corners, the edges hemmed under
 //   wood    Woodgrain     a dyed sycamore tile: flat-sawn figure, end grain drinking the dye at two edges, satin lacquer
+//   bubble  Soap Bubble   a surface bubble of dyed solution: thin-film interference, Fresnel rim, window, meniscus
 defSkins((() => {
   // ---------- geometry ----------
   const X0 = -47, Y0 = -53, BW = 104, BH = 116;    // the sprite box in board units, about the tile centre
@@ -550,6 +551,184 @@ defSkins((() => {
     },
   };
 
+  // ---- Soap Bubble: a surface bubble of dyed soap solution, sitting on the tray like one cell of a bubble raft (they
+  // pack as hexagons). The dome is a soap film a few hundred nanometres thick: light reflected off its top and bottom
+  // faces interferes, so each thickness reflects its own spectrum (computed per wavelength through the CIE observer).
+  // The film drains, thin at the crown (silver, then grey; the odd black-film spot) and thick at the foot, where it
+  // shows the saturated magenta / gold / cyan / green orders; convection marbles the bands into swirls. Seen from
+  // above the foot is at grazing angles, so Fresnel makes the rim the most reflective part. The window shows as a crisp
+  // reflection on the shoulder, and again, smaller and upside down, off the inside of the far wall. Where the film meets
+  // the tray a meniscus (a Plateau border) of liquid bends the light away: a dark ring with a bright thread on its lit
+  // side. The dye pools in the wet footprint: the tile's colour, deeper where the liquid is deeper at the edge.
+  // Picked: the bubble is blown full of smoke (milky cream inside, the colour left in the ring at its foot) and lifts.
+  let TF = null;                                       // film reflectance: linear RGB by thickness (nm) and cos(incidence)
+  const TFN = 300, TFA = 12, TFMAX = 1500, NF = 1.34;
+  function tfInit() {
+    const g = (l, mu, s1, s2) => { const t = (l - mu) / (l < mu ? s1 : s2); return Math.exp(-0.5 * t * t); };
+    const CMF = [];                                     // CIE 1931 observer (Wyman, Sloan & Shirley's fit), 380-780 nm
+    for (let l = 380; l <= 780; l += 8) CMF.push([l, 1.056 * g(l, 599.8, 37.9, 31) + 0.362 * g(l, 442, 16, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2), 0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1), 1.217 * g(l, 437, 11.8, 36) + 0.681 * g(l, 459, 26, 13.8)]);
+    const rgb = (X, Y, Z) => [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z];
+    const Wt = CMF.reduce((a, c) => [a[0] + c[1], a[1] + c[2], a[2] + c[3]], [0, 0, 0]), WR = rgb(...Wt);   // equal-energy white -> white
+    TF = new Float32Array(TFN * TFA * 3);
+    for (let a = 0; a < TFA; a++) {
+      const ci = Math.max(0.03, a / (TFA - 1)), si = Math.sqrt(1 - ci * ci), ct = Math.sqrt(1 - (si / NF) ** 2);
+      const rs = ((ci - NF * ct) / (ci + NF * ct)) ** 2, rp = ((NF * ci - ct) / (NF * ci + ct)) ** 2;
+      for (let k = 0; k < TFN; k++) {
+        const d = k * TFMAX / (TFN - 1); let X = 0, Y = 0, Z = 0;
+        for (const [l, x, y, z] of CMF) {
+          const cd = Math.cos(4 * Math.PI * NF * d * ct / l), Rf = (R0) => 2 * R0 * (1 - cd) / (1 + R0 * R0 - 2 * R0 * cd), R = 0.5 * (Rf(rs) + Rf(rp));   // Airy, both faces air/water
+          X += R * x; Y += R * y; Z += R * z;
+        }
+        const c = rgb(X, Y, Z).map((v, j) => v / WR[j]), Lm = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], o = (a * TFN + k) * 3;
+        for (let j = 0; j < 3; j++) TF[o + j] = Math.max(0, Lm + (c[j] - Lm) * 1.45);   // a little richer than life
+      }
+    }
+  }
+  function film(d, ci, out) {                          // bilinear lookup into TF
+    const fk = clamp(d, 0, TFMAX) / TFMAX * (TFN - 1), k = Math.min(TFN - 2, fk | 0), u = fk - k, fa = sat(ci) * (TFA - 1), a = Math.min(TFA - 2, fa | 0), w = fa - a;
+    for (let j = 0; j < 3; j++) { const o0 = (a * TFN + k) * 3 + j, o1 = o0 + TFN * 3; out[j] = (TF[o0] * (1 - u) + TF[o0 + 3] * u) * (1 - w) + (TF[o1] * (1 - u) + TF[o1 + 3] * u) * w; }
+    return out;
+  }
+  // the room as a bubble sees it: a bright, soft surround (it is lit all round), the tray dim below, the window crisp
+  function benv(rx, ry, rz, crisp) {
+    const hl = Math.hypot(rx, ry) || 1e-6, el = Math.atan2(rz, hl), daz = Math.atan2((rx * LH[1] - ry * LH[0]) / hl, (rx * LH[0] + ry * LH[1]) / hl);
+    const soft = el < 0 ? 0.1 + 0.08 * ss(-0.3, 0, el) : 0.3 + 0.3 * Math.sin(el) + 0.22 * Math.exp(-((daz / 0.9) ** 2));
+    const e = crisp ? 0.012 : 0.07;
+    let win = (1 - ss(0.27 - e, 0.27 + e, Math.abs(daz))) * ss(0.07 - e, 0.07 + e, el) * (1 - ss(0.5 - e, 0.5 + e, el));
+    if (win > 0) win *= (1 - 0.9 * Math.exp(-(((daz + 0.02) / 0.014) ** 2))) * (1 - 0.9 * Math.exp(-(((el - 0.28) / 0.012) ** 2)));
+    return [soft, win];
+  }
+  const BUB = { TA0: 0.68, cream: [0.94, 0.9, 0.82] };
+  U.bubble = {
+    V: 3,
+    model(m, st, v) {
+      if (!TF) tfInit();
+      const n = m.w * m.h, HD = 31, ap = AP + 0.6, nW = vnoise(1501 + v * 13), nT = vnoise(1531 + v * 7), nS = vnoise(1553 + v), r = rng(1571 + v * 3);
+      for (const k of ['TA', 'TK', 'SM', 'SL', 'MA', 'ER', 'EG', 'EB']) m[k] = new Float32Array(n);
+      const TH = new Float32Array(n), DD = new Float32Array(n), OX = new Float32Array(n), OY = new Float32Array(n);
+      // a few eddies in the draining film, set near the foot where the bands are
+      const ed = Array.from({ length: 4 }, () => { const a = r() * 6.28, q = 22 + r() * 12; return [Math.cos(a) * q, Math.sin(a) * q, 6 + r() * 6, (r() < 0.5 ? -1 : 1) * (1.6 + r() * 1.6)]; });
+      const spots = Array.from({ length: 3 }, () => { const a = r() * 6.28, q = r() * 9; return [Math.cos(a) * q - 3, Math.sin(a) * q - 4, 1.2 + r() * 1.6]; });
+      pix(m, (x, y, i, bx, by) => {
+        const sd = sdR(bx, by, AP, 7), d = -sd;
+        m.A[i] = sat(0.5 - sd * m.K * (st ? LIFT.sc : 1)); DD[i] = d;
+        if (d < -3.5) return;
+        if (d < 3.5) { const gx = sdR(bx + 0.05, by, AP, 7) - sd, gy = sdR(bx, by + 0.05, AP, 7) - sd, gl = Math.hypot(gx, gy) || 1; OX[i] = gx / gl; OY[i] = gy / gl; }
+        if (d < -0.2) return;
+        // the dome: a film under a little pressure, nearly a hemisphere over its hexagonal foot
+        let gp = 1; for (let k = 0; k < 6; k++) gp *= Math.max(0, 1 - (bx * SIDE[k][0] + by * SIDE[k][1]) / ap);
+        const z = Math.sqrt(gp); m.Hg[i] = HD * z;
+        // the film's thickness: drained thin at the crown, thick at the foot; the iso-thickness bands warped by convection
+        let ux = bx, uy = by;
+        for (const [ex, ey, er, es] of ed) { const dx = ux - ex, dy = uy - ey, d2 = dx * dx + dy * dy; if (d2 > 9 * er * er) continue; const q = Math.exp(-d2 / (er * er)) * es, c = Math.cos(q), s = Math.sin(q); ux = ex + dx * c - dy * s; uy = ey + dx * s + dy * c; }
+        const wx = ux + 16 * (fbm(nW, ux / 24, uy / 24, 2) - 0.5), wy = uy + 16 * (fbm(nW, ux / 24 + 31, uy / 24 + 7, 2) - 0.5);
+        const sw = fbm(nT, wx / 22, wy / 22, 2), qq = sat(1 - gp + 0.3 * (sw - 0.5) * (0.4 + 0.6 * (1 - gp)));
+        let th = 30 + 640 * Math.pow(qq, 2.7) + 10 * (nS(wx / 6, wy / 6) - 0.5) * (1 - z);
+        for (const [sx, sy, sr] of spots) { const q = Math.hypot(bx - sx, by - sy); th *= 1 - 0.8 * (1 - ss(sr * 0.7, sr, q)); }   // black film: too thin to reflect at all
+        TH[i] = th;
+      });
+      const { NX, NY, NZ } = normals(m), F = [0, 0, 0], F2 = [0, 0, 0];
+      // the inner reflection: the far wall, seen from inside, is a concave mirror: the window comes back small and
+      // upside down, on the side away from the light
+      const ix0 = 24, iy0 = 11;
+      for (let i = 0; i < n; i++) {
+        const d = DD[i]; if (d < -3) continue;
+        const px = i % m.w, py = (i / m.w) | 0, bx = X0 + (px + 0.5) / m.K, by = Y0 + (py + 0.5) / m.K, a = m.A[i];
+        // the meniscus: a wedge of liquid round the foot. It refracts the dark tray (a dark ring) and its outer slope,
+        // facing up and out, catches a fine thread of window light on the lit side; the far side gets a little through
+        const ok = OX[i] * LH[0] + OY[i] * LH[1];
+        const men = Math.exp(-(((d - 0.5) / 1.25) ** 2));
+        m.MA[i] = 0.5 * men * (st ? 0.75 : 1);
+        let er = 0, eg = 0, eb = 0;
+        const glint = Math.exp(-(((d + 0.55) / 0.42) ** 2)) * ss(0.1, 0.8, ok) * 1.4 + Math.exp(-(((d - 1.6) / 0.5) ** 2)) * ss(0.2, 0.9, -ok) * 0.35;
+        er += glint; eg += glint; eb += glint * 1.02;
+        if (d > -0.2) {
+          const vx = -bx / CAMH, vy = -by / CAMH, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
+          const nx = NX[i], ny = NY[i], nz = NZ[i], vn = Vx * nx + Vy * ny + Vz * nz, rx = 2 * vn * nx - Vx, ry = 2 * vn * ny - Vy, rz = 2 * vn * nz - Vz;
+          film(TH[i], vn, F); const fm = (F[0] + F[1] + F[2]) / 3;
+          const [soft, win] = benv(rx, ry, rz, true);
+          const z = m.Hg[i] / HD, rimW = 0.08 + 0.92 * ss(0.25, 0.8, 1 - z);           // keep the crown (under the letter) quiet
+          const G = 2.2, foot = ss(-0.2, 1.2, d);
+          er += foot * G * (F[0] * soft * rimW + win * (0.65 * F[0] + 0.35 * fm) * 6.2);
+          eg += foot * G * (F[1] * soft * rimW + win * (0.65 * F[1] + 0.35 * fm) * 6.2);
+          eb += foot * G * (F[2] * soft * rimW + win * (0.65 * F[2] + 0.35 * fm) * 6.2);
+          // the inner reflection, off the concave far wall: a small inverted window, film-coloured, dimmer
+          const qx = (bx - ix0) / 0.62, qy = (by - iy0) / 0.62;   // magnified back into the shape of the window seen in the shoulder
+          const qn = Math.hypot(qx, qy) / 38;
+          if (qn < 1) {
+            const nn = n3(qx / 38, qy / 38, Math.sqrt(Math.max(0.02, 1 - qn * qn))), wn = 2 * nn[2] * nn[0], wy2 = 2 * nn[2] * nn[1], wz = 2 * nn[2] * nn[2] - 1;
+            const [, w2] = benv(-wn, -wy2, wz, false);          // inverted
+            if (w2 > 0) { film(TH[i] * 1.1 + 120, 0.8, F2); const f2m = (F2[0] + F2[1] + F2[2]) / 3; for (let q = 0; q < 3; q++) F2[q] = 0.6 * F2[q] + 0.4 * f2m; const k2 = w2 * 1.3 * foot * (1 - ss(0.75, 1, qn)); er += k2 * F2[0] * G; eg += k2 * F2[1] * G; eb += k2 * F2[2] * G; }
+          }
+          // picked: blown full of smoke: optical depth follows the path down through the dome; it scatters the light,
+          // brighter on the lit side, and curls
+          if (st) {
+            const curl = fbm(nS, bx / 10 + 3 * (nW(bx / 22, by / 22) - 0.5), by / 10, 3);
+            m.SM[i] = (1 - Math.exp(-0.105 * m.Hg[i] * (0.7 + 0.6 * curl))) * foot;
+            const nl = nx * LV[0] + ny * LV[1] + nz * LV[2];
+            m.SL[i] = 0.84 + 0.16 * nl + 0.08 * (curl - 0.5);
+          }
+          // the dyed liquid in the footprint, deeper (so darker, Beer-Lambert) towards the meniscus
+          m.TA[i] = a * (BUB.TA0 + 0.16 * (1 - ss(1, 9, d)));
+          m.TK[i] = 1 - ss(0.5, 7, d);
+        }
+        m.ER[i] = er; m.EG[i] = eg; m.EB[i] = eb;
+      }
+      if (st) shadow(m, 6, false, 0.85, 4.5, 0.3, 'bubble' + st);
+      else shadow(m, 0.6, false, 0.8, 0.9, 0.2, 'bubble' + st);
+      // everything but the dye is the same for every colour: pre-blend it once, as premultiplied layers under and over
+      // the dye (shadow under it; smoke, meniscus and the reflected light over it)
+      if (!ENC) encInit();
+      m.LO = new Float32Array(n * 4);                  // over the dye: premultiplied rgb, alpha
+      for (let i = 0; i < n; i++) {
+        let r = 0, g = 0, b = 0, A = 0;
+        const sm = m.SM[i]; if (sm > 0) { const l = m.SL[i], c = BUB.cream; r = c[0] * l * sm; g = c[1] * l * sm; b = c[2] * l * sm; A = sm; }
+        const ma = m.MA[i]; if (ma > 0) { const o = 1 - ma; r = 0.03 * ma + r * o; g = 0.035 * ma + g * o; b = 0.045 * ma + b * o; A = ma + A * o; }
+        const er = enc(m.ER[i]) / 255, eg = enc(m.EG[i]) / 255, eb = enc(m.EB[i]) / 255, ae = Math.max(er, eg, eb);
+        if (ae > 0) { const o = 1 - ae; r = er + r * o; g = eg + g * o; b = eb + b * o; A = ae + A * o; }   // added light: over whatever is beneath
+        const o4 = i * 4; m.LO[o4] = r; m.LO[o4 + 1] = g; m.LO[o4 + 2] = b; m.LO[o4 + 3] = A;
+      }
+      for (const k of ['SM', 'SL', 'MA', 'ER', 'EG', 'EB', 'Hg', 'D', 'S', 'M']) m[k] = null;
+    },
+    compose(m, fill, st) {
+      if (!ENC) encInit();
+      const { w, h, SH, TA, TK, LO } = m, n = w * h, out = new ImageData(w, h), px = out.data;
+      const c0 = rgbOf(fill).map((v) => v / 255), fl = linOf(fill), c1 = fl.map((v) => enc(v ** 1.45 * 0.9) / 255);
+      for (let i = 0, j = 0; i < n; i++, j += 4) {
+        const sh = SH[i], ta = TA[i], la = LO[j + 3];
+        if (sh <= 0.002 && ta <= 0 && la <= 0.002) continue;
+        let r = 0, g = 0, b = 0, A = sh;                                     // the shadow: black under everything
+        if (ta > 0) { const k = TK[i], o = 1 - ta; r = (c0[0] + (c1[0] - c0[0]) * k) * ta; g = (c0[1] + (c1[1] - c0[1]) * k) * ta; b = (c0[2] + (c1[2] - c0[2]) * k) * ta; A = ta + A * o; }
+        if (la > 0) { const o = 1 - la; r = LO[j] + r * o; g = LO[j + 1] + g * o; b = LO[j + 2] + b * o; A = la + A * o; }
+        if (A <= 0.002) continue;
+        px[j] = Math.min(255, r / A * 255); px[j + 1] = Math.min(255, g / A * 255); px[j + 2] = Math.min(255, b / A * 255); px[j + 3] = Math.round(Math.min(1, A) * 255);
+      }
+      return out;
+    },
+  };
+  // what is behind the letter of a resting bubble: the tray, seen through the dyed liquid
+  let TRC = null, TRK = '';
+  function trayRGB() {
+    const tr = document.querySelector('.tray'); if (!tr) return [40, 48, 64];
+    const lt = tr.classList.contains('lighttray'), dk = (() => { try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; } })();
+    const key = tr.className + '|' + tr.style.cssText + dk; if (key === TRK) return TRC;
+    let c = lt ? [236, 231, 218] : [40, 46, 60];
+    if (!tr.classList.contains('mtray')) {
+      try {
+        const cs = getComputedStyle(tr), pick = (s) => { const hx = String(s).match(/#[0-9a-f]{6}/gi); return hx ? rgbOf(hx.length > 1 && dk ? hx[1] : hx[0]) : null; };
+        const a = pick(cs.getPropertyValue('--tray')), b = pick(cs.getPropertyValue('--tray2'));
+        if (a && b) c = a.map((v, k) => (v + b[k]) / 2);
+      } catch (e) {}
+    }
+    TRK = key; TRC = c; return c;
+  }
+  function bubbleBg(fill) { const t = trayRGB(), f = rgbOf(fill), a = BUB.TA0; return '#' + t.map((v, k) => clamp(Math.round(v * (1 - a) + f[k] * a), 0, 255).toString(16).padStart(2, '0')).join(''); }
+  function bubbleInk(t) {
+    if (t.sel) return darkInk;
+    const L = lumL(linOf(bubbleBg(t.fill))), cd = (L + 0.05) / (0.0122 + 0.05), cw = 1.05 / (L + 0.05);
+    return cd >= cw ? darkInk : '#ffffff';
+  }
+
   // =====================================================================================================
   //  CACHES, the hooks, the used-up slot, previews
   // =====================================================================================================
@@ -566,7 +745,7 @@ defSkins((() => {
     const key = id + '|' + st + '|' + v + '|' + fill; let u = SPR.get(key);
     if (u) return u;
     const t0 = performance.now(), I = U[id], m = getMaps(id, st, v, KM);
-    u = bmpURL(compose(m, fillLin(id, fill), { other: I.other(st), mul: I.mul, tint: I.tint }));
+    u = bmpURL(I.compose ? I.compose(m, fill, st) : compose(m, fillLin(id, fill), { other: I.other(st), mul: I.mul, tint: I.tint }));
     SPR.set(key, u); stats.sprites += performance.now() - t0;
     return u;
   }
@@ -593,11 +772,13 @@ defSkins((() => {
     } else {
       g.removeAttribute('data-sflift');
       if (id === 'wire') t.bg = hexOf(linOf(PAPER));
+      if (id === 'bubble') t.bg = bubbleBg(fill);
       queue(id + 'S' + fill + v, () => sprite(id, 1, v % Math.min(U[id].V, 2), fill));
     }
     if (t.n > 1 && H.fill) { const f2c = String(H.fill(t.n - 1)); queue(id + 'N' + f2c + v, () => sprite(id, 0, v, f2c)); }
   }
   function ink(id, t, H) {
+    if (id === 'bubble') return bubbleInk(t);
     if (t.sel && id !== 'wire') return darkInk;
     if (id === 'wire') { const p = fillLin('wire', t.fill), L = lumL(p), k = L > 0.07 ? 0.07 / L : 1; return hexOf(p.map((c) => c * k)); }   // the letters pressed in harder
     if (id === 'stamp') { const lw = String(t.tc).toLowerCase(); return lw === '#fff' || lw === '#ffffff' ? '#f7f1e3' : null; }   // knocked out of the ink: the card shows
@@ -611,6 +792,7 @@ defSkins((() => {
     const K = 2, w = Math.round(BW * K), h = Math.round(BH * K), out = new ImageData(w, h), px = out.data, n1 = vnoise(1301), n2 = vnoise(1307), r = rng(1311);
     const put = (j, rgb, a) => { if (a <= 0.003) return; a = Math.min(1, a); const oa = px[j + 3] / 255, na = a + oa * (1 - a); for (let c = 0; c < 3; c++) px[j + c] = (rgb[c] * a + px[j + c] * oa * (1 - a)) / na; px[j + 3] = na * 255; };
     // how deep a dent the tile left in the tray (heavy tiles press in; paper barely)
+    const drops = id === 'bubble' ? Array.from({ length: 9 }, (_, q) => { const a = r() * 6.28, rr = q < 6 ? 28 + r() * 14 : 6 + r() * 20; return { x: Math.cos(a) * rr, y: Math.sin(a) * rr, r: 0.5 + r() * (q < 6 ? 0.9 : 0.6) }; }) : [];
     const deep = { pillow: 0.7, bevel: 1, glazed: 0.6, wire: 0.35, sticker: 0.25, stamp: 0.35, gem: 0.35, wood: 0.85 }[id];
     // a few loose bits: lint threads (pillow), sawdust (wood)
     const bits = Array.from({ length: id === 'pillow' ? 3 : 6 }, () => { const a = r() * 6.28, q = 8 + r() * 28; return { x: Math.cos(a) * q, y: Math.sin(a) * q, a: r() * 6.28, l: id === 'pillow' ? 2.5 + r() * 2.5 : 0.6 + r() * 1, c: id === 'pillow' ? (r() - 0.5) * 0.6 : 0 }; });
@@ -619,6 +801,19 @@ defSkins((() => {
       if (d < -2.5) continue;
       const o = edgeN(x, y), k = o[0] * LH[0] + o[1] * LH[1];      // > 0: this side of the dent faces the light
       const inside = sat(0.5 + d * K), wall = Math.exp(-(((d - 0.8) / 1.0) ** 2));
+      if (id === 'bubble') {   // popped: the wet ring the meniscus leaves, a drying skin of solution, a spray of droplets
+        const ring = Math.exp(-(((d - 0.5) / 1.1) ** 2));
+        put(j, lt ? [30, 32, 40] : [0, 0, 0], ring * (lt ? 0.2 : 0.32));
+        put(j, [255, 255, 255], Math.exp(-(((d + 0.2) / 0.45) ** 2)) * ss(0, 0.8, k) * (lt ? 0.45 : 0.32));
+        put(j, lt ? [0, 0, 0] : [255, 255, 255], inside * (lt ? 0.03 : 0.025) * (0.6 + 0.8 * n1(x / 9, y / 9)));
+        for (const b of drops) {
+          const q = Math.hypot(x - b.x, y - b.y); if (q > b.r + 0.8) continue;
+          const cov = sat((b.r - q) * K + 0.5), rim = ss(b.r * 0.45, b.r, q), gl = Math.exp(-(((x - b.x + b.r * 0.35) ** 2 + (y - b.y + b.r * 0.4) ** 2) / (b.r * b.r * 0.07)));
+          put(j, lt ? [20, 24, 32] : [0, 0, 0], cov * (0.12 + 0.3 * rim));
+          put(j, [255, 255, 255], cov * gl * 0.85);
+        }
+        continue;
+      }
       if (id === 'glazed') {   // the setting bed left behind: grey thinset, combed into low ridges by the notched trowel
         if (inside > 0) {
           const u2 = (x + y) * 0.7071, rid = 0.5 + 0.5 * Math.sin(u2 * 1.15 + 0.6 * n2(x / 8, y / 8)), grit = n1(x * 1.8, y * 1.8);
@@ -651,7 +846,7 @@ defSkins((() => {
   // ---------- previews: the real tile, baked small, on the panel's slate card ----------
   function preview(id, H) {
     let u = PV.get(id);
-    if (!u) { const I = U[id], m = getMaps(id, 0, 0, KP); u = pngURL(compose(m, fillLin(id, '#4b8fc7'), { other: I.other(0), mul: I.mul, tint: I.tint })); PV.set(id, u); MAPS.delete(id + 0 + 0 + KP); }
+    if (!u) { const I = U[id], m = getMaps(id, 0, 0, KP); u = pngURL(I.compose ? I.compose(m, '#4b8fc7', 0) : compose(m, fillLin(id, '#4b8fc7'), { other: I.other(0), mul: I.mul, tint: I.tint })); PV.set(id, u); MAPS.delete(id + 0 + 0 + KP); }
     return `<svg viewBox="-62 -50 128 96" xmlns="http://www.w3.org/2000/svg"><image href="${u}" x="${X0}" y="${Y0}" width="${BW}" height="${BH}" preserveAspectRatio="none"/></svg>`;
   }
 
@@ -668,6 +863,6 @@ defSkins((() => {
     name: 'Physical finishes',
     stats,
     build() { encInit(); },
-    items: { pillow: item('pillow'), bevel: item('bevel'), glazed: item('glazed'), wire: item('wire'), sticker: item('sticker'), stamp: item('stamp'), gem: item('gem'), wood: item('wood') },
+    items: { pillow: item('pillow'), bevel: item('bevel'), glazed: item('glazed'), wire: item('wire'), sticker: item('sticker'), stamp: item('stamp'), gem: item('gem'), wood: item('wood'), bubble: item('bubble') },
   };
 })());
