@@ -3,3 +3,6 @@
 # development renders and old copies (about 66 MB; regenerate with media-src/shot.js)
 mockups/media/
 mockups/backup/
+
+# tool output
+tools/.cache/
