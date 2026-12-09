@@ -350,7 +350,7 @@ body.gsp-open{overflow:hidden}
 <aside class="spanel" id="stylePanel" hidden aria-label="Style">
   <div class="sphead"><div><h2>Style</h2><p id="stSum"></p></div><button type="button" id="stClose">Done</button></div>
   <div class="stnext gacha" id="stNext"></div>
-  <div class="stact"><button type="button" id="stRand">Surprise me</button><button type="button" id="stReset">Classic look</button><label class="stog"><input type="checkbox" id="stShuf"> New look every puzzle</label></div>
+  <div class="stact"><button type="button" id="stRand">Surprise me</button><button type="button" id="stReset">Classic look</button><button type="button" id="stMine" hidden>My look</button><button type="button" id="stSave" title="Remember what you’re wearing now, to come back to with My look">Save my look</button><label class="stog"><input type="checkbox" id="stShuf"> New look every puzzle</label></div>
   <div id="stBody"></div>
 </aside>
 <aside class="spanel" id="modePanel" hidden aria-label="Modes">
@@ -6221,7 +6221,7 @@ defMedium((() => {
     },
 
     trail: {
-      // red motion arrows between letters, keylined black; the last one carries the arrowhead
+      // red motion arrows between letters, keylined black; every hop is its own arrow, so the reading order is plain
       trail(g, pts, H) {
         const GAP = 30, segs = [];
         for (let i = 0; i + 1 < pts.length; i++) {
@@ -6231,7 +6231,7 @@ defMedium((() => {
         }
         const poly = (p) => p.map((q) => fmt(q[0]) + ',' + fmt(q[1])).join(' ');
         segs.forEach(([a, b, c, d, ux, uy], i) => {
-          const last = i === segs.length - 1, nx = -uy, ny = ux, hl = last ? 9 : 0;
+          const last = true, nx = -uy, ny = ux, hl = last ? 9 : 0;
           const body = `M${fmt(a)} ${fmt(b)}L${fmt(c - ux * hl)} ${fmt(d - uy * hl)}`;
           const head = poly([[c - ux * 1, d - uy * 1], [c - ux * 11.5 + nx * 7, d - uy * 11.5 + ny * 7], [c - ux * 11.5 - nx * 7, d - uy * 11.5 - ny * 7]]);
           g.append(H.mk('path', { d: body, stroke: KEY, 'stroke-width': 12, 'stroke-linecap': 'round', fill: 'none' }));
@@ -13125,7 +13125,7 @@ function chainWalls(segs) {
 }
 // whole looks worth assembling: each has a riddle achievement (see the Style section)
 const SETS = [
-  ['arcade', 'Craft Fair', 'A trestle of handmade things: stitched letters, Day-Glo paint, red thread', { font: 'pixel', palette: 'neon', walls: 'laser' }],
+  ['arcade', 'Craft Fair', 'A trestle of handmade things: needlepoint letters, Day-Glo paint, red thread', { font: 'pixel', palette: 'neon', walls: 'laser' }],
   ['library', 'Shh!', 'Walnut shelves, ink, and a serious serif', { tray: 'walnut', trail: 'ink', font: 'serif' }],
   ['garden', 'Garden Party', 'Forest tiles inside a hedge, balloons when you finish', { palette: 'forest', walls: 'hedge', party: 'balloons' }],
   ['office', 'Nine to Five', 'Typewriter, corkboard, pencil', { font: 'type', tray: 'cork', trail: 'pencil' }],
@@ -13430,6 +13430,7 @@ function renderMachine() {
   styleDot();
 }
 function renderStyle() {
+  renderMine();
   if (stOpen) tokSeen(); else styleDot();
   if (!stOpen) return;
   const items = allItems(), open = items.filter(isOpenItem).length;
@@ -13467,7 +13468,7 @@ document.getElementById('stNext').addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.id === 'gOpen') Splash.open();
   else if (t.id === 'gPull') { if (!Splash.open(1)) crank(1); } else if (t.id === 'gPull10') { if (!Splash.open(10)) crank(10); }
-  else if (t.classList.contains('gwear')) { if (peekLook) { peekLook = null; clearTimeout(peekT); } setLook(t.dataset.k, t.dataset.id, 'wear'); }
+  else if (t.classList.contains('gwear')) { if (peekLook) { peekLook = null; clearTimeout(peekT); applyLook(); } setLook(t.dataset.k, t.dataset.id, 'wear'); }
 });
 function openStyle() { if (mdOpen) closeModes(); for (const it of STYLE.find((g) => g.k === 'font').items) if (it.mix) RANSOM.forEach(needFont); else needFont(it.fam); stOpen = true; stPanel.hidden = false; document.body.classList.add('styling'); renderStyle(); Splash.warm(); fire({ type: 'stylePanel' }); document.getElementById('stClose').focus(); }
 function closeStyle() { stOpen = false; gRes = gOut = null; stPanel.hidden = true; document.body.classList.remove('styling'); if (peekLook) { peekLook = null; applyLook(); } document.getElementById('styleBtn').focus(); }
@@ -13477,7 +13478,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stOpen &
 stBody.addEventListener('click', (e) => {
   const b = e.target.closest('.stitem'); if (!b) return;
   const it = SBY[b.dataset.k][b.dataset.id];
-  if (isOpenItem(it)) { if (peekLook) { peekLook = null; clearTimeout(peekT); } setLook(it.k, it.id, 'pick'); return; }
+  if (isOpenItem(it)) { if (peekLook) { peekLook = null; clearTimeout(peekT); applyLook(); renderStyle(); } setLook(it.k, it.id, 'pick'); return; }   // end any preview first: if this is already worn, setLook changes nothing
   fire({ type: 'styleLocked', k: it.k, id: it.id, secret: !!it.ach });
   if (it.ach) { say('That one is unlocked by a secret achievement'); return; }
   clearTimeout(peekT); peekLook = Object.assign({}, look, it.whole ? Object.fromEntries(MCATS.map((c) => [c, mid(it.med)])) : { [it.k]: it.id }); applyLook();
@@ -13486,7 +13487,23 @@ stBody.addEventListener('click', (e) => {
   peekT = setTimeout(() => { peekLook = null; applyLook(); }, it.med ? 4200 : 2600);
 });
 document.getElementById('stRand').onclick = () => randomLook('random');
-document.getElementById('stReset').onclick = () => { if (LOOKKEYS.every((k) => look[k] === LOOK0[k])) return; look = Object.assign({}, LOOK0); saveLook(); applyLook(); renderStyle(); fire({ type: 'style', k: '*', id: '*', how: 'reset' }); };
+// Classic look and My look both mean "this, and keep it": they switch off New look every puzzle, which would undo them next puzzle
+function wearWhole(nl, how) {
+  if (lookShuffle) { lookShuffle = false; document.getElementById('stShuf').checked = false; }
+  if (peekLook) { peekLook = null; clearTimeout(peekT); }
+  const same = LOOKKEYS.every((k) => look[k] === nl[k]); look = nl; saveLook(); applyLook(); renderStyle();
+  if (!same) fire({ type: 'style', k: '*', id: '*', how });
+}
+document.getElementById('stReset').onclick = () => wearWhole(Object.assign({}, LOOK0), 'reset');
+// one saved favourite, kept with the rest of the look (so it syncs too). Pieces you no longer have fall back to classic.
+function myLook() { const x = (typeof AE !== 'undefined' && AE.getx && AE.getx('mylook')) || store.get('hexlex:myLook'); return x && typeof x === 'object' ? x : null; }
+function renderMine() { const m = myLook(), b = document.getElementById('stMine'); b.hidden = !m; if (m) b.title = 'Wear the look you saved'; }
+document.getElementById('stMine').onclick = () => { const m = myLook(); if (!m) return; const nl = {}; for (const k of LOOKKEYS) nl[k] = SBY[k][m[k]] && isOpenItem(SBY[k][m[k]]) ? m[k] : LOOK0[k]; wearWhole(nl, 'mine'); };
+document.getElementById('stSave').onclick = (e) => {
+  const m = Object.assign({}, look); store.set('hexlex:myLook', m); if (typeof AE !== 'undefined' && AE.setx) AE.setx('mylook', m);
+  renderMine(); const b = e.currentTarget; b.textContent = 'Saved ✓'; clearTimeout(b._t); b._t = setTimeout(() => (b.textContent = 'Save my look'), 1600);
+  fire({ type: 'styleSave' });
+};
 document.getElementById('stShuf').onchange = (e) => { lookShuffle = e.target.checked; saveLook(); fire({ type: 'style', k: '*', id: '*', how: lookShuffle ? 'shuffleOn' : 'shuffleOff' }); };
 // announce newly unlocked items (after the achievement toasts that earned them)
 function checkStyleUnlocks() {
@@ -15418,7 +15435,7 @@ const AE = (() => {
   lad('stfont', [[3, 'Typecast'], [nOf('font'), 'Font of Knowledge']], ([n, nm], x) => goal('st', 'stfont' + n, nm, n === 3 ? 'Solve puzzles in three different letter styles' : 'Solve a puzzle in every letter style', () => size('st:font'), n, 'open', x));
   lad('sttray', [[4, 'Change of Scenery'], [nOf('tray'), 'Globetrotter']], ([n, nm], x) => goal('st', 'sttray' + n, nm, n === 4 ? 'Solve puzzles on four different trays' : 'Solve a puzzle on every tray', () => size('st:tray'), n, 'open', x));
   lad('stwall', [[4, 'Home Improvement'], [nOf('walls'), 'Master Builder']], ([n, nm], x) => goal('st', 'stwall' + n, nm, n === 4 ? 'Solve puzzles behind four kinds of wall' : 'Solve a puzzle behind every kind of wall', () => size('st:walls'), n, 'open', x));
-  lad('stparty', [[3, 'Party Animal'], [10, 'Life of the Party']], ([n, nm], x) => goal('st', 'stparty' + n, nm, n === 3 ? 'Finish puzzles with three different celebrations' : 'Finish puzzles with every celebration', () => set('st:party').filter((k) => k !== 'quiet').length, n, 'open', x));
+  lad('stparty', [[3, 'Party Animal'], [10, 'Life of the Party']], ([n, nm], x) => goal('st', 'stparty' + n, nm, n === 3 ? 'Finish puzzles with three different celebrations' : 'Finish puzzles with ten different celebrations', () => set('st:party').filter((k) => k !== 'quiet').length, n, 'open', x));
   lad('stsets', [[3, 'Lookbook'], [SETS.length, 'Fashion Week']], ([n, nm], x) => goal('st', 'stsets' + n, nm, n === 3 ? 'Put together three complete looks (the riddles in this section)' : 'Put together every complete look', () => size('st:sets'), n, n === 3 ? 'secret' : 'open', x));
   for (const [id, nm, clue, o] of SETS) on('st', 'set:' + id, nm, 'Wear ' + lookName(o), 'clue', 'style', () => isLook(o), { clue });
   on('st', 'basics', 'Back to Basics', 'Go back to the classic look', 'secret', 'style', (e) => e.how === 'reset');

@@ -333,7 +333,7 @@ defMedium((() => {
     },
 
     trail: {
-      // red motion arrows between letters, keylined black; the last one carries the arrowhead
+      // red motion arrows between letters, keylined black; every hop is its own arrow, so the reading order is plain
       trail(g, pts, H) {
         const GAP = 30, segs = [];
         for (let i = 0; i + 1 < pts.length; i++) {
@@ -343,7 +343,7 @@ defMedium((() => {
         }
         const poly = (p) => p.map((q) => fmt(q[0]) + ',' + fmt(q[1])).join(' ');
         segs.forEach(([a, b, c, d, ux, uy], i) => {
-          const last = i === segs.length - 1, nx = -uy, ny = ux, hl = last ? 9 : 0;
+          const last = true, nx = -uy, ny = ux, hl = last ? 9 : 0;
           const body = `M${fmt(a)} ${fmt(b)}L${fmt(c - ux * hl)} ${fmt(d - uy * hl)}`;
           const head = poly([[c - ux * 1, d - uy * 1], [c - ux * 11.5 + nx * 7, d - uy * 11.5 + ny * 7], [c - ux * 11.5 - nx * 7, d - uy * 11.5 - ny * 7]]);
           g.append(H.mk('path', { d: body, stroke: KEY, 'stroke-width': 12, 'stroke-linecap': 'round', fill: 'none' }));
