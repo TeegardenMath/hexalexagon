@@ -14979,6 +14979,8 @@ const AE = (() => {
   const ang = (c) => Math.atan2(CELLS[c][1] * Math.sqrt(3) / 2, CELLS[c][0] + CELLS[c][1] / 2);
   const winding = (p) => { if (p.includes(CTR)) return 0; let s = 0; for (let i = 1; i < p.length; i++) { let d = ang(p[i]) - ang(p[i - 1]); while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; s += d; } return Math.abs(s) * 180 / Math.PI; };
   const remOf = (fs = found) => { const r = new Array(NCELL).fill(0); for (const t of P.targets) if (!fs.has(t.w)) for (const c of t.path) r[c]++; return r; };
+  // the walls on the board actually being played (any layout), as edge ids: edges between two live tiles that no unfound target crosses
+  const liveWalls = (fs = found) => { const r = new Array(EDGES.length ? Math.max(...EDGES.flat()) + 1 : 0).fill(0), used = new Set(); for (const t of P.targets) if (!fs.has(t.w)) { for (const c of t.path) r[c]++; for (let i = 1; i < t.path.length; i++) used.add(EID[t.path[i - 1]][t.path[i]]); } const out = new Set(); EDGES.forEach(([a, b], e) => { if (r[a] > 0 && r[b] > 0 && !used.has(e)) out.add(e); }); return out; };
   const wallsOf = (fs = found) => { const r = remOf(fs), used = new Set(); for (const t of P.targets) if (!fs.has(t.w)) for (let i = 1; i < t.path.length; i++) used.add(EK(t.path[i - 1], t.path[i])); return ALLE.filter(([a, b]) => r[a] > 0 && r[b] > 0 && !used.has(EK(a, b))).length; };
   const islands = (r) => { const seen = new Set(); let n = 0; for (let i = 0; i < NCELL; i++) { if (r[i] <= 0 || seen.has(i)) continue; n++; const st = [i]; seen.add(i); while (st.length) { const c = st.pop(); for (const b of ADJ[c]) if (r[b] > 0 && !seen.has(b)) { seen.add(b); st.push(b); } } } return n; };
   const rem0 = () => remOf(new Set());
@@ -15030,7 +15032,7 @@ const AE = (() => {
   tw('fi', 'half', 'Halfway There', 'Find half of a puzzle’s targets', () => found.size * 2 >= P.targets.length);
   tw('fi', 'onetogo', 'One to Go', 'Get down to the last target', () => P.targets.length - found.size === 1);
   tw('fi', 'ten', 'Ten Down', 'Find ten targets in one puzzle', () => found.size >= 10);
-  tw('fi', 'wall1', 'Walled In', 'Make a new wall appear', () => wallsOf() > wallsOf(new Set()));
+  tw('fi', 'wall1', 'Walled In', 'Make a new wall appear', () => { const was = liveWalls(new Set()); return [...liveWalls()].some((e) => !was.has(e)); }, 'secret', { geo: false });   // a wall where there wasn't one: tiles used up take walls away, so counting them misses this
   on('fi', 'inv1', 'Is That a Word?', 'Enter something that isn’t a word', 'secret', 'miss', (e) => e.kind === 'invalid');
   on('fi', 'short1', 'Short Changed', 'Enter a word that’s too short', 'secret', 'miss', (e) => e.kind === 'short');
   on('fi', 'clear1', 'Clean Slate', 'Clear a half-traced word', 'secret', 'clear', (e) => e.n > 0);
