@@ -25,7 +25,8 @@ class FD extends Date{constructor(...a){super(...(a.length?a:[CK.t]));} static n
 const mem={}; const storeStub={get:k=>mem[k]?JSON.parse(mem[k]):null,set:(k,v)=>{mem[k]=JSON.stringify(v);},del:(k)=>{delete mem[k];}};
 const code=`
 let found=new Set(), bonusFound=[], order=[], P=null, hints=0, elapsed=0, solved=false, pz=null, loadedAt=0;
-const VALID=VALIDSET, store=storeStub, CELLS=GC, CLASSIC_CELLS=GC, LAYOUT='classic', layoutOf=()=>'classic', NC=19, NBR=[], SQ3=Math.sqrt(3), $=()=>documentStub.getElementById(), fmt=(s)=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0'), say=()=>{}, request=()=>{}, newPuzzle=()=>{}, closeStyle=()=>{}, stOpen=false, document=documentStub, window={addEventListener(){}}, requestAnimationFrame=()=>{}, setTimeout=()=>0, clearTimeout=()=>{}, setInterval=()=>0, Date=FD, BroadcastChannel=undefined, matchMedia=undefined;
+const VALID=VALIDSET, store=storeStub, CELLS=GC, CLASSIC_CELLS=GC, LAYOUT='classic', layoutOf=()=>'classic', NC=19, NBR=[], EDGES=[], EID=GC.map(()=>GC.map(()=>-1)), SQ3=Math.sqrt(3), $=()=>documentStub.getElementById(), fmt=(s)=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0'), say=()=>{}, request=()=>{}, newPuzzle=()=>{}, closeStyle=()=>{}, stOpen=false, document=documentStub, window={addEventListener(){}}, requestAnimationFrame=()=>{}, setTimeout=()=>0, clearTimeout=()=>{}, setInterval=()=>0, Date=FD, BroadcastChannel=undefined, matchMedia=undefined;
+for(let a=0;a<GC.length;a++)for(let b=a+1;b<GC.length;b++){const dq=GC[a][0]-GC[b][0],dr=GC[a][1]-GC[b][1];if(Math.max(Math.abs(dq),Math.abs(dr),Math.abs(dq+dr))===1){EID[a][b]=EID[b][a]=EDGES.length;EDGES.push([a,b]);}}   // the live board's edges, as the game keeps them (classic only here)
 ${ae}
 return { AE, run(p, opts){ P=p; found=new Set(); bonusFound=[]; order=[]; hints=0; elapsed=0; solved=false;
   pz={opened:Date.now(),miss:0,missRun:0,run:0,chain:0,m:[],lastT:0,earned:[],legacy:false,tt:[],rules:[]}; loadedAt=Date.now(); const R=opts.rng;
