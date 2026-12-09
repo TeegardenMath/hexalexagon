@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Capsule Machine — Vaporwave / Outrun mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@1,800;1,900&family=Mr+Dafoe&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{
+  --pink:#ff3fa4; --pinkdeep:#c4568a; --cyan:#2ef6ff; --violet:#b56bff;
+  --common:#b3bccb; --rare:#4fb4ff; --epic:#c77dff; --leg:#ffc23d;
+  --w95:#cbc6d6; --w95hi:#ffffff; --w95lo:#2a2233; --w95mid:#8a8298;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#1e1d22;}
+body{width:960px;height:1000px;overflow:hidden;font-family:Tahoma,Verdana,sans-serif;color:#ddd;}
+.pagehdr{position:absolute;left:0;right:0;top:14px;text-align:center}
+.pagehdr h1{margin:0;font:italic 900 30px/1 Kanit,sans-serif;letter-spacing:1px;
+  background:linear-gradient(#f4fbff 0%,#9fd0ff 44%,#2a1747 49%,#53205f 55%,#ff9fd4 82%,#fff 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  -webkit-text-stroke:.6px rgba(255,255,255,.25);
+  filter:drop-shadow(0 2px 0 #3b0f4f) drop-shadow(0 0 10px rgba(255,63,164,.35));}
+.pagehdr p{margin:7px 0 0;font:19px/1 VT323,monospace;color:#b9b4c4;letter-spacing:.5px}
+.phones{position:absolute;top:98px;left:0;right:0;display:flex;justify-content:center;gap:66px}
+.col{display:flex;flex-direction:column;align-items:center}
+.phone{width:390px;height:844px;border-radius:36px;overflow:hidden;position:relative;background:#05010f;
+  box-shadow:0 0 0 1px #000,0 0 0 6px #2d2c33,0 0 0 7px #44434b,0 24px 50px rgba(0,0,0,.55);isolation:isolate}
+.cap{margin-top:16px;font:15px/1 Tahoma,Verdana,sans-serif;color:#9a97a3;letter-spacing:.5px}
+.scene{position:absolute;inset:0;width:390px;height:844px;display:block}
+.ui{position:absolute;inset:0;z-index:2}
+.crt{position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:36px;
+  background:
+   repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.2) 2px 3px),
+   radial-gradient(ellipse 75% 65% at 50% 48%,rgba(0,0,0,0) 62%,rgba(0,0,0,.55) 100%);
+  animation:flick 3.2s steps(2) infinite;}
+.crt::after{content:"";position:absolute;inset:0;border-radius:36px;
+  background:linear-gradient(to bottom,rgba(255,255,255,0) 0%,rgba(255,255,255,.035) 50%,rgba(255,255,255,0) 100%);
+  background-size:100% 220px;animation:roll 6s linear infinite;}
+@keyframes flick{0%,100%{opacity:1}50%{opacity:.93}}
+@keyframes roll{from{background-position:0 -220px}to{background-position:0 844px}}
+
+/* ---------- header ---------- */
+.title{position:absolute;left:20px;top:46px;}
+.chrome{font:italic 900 31px/1 Kanit,sans-serif;letter-spacing:.5px;
+  background:linear-gradient(#f6fbff 0%,#b5dcff 40%,#4d5fa0 48%,#14082a 50%,#3e1856 56%,#ff8fcf 82%,#ffe9f6 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  -webkit-text-stroke:.7px rgba(255,255,255,.55);
+  filter:drop-shadow(0 2px 0 #2a0a3a) drop-shadow(-1px 0 0 rgba(255,40,140,.6)) drop-shadow(1px 0 0 rgba(40,240,255,.5));}
+.script{position:absolute;left:92px;top:19px;font:36px/1 'Mr Dafoe',cursive;color:#ff6ec7;transform:rotate(-7deg);white-space:nowrap;
+  text-shadow:0 0 6px #ff3fa4,0 0 16px rgba(255,63,164,.8),0 2px 0 #5a0a3c;}
+.tokens{position:absolute;left:21px;top:96px;font:22px/1 VT323,monospace;color:#c9fbff;letter-spacing:1px;display:flex;align-items:center;gap:7px;
+  text-shadow:-1px 0 rgba(255,50,140,.7),1px 0 rgba(40,240,255,.7),0 0 8px rgba(46,246,255,.55);}
+.coin{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c4,#ffc23d 45%,#a86a10 100%);
+  box-shadow:0 0 0 1px #5a3a00,0 0 8px rgba(255,194,61,.8);display:inline-block}
+.close{position:absolute;right:20px;top:48px;width:36px;height:32px;display:flex;align-items:center;justify-content:center;
+  font:bold 17px/1 Tahoma,sans-serif;color:#120a1c;}
+.w95{background:var(--w95);border:2px solid;border-color:var(--w95hi) var(--w95lo) var(--w95lo) var(--w95hi);
+  box-shadow:inset -2px -2px var(--w95mid),inset 2px 2px #ece9f3;}
+.kata{position:absolute;writing-mode:vertical-rl;font:600 12px/1 'Hiragino Sans','Hiragino Kaku Gothic ProN',sans-serif;letter-spacing:5px}
+
+/* ---------- bottom controls ---------- */
+.skip{position:absolute;left:0;right:0;top:668px;text-align:center;font:20px/1 VT323,monospace;color:#e6f9ff;letter-spacing:2px;
+  text-shadow:-1px 0 rgba(255,50,140,.8),1px 0 rgba(40,240,255,.8),0 0 8px rgba(255,255,255,.4);animation:blink 1.1s steps(1) infinite}
+.skip small{font:600 10px/1 'Hiragino Sans',sans-serif;letter-spacing:3px;color:#ff8fd0;margin-left:6px;vertical-align:2px}
+@keyframes blink{0%,70%{opacity:1}71%,100%{opacity:.25}}
+.btns{position:absolute;left:18px;right:18px;display:flex;gap:10px}
+.btn{height:48px;display:flex;align-items:center;justify-content:center;font:bold 16px/1 Tahoma,Verdana,sans-serif;letter-spacing:.2px;position:relative}
+.btn.primary{flex:1.75;background:linear-gradient(#ff7cc6,#f03f9c 55%,#c92a7e);border:2px solid;border-color:#ffe0f2 #3a0526 #3a0526 #ffe0f2;
+  box-shadow:inset -2px -2px #8f1a5a,inset 2px 2px #ffa6da,0 0 18px rgba(255,63,164,.45);color:#fff;text-shadow:1px 1px 0 #6a0a40}
+.btn.primary.off{background:linear-gradient(#8e7a90,#76627a 55%,#665269);border-color:#cbbccd #24182a #24182a #cbbccd;
+  box-shadow:inset -2px -2px #4a3a4e,inset 2px 2px #a493a8;color:#4d3d52;text-shadow:1px 1px 0 #b9a8bd}
+.btn.primary.off::after{content:"";position:absolute;inset:2px;background:repeating-linear-gradient(45deg,rgba(0,0,0,.08) 0 2px,transparent 2px 4px)}
+.btn.sec{flex:1;color:#120a1c}
+.btn .k{font:12px/1 'Press Start 2P',monospace;margin-left:8px;opacity:.9}
+.odds{position:absolute;left:0;right:0;text-align:center;font:19px/1 VT323,monospace;letter-spacing:.4px;white-space:nowrap}
+.odds span{margin:0 3px}
+.o-c{color:var(--common)} .o-r{color:var(--rare);text-shadow:0 0 6px rgba(79,180,255,.7)}
+.o-e{color:var(--epic);text-shadow:0 0 6px rgba(199,125,255,.7)} .o-l{color:var(--leg);text-shadow:0 0 7px rgba(255,194,61,.85)}
+.sub{position:absolute;left:0;right:0;text-align:center;font:17px/17px VT323,monospace;color:#c8bfe0;letter-spacing:.5px}
+.sub b{color:#fff;font-weight:normal;text-shadow:0 0 6px rgba(255,255,255,.5)}
+
+/* ---------- reveal dialog ---------- */
+.dlg{position:absolute;left:16px;right:16px;top:478px;background:var(--w95);border:2px solid;
+  border-color:#fff var(--w95lo) var(--w95lo) #fff;box-shadow:inset -2px -2px var(--w95mid),inset 2px 2px #ece9f3,0 18px 40px rgba(10,0,30,.7),0 0 30px rgba(255,194,61,.25);padding:4px}
+.tb{height:25px;background:linear-gradient(90deg,#2a0a6e,#7a2bb8 45%,#ff3fa4);display:flex;align-items:center;padding:0 3px 0 6px;gap:6px;
+  font:bold 13px/1 Tahoma,sans-serif;color:#fff;letter-spacing:.3px}
+.tb .ico{width:14px;height:14px;border-radius:50%;background:linear-gradient(#ffc23d 50%,#fff 50%);box-shadow:0 0 0 1px #000}
+.tb .tbb{margin-left:auto;display:flex;gap:2px}
+.tb .tbb b{width:18px;height:16px;background:var(--w95);border:1.5px solid;border-color:#fff var(--w95lo) var(--w95lo) #fff;color:#000;
+  font:bold 10px/12px Tahoma,sans-serif;text-align:center}
+.tb .tbb b:last-child{margin-left:3px}
+.dbody{padding:9px 6px 6px}
+.display{position:relative;height:118px;background:#07020f;border:2px solid;border-color:var(--w95mid) #fff #fff var(--w95mid);
+  box-shadow:inset 1px 1px 0 #1a1022;display:flex;gap:14px;padding:10px 12px;overflow:visible}
+.display::before{content:"";position:absolute;inset:0;background:
+  repeating-linear-gradient(to bottom,rgba(255,255,255,.03) 0 1px,transparent 1px 3px),
+  radial-gradient(ellipse at 70% 0%,rgba(255,63,164,.22),transparent 60%),
+  linear-gradient(to top,rgba(46,246,255,.10),transparent 40%);pointer-events:none}
+.sw{width:66px;flex:none;border:2px solid;border-color:#000 #5a5068 #5a5068 #000;
+  background:linear-gradient(90deg,#7a2e2a 0 14.28%,#a33b2a 14.28% 28.57%,#c8572c 28.57% 42.85%,#e08a3a 42.85% 57.14%,#e0a32c 57.14% 71.42%,#c7a43a 71.42% 85.71%,#8a6a2a 85.71%);
+  box-shadow:0 0 14px rgba(224,163,44,.45);position:relative}
+.sw::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.35),transparent 40%),repeating-linear-gradient(to bottom,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+.info{position:relative;display:flex;flex-direction:column;justify-content:center;gap:9px}
+.chip{align-self:flex-start;font:9px/1 'Press Start 2P',monospace;letter-spacing:1px;padding:5px 6px 4px;color:#ffd770;border:1px solid #ffc23d;
+  background:linear-gradient(rgba(255,194,61,.22),rgba(255,194,61,.06));box-shadow:0 0 10px rgba(255,194,61,.55),inset 0 0 6px rgba(255,194,61,.35);
+  text-shadow:0 0 6px rgba(255,194,61,.9)}
+.name{font-size:33px !important;line-height:1 !important;white-space:nowrap;padding-right:4px}
+.cat{font:20px/1 VT323,monospace;color:#7ff9ff;letter-spacing:2px;text-shadow:0 0 8px rgba(46,246,255,.8)}
+.cat i{font-style:normal;color:#5d5470;margin-left:8px;font-size:15px;letter-spacing:1px}
+.newb{position:absolute;right:-12px;top:-22px;width:74px;height:74px;transform:rotate(14deg);z-index:3;
+  filter:drop-shadow(0 3px 0 #3a0526) drop-shadow(0 0 10px rgba(255,63,164,.8))}
+.newb .s{position:absolute;inset:0;background:radial-gradient(circle,#fff36a,#ffc23d 55%,#ff8a3c);
+  clip-path:polygon(50% 0,59% 18%,77% 7%,76% 27%,96% 25%,86% 42%,100% 55%,82% 63%,89% 82%,70% 79%,63% 98%,50% 85%,37% 98%,30% 79%,11% 82%,18% 63%,0 55%,14% 42%,4% 25%,24% 27%,23% 7%,41% 18%)}
+.newb .s2{position:absolute;inset:6px;background:linear-gradient(#ff5ab4,#e0207f);
+  clip-path:polygon(50% 0,59% 18%,77% 7%,76% 27%,96% 25%,86% 42%,100% 55%,82% 63%,89% 82%,70% 79%,63% 98%,50% 85%,37% 98%,30% 79%,11% 82%,18% 63%,0 55%,14% 42%,4% 25%,24% 27%,23% 7%,41% 18%)}
+.newb span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:11px/1 'Press Start 2P',monospace;color:#fff;
+  text-shadow:1px 1px 0 #6a0a40}
+.row2{display:flex;align-items:center;gap:9px;padding:10px 2px 2px 4px;font:13px/1.2 Tahoma,sans-serif;color:#120a1c}
+.row2 .ic{width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff6c4,#ffc23d 50%,#b0740e);box-shadow:0 0 0 1px #3a2600;font:bold 16px/1 Tahoma;color:#5a3a00}
+.row2 .t b{display:block;font-size:16px}
+.row2 .t span{color:#4a4256;font-size:12px}
+.wear{margin-left:auto;width:118px;height:38px;display:flex;align-items:center;justify-content:center;font:bold 15px/1 Tahoma,sans-serif;color:#120a1c;
+  outline:2px solid #000;outline-offset:0;position:relative}
+.wear::after{content:"";position:absolute;inset:4px;border:1px dotted #000}
+.burstglow{position:absolute;inset:0;z-index:1;pointer-events:none}
+.tw,.spk path{transform-box:fill-box;transform-origin:center;animation:tw 1.6s ease-in-out infinite alternate}
+.tw:nth-child(2n){animation-delay:-.8s}.tw:nth-child(3n){animation-delay:-.4s}
+@keyframes tw{from{transform:scale(.55);opacity:.55}to{transform:scale(1.15);opacity:1}}
+</style>
+</head>
+<body>
+<div class="pagehdr">
+  <h1>VAPORWAVE / OUTRUN</h1>
+  <p>Neon grid floor, striped sunset, a marble column wrapped in a glowing cyan chute — and a Win95 dialog for the prize.</p>
+</div>
+
+<div class="phones">
+  <!-- ================= SCREEN A ================= -->
+  <div class="col">
+    <div class="phone" id="phA">
+      <svg class="scene" id="sceneA" viewBox="0 0 390 844" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="ui">
+        <div class="kata" style="right:12px;top:150px;color:rgba(255,120,200,.38)">カプセル・マシーン</div>
+        <div class="title"><div class="chrome">CAPSULE</div><div class="script">Machine</div></div>
+        <div class="tokens"><span class="coin"></span>142 TOKENS</div>
+        <div class="close w95">✕</div>
+
+        <div class="skip">▸▸ TAP TO SKIP <small>スキップ</small></div>
+        <div class="btns" style="top:694px">
+          <div class="btn primary off">Turn the crank<span class="k">·5</span></div>
+          <div class="btn sec w95">×10<span class="k">·50</span></div>
+        </div>
+        <div class="odds" style="top:758px"><span class="o-c">55% common</span>·<span class="o-r">30% rare</span>·<span class="o-e">12% epic</span>·<span class="o-l">3% legendary</span></div>
+        <div class="sub" style="top:781px"><b>51</b> of 78 still inside<br>new rare or better guaranteed in <b>10</b></div>
+      </div>
+      <div class="crt"></div>
+    </div>
+    <div class="cap">Rolling</div>
+  </div>
+
+  <!-- ================= SCREEN B ================= -->
+  <div class="col">
+    <div class="phone" id="phB">
+      <svg class="scene" id="sceneB" viewBox="0 0 390 844" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="ui">
+        <div class="kata" style="left:12px;top:150px;color:rgba(255,205,90,.5)">伝説のアイテム</div>
+        <div class="title"><div class="chrome">CAPSULE</div><div class="script">Machine</div></div>
+        <div class="tokens"><span class="coin"></span>137 TOKENS</div>
+        <div class="close w95">✕</div>
+
+        <div class="dlg">
+          <div class="tb"><span class="ico"></span>capsule.exe — New item!<div class="tbb"><b>_</b><b>□</b><b>✕</b></div></div>
+          <div class="dbody">
+            <div class="display">
+              <div class="sw"></div>
+              <div class="info">
+                <div class="chip">LEGENDARY</div>
+                <div class="name chrome">Spice Market</div>
+                <div class="cat">▸ TILES<i>タイル</i></div>
+              </div>
+              <div class="newb"><div class="s"></div><div class="s2"></div><span>NEW!</span></div>
+            </div>
+            <div class="row2">
+              <div class="ic">★</div>
+              <div class="t"><b>Yours to keep.</b></div>
+              <div class="wear w95">Wear it</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="btns" style="top:712px">
+          <div class="btn primary">Again<span class="k">·5</span></div>
+          <div class="btn sec w95">×10<span class="k">·50</span></div>
+        </div>
+        <div class="odds" style="top:775px"><span class="o-c">55% common</span>·<span class="o-r">30% rare</span>·<span class="o-e">12% epic</span>·<span class="o-l">3% legendary</span></div>
+        <div class="sub" style="top:797px"><b>50</b> of 78 still inside<br>new rare or better guaranteed in <b>10</b></div>
+      </div>
+      <div class="crt"></div>
+    </div>
+    <div class="cap">Reveal</div>
+  </div>
+</div>
+
+<script>
+const W=390, HT=844, TAU=Math.PI*2;
+const f=n=>Math.round(n*100)/100;
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+
+/* ---------- shared defs ---------- */
+function defs(p,H,sunY,sunR){
+  // sun stripe mask
+  let stripes='', y=sunY-sunR*0.62;
+  for(let i=0;i<9;i++){const h=1.6+i*1.35;stripes+=`<rect x="0" y="${f(y)}" width="${W}" height="${f(h)}" fill="#000"/>`;y+=h+Math.max(4,15-i*1.5);}
+  return `<defs>
+  <linearGradient id="${p}sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}">
+    <stop offset="0" stop-color="#04010c"/><stop offset=".38" stop-color="#14052e"/><stop offset=".7" stop-color="#3a0c55"/>
+    <stop offset=".9" stop-color="#7a1767"/><stop offset="1" stop-color="#b8246e"/></linearGradient>
+  <linearGradient id="${p}floor" gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="${HT}">
+    <stop offset="0" stop-color="#2c0547"/><stop offset=".25" stop-color="#160230"/><stop offset="1" stop-color="#05000c"/></linearGradient>
+  <linearGradient id="${p}sun" gradientUnits="userSpaceOnUse" x1="0" y1="${sunY-sunR}" x2="0" y2="${sunY}">
+    <stop offset="0" stop-color="#fff59a"/><stop offset=".22" stop-color="#ffd03d"/><stop offset=".5" stop-color="#ff8a3c"/>
+    <stop offset=".75" stop-color="#ff3f7e"/><stop offset="1" stop-color="#d81b8a"/></linearGradient>
+  <mask id="${p}sunmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${HT}">
+    <rect width="${W}" height="${H}" fill="#fff"/>${stripes}</mask>
+  <linearGradient id="${p}gridfade" gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="${HT}">
+    <stop offset="0" stop-color="#000"/><stop offset=".06" stop-color="#555"/><stop offset=".3" stop-color="#fff"/><stop offset="1" stop-color="#fff"/></linearGradient>
+  <mask id="${p}gm" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${HT}"><rect y="${H}" width="${W}" height="${HT-H}" fill="url(#${p}gridfade)"/></mask>
+  <filter id="${p}glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="${p}glow2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="${p}blur8" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+  <filter id="${p}blur3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+  <filter id="${p}blur20" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="20"/></filter>
+  <filter id="${p}ca" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="-1.3" result="r2"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="g"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="b"/>
+    <feOffset in="b" dx="1.3" result="b2"/>
+    <feBlend in="r2" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b2" mode="screen"/></filter>
+  <filter id="${p}marble" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="turbulence" baseFrequency="0.014 0.05" numOctaves="4" seed="11" result="t"/>
+    <feColorMatrix in="t" type="matrix" values="0 0 0 0 .50 0 0 0 0 .40 0 0 0 0 .60 -5.5 0 0 0 1.15" result="v"/>
+    <feFlood flood-color="#f6eef6" result="base"/>
+    <feComposite in="v" in2="base" operator="over" result="m"/>
+    <feComposite in="m" in2="SourceGraphic" operator="in"/></filter>
+  <linearGradient id="${p}cyl" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#2a0b48" stop-opacity=".75"/><stop offset=".22" stop-color="#6a3a8a" stop-opacity=".25"/>
+    <stop offset=".4" stop-color="#fff" stop-opacity=".35"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/>
+    <stop offset=".8" stop-color="#ff3fa4" stop-opacity=".18"/><stop offset="1" stop-color="#1a0630" stop-opacity=".85"/></linearGradient>
+  <linearGradient id="${p}chrome" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#bfe0ff"/><stop offset=".48" stop-color="#5468a8"/>
+    <stop offset=".5" stop-color="#160a2c"/><stop offset=".58" stop-color="#4a1d62"/><stop offset=".85" stop-color="#ff9fd4"/><stop offset="1" stop-color="#fff"/></linearGradient>
+  <linearGradient id="${p}chromeH" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#2a1040"/><stop offset=".18" stop-color="#9aa8e0"/><stop offset=".35" stop-color="#ffffff"/>
+    <stop offset=".5" stop-color="#7d8fd0"/><stop offset=".7" stop-color="#ff9fd4"/><stop offset="1" stop-color="#3a1050"/></linearGradient>
+  <radialGradient id="${p}gold" cx=".36" cy=".32" r=".75">
+    <stop offset="0" stop-color="#fffbe0"/><stop offset=".2" stop-color="#ffe27a"/><stop offset=".55" stop-color="#ffb52a"/>
+    <stop offset=".85" stop-color="#c47a0e"/><stop offset="1" stop-color="#7a4500"/></radialGradient>
+  <radialGradient id="${p}goldIn" cx=".5" cy=".3" r=".8">
+    <stop offset="0" stop-color="#fff6c8"/><stop offset=".4" stop-color="#ffcf55"/><stop offset="1" stop-color="#8a5200"/></radialGradient>
+  <radialGradient id="${p}halo" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#fff3b0" stop-opacity=".95"/><stop offset=".3" stop-color="#ffc23d" stop-opacity=".55"/>
+    <stop offset=".65" stop-color="#ff5a9e" stop-opacity=".18"/><stop offset="1" stop-color="#ff3fa4" stop-opacity="0"/></radialGradient>
+  <radialGradient id="${p}glass" cx=".38" cy=".32" r=".7">
+    <stop offset="0" stop-color="#7a4ab8" stop-opacity=".28"/><stop offset=".6" stop-color="#2a0c55" stop-opacity=".55"/>
+    <stop offset="1" stop-color="#0a0220" stop-opacity=".85"/></radialGradient>
+  <linearGradient id="${p}body" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffb3e0"/><stop offset=".12" stop-color="#ff5fb6"/><stop offset=".45" stop-color="#e2338f"/>
+    <stop offset=".47" stop-color="#ffd1ec"/><stop offset=".5" stop-color="#c4568a"/><stop offset=".85" stop-color="#7a1f55"/><stop offset="1" stop-color="#3a0a2c"/></linearGradient>
+  <linearGradient id="${p}bodyside" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#1a0020" stop-opacity=".55"/><stop offset=".2" stop-color="#000" stop-opacity="0"/>
+    <stop offset=".32" stop-color="#fff" stop-opacity=".22"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/>
+    <stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#1a0020" stop-opacity=".6"/></linearGradient>
+  </defs>`;
+}
+
+function skyAndSun(p,H,sunY,sunR,seed){
+  const r=rng(seed); let stars='';
+  for(let i=0;i<90;i++){const x=r()*W,y=r()*H*0.8,s=r();stars+=`<circle cx="${f(x)}" cy="${f(y)}" r="${f(s<.9?.5+s*.5:1.3)}" fill="${s>.75?'#ffc8f0':'#cfe8ff'}" opacity="${f(.3+r()*.6)}"/>`;}
+  // a couple of twinkle crosses
+  for(let i=0;i<5;i++){const x=20+r()*350,y=20+r()*H*.55;stars+=`<path d="M${f(x)} ${f(y-5)}V${f(y+5)}M${f(x-5)} ${f(y)}H${f(x+5)}" stroke="#fff" stroke-width=".7" opacity=".7"/>`;}
+  return `<rect width="${W}" height="${H}" fill="url(#${p}sky)"/>${stars}
+  <circle cx="195" cy="${sunY}" r="${sunR*1.25}" fill="#ff3f9e" opacity=".35" filter="url(#${p}blur20)"/>
+  <g mask="url(#${p}sunmask)"><circle cx="195" cy="${sunY}" r="${sunR}" fill="url(#${p}sun)"/></g>`;
+}
+
+function mountains(p,H,side){
+  // low-poly wireframe ridge
+  const L = side<0;
+  const pts = L ? [[-10,H],[18,H-34],[52,H-16],[88,H-58],[122,H-22],[150,H-38],[178,H]]
+                : [[400,H],[372,H-30],[338,H-52],[300,H-20],[268,H-36],[236,H]];
+  const poly = pts.map(q=>q.join(',')).join(' ');
+  let inner='';
+  for(let i=1;i<pts.length-1;i++){const a=pts[i];inner+=`<path d="M${a[0]} ${a[1]}L${(a[0]+pts[i+1][0])/2} ${H}M${a[0]} ${a[1]}L${(a[0]+pts[i-1][0])/2} ${H}"/>`;}
+  return `<polygon points="${poly}" fill="#15042c"/>
+   <g stroke="#a56bff" stroke-width=".8" fill="none" opacity=".75" filter="url(#${p}glow)"><polyline points="${poly}"/>${inner}</g>`;
+}
+
+function palm(x,y,s,flip,fill){
+  const k=flip?-1:1, tx=x+k*26*s, ty=y-175*s;
+  let d=`M${f(x-7*s)} ${y}Q${f(x+k*2*s)} ${f(y-95*s)} ${f(tx-3*s)} ${f(ty)}L${f(tx+3*s)} ${f(ty)}Q${f(x+k*16*s)} ${f(y-95*s)} ${f(x+7*s)} ${y}Z`;
+  // trunk rings
+  let rings='';
+  for(let i=1;i<14;i++){const t=i/14; const qx=(1-t)*(1-t)*x+2*(1-t)*t*(x+k*9*s)+t*t*tx, qy=(1-t)*(1-t)*y+2*(1-t)*t*(y-95*s)+t*t*ty;
+    rings+=`<path d="M${f(qx-6*s*(1-t*.5))} ${f(qy)}l${f(12*s*(1-t*.5))} ${f(-2*s)}" stroke="#2a0a3a" stroke-width="${f(1.1*s)}"/>`;}
+  const angs=[-172,-145,-118,-88,-58,-30,-6,18,158];
+  let fr='';
+  angs.forEach((a,i)=>{
+    a=a*Math.PI/180; if(flip) a=Math.PI-a;
+    const L=(72+((i*37)%19))*s, ca=Math.cos(a), sa=Math.sin(a);
+    const ex=tx+ca*L, ey=ty+sa*L*0.7+Math.abs(ca)*38*s+ (sa>0?20*s:0);
+    const cx=tx+ca*L*0.5, cy=ty+sa*L*0.5-22*s;
+    let leaf=`M${f(tx)} ${f(ty)}Q${f(cx)} ${f(cy)} ${f(ex)} ${f(ey)}`;
+    // pinnae
+    let pin='';
+    for(let j=1;j<=13;j++){const t=j/14;
+      const px=(1-t)*(1-t)*tx+2*(1-t)*t*cx+t*t*ex, py=(1-t)*(1-t)*ty+2*(1-t)*t*cy+t*t*ey;
+      const dx=2*(1-t)*(cx-tx)+2*t*(ex-cx), dy=2*(1-t)*(cy-ty)+2*t*(ey-cy), dl=Math.hypot(dx,dy);
+      const ux=dx/dl, uy=dy/dl; const len=(15-j*.75)*s;
+      for(const sg of [1,-1]){const nx=-uy*sg, ny=ux*sg;
+        const qx=px+(nx*.7+ux*.55)*len, qy=py+(ny*.7+uy*.55)*len+len*.45;
+        pin+=`M${f(px-ux*2*s)} ${f(py-uy*2*s)}L${f(qx)} ${f(qy)}L${f(px+ux*2.5*s)} ${f(py+uy*2.5*s)}Z`;}
+    }
+    fr+=`<path d="${leaf}" stroke="${fill}" stroke-width="${f(2.6*s)}" fill="none" stroke-linecap="round"/><path d="${pin}" fill="${fill}"/>`;
+  });
+  return `<g><path d="${d}" fill="${fill}"/>${rings}${fr}<circle cx="${f(tx)}" cy="${f(ty)}" r="${f(6*s)}" fill="${fill}"/></g>`;
+}
+
+function grid(p,H,phase){
+  const vx=195; let v='';
+  for(let k=-16;k<=16;k++){const xb=vx+k*52; const ex=vx+(xb-vx)*1.6, ey=H+(HT-H)*1.6; v+=`M${vx} ${H}L${f(ex)} ${f(ey)}`;}
+  let h='';
+  const A=(HT-H)*0.9;
+  for(let i=0;i<40;i++){const u=0.9+(i+phase)*0.42; const y=H+A/u; if(y>HT+4) continue; if(y-H<1.2) break; h+=`M0 ${f(y)}H${W}`;}
+  return `<g mask="url(#${p}gm)"><g stroke="#ff36d8" stroke-width="1.15" fill="none" filter="url(#${p}glow)">
+     <path d="${v}" opacity=".85"/><path class="hlines" d="${h}"/></g></g>`;
+}
+
+function horizon(p,H){
+  return `<rect x="0" y="${H}" width="${W}" height="${HT-H}" fill="url(#${p}floor)"/>
+   <ellipse cx="195" cy="${H}" rx="260" ry="26" fill="#ff3fa4" opacity=".35" filter="url(#${p}blur8)"/>
+   <rect x="0" y="${H-1}" width="${W}" height="2" fill="#ffc0ea" filter="url(#${p}glow)"/>`;
+}
+
+/* ---------- helix ---------- */
+function helix(o){
+  const {cx,R,e,yTop,yBot,turns,thEnd}=o; const th0=thEnd-turns*TAU, N=1400;
+  const at=th=>{const t=(th-th0)/(thEnd-th0);return [cx+R*Math.sin(th), yTop+t*(yBot-yTop)+e*Math.cos(th)];};
+  const runs=[]; let cur=null;
+  for(let i=0;i<=N;i++){const th=th0+(thEnd-th0)*i/N; const fr=Math.cos(th)>0; const pt=at(th);
+    if(!cur||cur.front!==fr){ if(cur) cur.pts.push(pt); cur={front:fr,pts:cur?[cur.pts[cur.pts.length-2]]:[]}; runs.push(cur);} cur.pts.push(pt);}
+  const toD=pts=>'M'+pts.map(q=>f(q[0])+' '+f(q[1])).join('L');
+  return {front:runs.filter(r=>r.front).map(r=>toD(r.pts)), back:runs.filter(r=>!r.front).map(r=>toD(r.pts)), at, th0, toD};
+}
+function tubeBack(d){return `<path d="${d}" stroke="#0d5f7c" stroke-width="12" fill="none" stroke-linecap="round" opacity=".95"/>
+  <path d="${d}" stroke="#2ef6ff" stroke-width="12" fill="none" stroke-linecap="round" opacity=".32"/>
+  <path d="${d}" stroke="#06202e" stroke-width="7.5" fill="none" stroke-linecap="round" opacity=".9"/>`;}
+function tubeFront(p,d){return `<path d="${d}" stroke="#2ef6ff" stroke-width="15" fill="none" stroke-linecap="round" opacity=".55" filter="url(#${p}blur3)"/>
+  <path d="${d}" stroke="#8afcff" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <path d="${d}" stroke="#08324a" stroke-width="8" fill="none" stroke-linecap="round" opacity=".78"/>
+  <path d="${d}" stroke="#d8ffff" stroke-width="1.1" fill="none" stroke-linecap="round" opacity=".55" transform="translate(0,-3.1)"/>`;}
+
+/* ---------- capsules ---------- */
+const NEON=['#ff5a6e','#ff9d3c','#ffd03d','#e3e36a','#7dffb0','#2ef2d6','#4fb0ff','#7b84ff','#b56bff'];
+function capsule(p,x,y,r,rot,col,id){
+  return `<g transform="translate(${x},${y}) rotate(${rot})">
+    <circle r="${r+1.5}" fill="#000" opacity=".35" transform="translate(2,3)"/>
+    <circle r="${r}" fill="#efe6ff"/>
+    <path d="M${-r} 0A${r} ${r} 0 0 1 ${r} 0Z" fill="${col}"/>
+    <circle r="${r}" fill="url(#${p}capshade)"/>
+    <path d="M${-r} 0H${r}" stroke="#1a0630" stroke-width="1.4" opacity=".55"/>
+    <path d="M${-r} 1.6H${r}" stroke="#fff" stroke-width=".8" opacity=".6"/>
+    <circle r="${r}" fill="none" stroke="${col}" stroke-width="1.6" filter="url(#${p}glow)"/>
+    <ellipse cx="${-r*.35}" cy="${-r*.5}" rx="${r*.32}" ry="${r*.16}" fill="#fff" opacity=".75" transform="rotate(-30 ${-r*.35} ${-r*.5})"/>
+  </g>`;
+}
+
+/* ================= SCENE A ================= */
+function sceneA(){
+  const p='a', H=486, sunY=486, sunR=150;
+  let s=defs(p,H,sunY,sunR);
+  s=s.replace('</defs>',`<radialGradient id="${p}capshade" cx=".35" cy=".3" r=".8"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#1a0030" stop-opacity=".55"/></radialGradient></defs>`);
+  let bg=skyAndSun(p,H,sunY,sunR,7);
+  bg+=mountains(p,H,-1)+mountains(p,H,1);
+  bg+=palm(26,H+4,0.92,false,'#0b0118')+palm(372,H+4,1.05,true,'#0b0118')+palm(78,H+4,.55,false,'#12032a');
+  bg+=horizon(p,H)+`<g id="gridA">${grid(p,H,0)}</g>`;
+
+  const hx=helix({cx:195,R:66,e:8,yTop:408,yBot:592,turns:2.25,thEnd:Math.PI/2-0.35});
+  let m='';
+  // floor glow under machine
+  m+=`<ellipse cx="195" cy="612" rx="96" ry="14" fill="#2ef6ff" opacity=".35" filter="url(#${p}blur8)"/>
+      <ellipse cx="312" cy="636" rx="58" ry="12" fill="#ff3fa4" opacity=".45" filter="url(#${p}blur8)"/>`;
+  // back helix
+  m+=hx.back.map(tubeBack).join('');
+  // column base
+  m+=`<g>
+    <rect x="152" y="598" width="86" height="12" fill="#fff" filter="url(#${p}marble)"/>
+    <rect x="152" y="598" width="86" height="12" fill="url(#${p}cyl)"/>
+    <ellipse cx="195" cy="598" rx="36" ry="5" fill="#fff" filter="url(#${p}marble)"/>
+    <rect x="160" y="588" width="70" height="11" rx="5" fill="#fff" filter="url(#${p}marble)"/>
+    <rect x="160" y="588" width="70" height="11" rx="5" fill="url(#${p}cyl)"/>
+    <path d="M152 610H238" stroke="#2ef6ff" stroke-width="1.2" filter="url(#${p}glow)"/>
+  </g>`;
+  // shaft
+  let flutes='';
+  for(let i=1;i<9;i++){const t=i/9; const x=195-22*Math.cos(t*Math.PI); flutes+=`<path d="M${f(x)} 414V588" stroke="#5a3a78" stroke-opacity="${f(.15+.3*Math.abs(Math.cos(t*Math.PI)))}" stroke-width="${f(1.6-Math.abs(Math.cos(t*Math.PI))*.8)}"/>`;}
+  m+=`<rect x="173" y="410" width="44" height="180" fill="#fff" filter="url(#${p}marble)"/>
+      ${flutes}
+      <rect x="173" y="410" width="44" height="180" fill="url(#${p}cyl)"/>
+      <rect x="173" y="410" width="44" height="180" fill="#ff3fa4" opacity=".08"/>`;
+  // ionic capital
+  const vol=(x,dir)=>`<g transform="translate(${x},404)"><circle r="10" fill="#fff" filter="url(#${p}marble)"/>
+     <circle r="10" fill="none" stroke="#6a4a88" stroke-width="1"/><path d="M0 0m-6.5 0a6.5 6.5 0 1 1 6.5 6.5a4 4 0 1 1 -4 -4a2 2 0 1 1 2 2" fill="none" stroke="#6a4a88" stroke-width="1.1" transform="scale(${dir},1)"/>
+     <circle r="10" fill="url(#${p}cyl)" opacity=".5"/></g>`;
+  m+=`<rect x="164" y="396" width="62" height="16" rx="3" fill="#fff" filter="url(#${p}marble)"/>
+      <rect x="164" y="396" width="62" height="16" rx="3" fill="url(#${p}cyl)"/>
+      <path d="M168 404Q195 414 222 404" stroke="#6a4a88" stroke-width="1" fill="none" opacity=".7"/>
+      ${vol(163,1)}${vol(227,-1)}
+      <rect x="158" y="391" width="74" height="6" fill="#fff" filter="url(#${p}marble)"/>
+      <rect x="158" y="391" width="74" height="6" fill="url(#${p}cyl)"/>`;
+  // front helix
+  m+=hx.front.map(d=>tubeFront(p,d)).join('');
+  // lead-out to dish
+  const end=hx.at(Math.PI/2-0.35);
+  const lead=`M${f(end[0])} ${f(end[1])}C${f(end[0]+18)} ${f(end[1]+1)} ${f(end[0]+33)} ${f(end[1]+10)} ${f(end[0]+43)} ${f(end[1]+27)}`;
+  // dish (behind lead end)
+  m+=`<g>
+    <path d="M268 628 A44 12 0 0 0 356 628 Q352 652 312 654 Q272 652 268 628Z" fill="url(#${p}chromeH)"/>
+    <path d="M268 628 A44 12 0 0 0 356 628 Q352 652 312 654 Q272 652 268 628Z" fill="url(#${p}chrome)" opacity=".55"/>
+    <ellipse cx="312" cy="628" rx="44" ry="12" fill="#12022a"/>
+    <ellipse cx="312" cy="630" rx="34" ry="7" fill="#3a0c55" opacity=".8"/>
+    <ellipse cx="312" cy="628" rx="44" ry="12" fill="none" stroke="#ff5fbf" stroke-width="2.2" filter="url(#${p}glow)"/>
+    <rect x="304" y="653" width="16" height="4" fill="#ff5fbf" opacity=".6" filter="url(#${p}glow)"/>
+  </g>`;
+  m+=tubeFront(p,lead);
+  // spout from body to helix start
+  const st=hx.at(hx.th0);
+  m+=`<path d="M${f(st[0]-9)} 394L${f(st[0]-7)} ${f(st[1]-2)}L${f(st[0]+7)} ${f(st[1]-2)}L${f(st[0]+9)} 394Z" fill="url(#${p}chromeH)"/>
+      <ellipse cx="${f(st[0])}" cy="${f(st[1]-2)}" rx="7" ry="2.4" fill="#0a3550" stroke="#8afcff" stroke-width="1"/>`;
+
+  // ORB on the chute (legendary)
+  const tho=-TAU+0.62; const o=hx.at(tho);
+  // trail
+  let trail=''; const n=16;
+  for(let i=0;i<n;i++){const a=hx.at(tho-1.15+1.15*i/n), b=hx.at(tho-1.15+1.15*(i+1)/n);
+    trail+=`<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}" stroke="#ffd03d" stroke-width="${f(2+5*i/n)}" stroke-linecap="round" opacity="${f(.05+.75*(i/n)**1.6)}"/>`;}
+  m+=`<g filter="url(#${p}glow)">${trail}</g>
+    <circle cx="${f(o[0])}" cy="${f(o[1])}" r="40" fill="url(#${p}halo)"/>
+    <g id="orbA" transform="translate(${f(o[0])},${f(o[1]-1)})">
+      <circle r="11.5" fill="url(#${p}gold)"/>
+      <path d="M-11.5 0A11.5 11.5 0 0 0 11.5 0" fill="#000" opacity=".12"/>
+      <path d="M-10 -2.5Q0 3 10 -2.5" stroke="#7a4500" stroke-width=".9" fill="none" opacity=".7"/>
+      <circle r="11.5" fill="none" stroke="#fff2a8" stroke-width="1.2" opacity=".9"/>
+      <ellipse cx="-3.5" cy="-5" rx="3.6" ry="2" fill="#fff" opacity=".9" transform="rotate(-25 -3.5 -5)"/>
+    </g>
+    <g stroke="#fff6c8" stroke-linecap="round" filter="url(#${p}glow)" class="spk">
+      <path d="M${f(o[0]+15)} ${f(o[1]-14)}v7m-3.5 -3.5h7" stroke-width="1.3"/>
+      <path d="M${f(o[0]-8)} ${f(o[1]-20)}v5m-2.5 -2.5h5" stroke-width="1"/>
+    </g>`;
+
+  // ---------- body ----------
+  m+=`<g>
+    <ellipse cx="195" cy="400" rx="92" ry="12" fill="#000" opacity=".4" filter="url(#${p}blur3)"/>
+    <path d="M104 392L119 318A76 11 0 0 1 271 318L286 392A91 13 0 0 1 104 392Z" fill="url(#${p}body)"/>
+    <path d="M104 392L119 318A76 11 0 0 1 271 318L286 392A91 13 0 0 1 104 392Z" fill="url(#${p}bodyside)"/>
+    <path d="M104 392A91 13 0 0 0 286 392L286 386A91 13 0 0 1 104 386Z" fill="url(#${p}chrome)"/>
+    <path d="M119 318A76 11 0 0 0 271 318L272 324A77 12 0 0 1 118 324Z" fill="url(#${p}chrome)"/>
+    <path d="M104 392L119 318A76 11 0 0 1 271 318L286 392A91 13 0 0 1 104 392Z" fill="none" stroke="#ff9be0" stroke-width="1.6" filter="url(#${p}glow)"/>
+    <!-- coin slot plate -->
+    <rect x="140" y="336" width="34" height="42" rx="4" fill="url(#${p}chromeH)" stroke="#1a0630" stroke-width=".8"/>
+    <rect x="153" y="342" width="8" height="24" rx="3" fill="#05000c" stroke="#2ef6ff" stroke-width="1.2" filter="url(#${p}glow)"/>
+    <text x="157" y="375" text-anchor="middle" font-family="'Press Start 2P'" font-size="5" fill="#1a0630">5¢</text>
+    <!-- label -->
+    <rect x="186" y="337" width="62" height="40" rx="3" fill="#0a0216" stroke="#ffd03d" stroke-width="1" opacity=".95"/>
+    <text x="217" y="352" text-anchor="middle" font-family="'Press Start 2P'" font-size="6.5" fill="#ffd03d" filter="url(#${p}glow)">GACHA</text>
+    <text x="217" y="370" text-anchor="middle" font-family="'Hiragino Sans',sans-serif" font-weight="700" font-size="10" fill="#2ef6ff" filter="url(#${p}glow)">カプセル</text>
+  </g>`;
+  // crank
+  m+=`<g>
+    <circle cx="282" cy="356" r="15" fill="url(#${p}chrome)" stroke="#2a0a3a" stroke-width="1"/>
+    <circle cx="282" cy="356" r="9" fill="url(#${p}chromeH)" stroke="#ff9be0" stroke-width="1" filter="url(#${p}glow)"/>
+    <path d="M282 356L310 330" stroke="url(#${p}chromeH)" stroke-width="6" stroke-linecap="round"/>
+    <path d="M282 356L310 330" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+    <rect x="306" y="314" width="11" height="20" rx="5.5" fill="#ff3fa4" stroke="#ffd1ec" stroke-width="1.2" filter="url(#${p}glow)"/>
+    <circle cx="282" cy="356" r="3" fill="#2a0a3a"/>
+  </g>`;
+  // collar + globe
+  const gx=195, gy=222, gr=94;
+  let caps='';
+  const cp=[[150,272,22,-18,0],[196,280,22,12,6],[241,268,22,40,8],[128,236,20,60,3],[172,240,21,-40,5],[217,242,21,25,1],[258,226,19,-70,7],[196,203,20,95,2],[148,198,18,-10,4]];
+  cp.forEach((c,i)=>caps+=capsule(p,c[0],c[1],c[2],c[3],NEON[c[4]],i));
+  let wire='';
+  for(let i=1;i<6;i++){const rx=gr*Math.cos(i*Math.PI/12); wire+=`<ellipse cx="${gx}" cy="${gy}" rx="${f(Math.abs(rx))}" ry="${gr}"/>`;}
+  for(let i=-3;i<=3;i++){const yy=gy+i*gr/4.2; const rr=Math.sqrt(Math.max(0,gr*gr-(yy-gy)**2)); wire+=`<ellipse cx="${gx}" cy="${f(yy)}" rx="${f(rr)}" ry="${f(rr*.16)}"/>`;}
+  m+=`<clipPath id="${p}gclip"><circle cx="${gx}" cy="${gy}" r="${gr-1}"/></clipPath>
+    <circle cx="${gx}" cy="${gy}" r="${gr+14}" fill="#2ef6ff" opacity=".18" filter="url(#${p}blur8)"/>
+    <circle cx="${gx}" cy="${gy}" r="${gr}" fill="url(#${p}glass)"/>
+    <g clip-path="url(#${p}gclip)">
+      <g stroke="#2ef6ff" stroke-width=".6" fill="none" opacity=".22">${wire}</g>
+      ${caps}
+      <g stroke="#7ffcff" stroke-width=".7" fill="none" opacity=".28"><path d="M${gx-gr} ${gy}A${gr} ${gr*.16} 0 0 0 ${gx+gr} ${gy}"/>
+        <path d="M${gx} ${gy-gr}A${gr*.5} ${gr} 0 0 1 ${gx} ${gy+gr}"/><path d="M${gx} ${gy-gr}A${gr*.5} ${gr} 0 0 0 ${gx} ${gy+gr}"/></g>
+      <circle cx="${gx}" cy="${gy}" r="${gr}" fill="none" stroke="#ff3fa4" stroke-width="10" opacity=".18"/>
+    </g>
+    <path d="M${gx-62} ${gy-50}A80 80 0 0 1 ${gx+8} ${gy-86}" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".55"/>
+    <path d="M${gx-72} ${gy-28}A80 80 0 0 1 ${gx-66} ${gy-44}" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".5"/>
+    <ellipse cx="${gx+52}" cy="${gy+54}" rx="10" ry="4" fill="#ff9be0" opacity=".35" transform="rotate(-40 ${gx+52} ${gy+54})"/>
+    <circle cx="${gx}" cy="${gy}" r="${gr}" fill="none" stroke="#2ef6ff" stroke-width="2" filter="url(#${p}glow)"/>
+    <!-- collar -->
+    <path d="M131 306A64 10 0 0 0 259 306L262 318A67 11 0 0 1 128 318Z" fill="url(#${p}chrome)"/>
+    <ellipse cx="195" cy="306" rx="64" ry="9" fill="none" stroke="#c8f9ff" stroke-width="1.2" filter="url(#${p}glow)"/>
+    <!-- cap on top -->
+    <path d="M178 131Q195 120 212 131L210 138Q195 132 180 138Z" fill="url(#${p}chrome)"/>
+    <ellipse cx="195" cy="128" rx="9" ry="3" fill="#ff3fa4" filter="url(#${p}glow)"/>`;
+
+  s+=`<g filter="url(#${p}ca)">${bg}${m}</g>`;
+  // bottom legibility fade
+  s+=`<linearGradient id="${p}fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05000c" stop-opacity="0"/><stop offset=".45" stop-color="#05000c" stop-opacity=".6"/><stop offset="1" stop-color="#05000c" stop-opacity=".92"/></linearGradient>
+       <rect x="0" y="650" width="${W}" height="194" fill="url(#${p}fade)"/>
+       <linearGradient id="${p}tfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#04010c" stop-opacity=".85"/><stop offset="1" stop-color="#04010c" stop-opacity="0"/></linearGradient>
+       <rect x="0" y="0" width="${W}" height="130" fill="url(#${p}tfade)"/>`;
+  document.getElementById('sceneA').innerHTML=s;
+}
+
+/* ================= SCENE B ================= */
+function hexPath(r,o){if(o===undefined)o=Math.PI/6;let d='';for(let i=0;i<6;i++){const a=Math.PI/3*i+o;d+=(i?'L':'M')+f(r*Math.cos(a))+' '+f(r*Math.sin(a));}return d+'Z';}
+function sceneB(){
+  const p='b', H=376, sunY=376, sunR=168;
+  let s=defs(p,H,sunY,sunR);
+  let bg=skyAndSun(p,H,sunY,sunR,21);
+  bg+=mountains(p,H,-1)+mountains(p,H,1);
+  bg+=palm(-4,H+6,1.0,false,'#0b0118')+palm(396,H+6,1.08,true,'#0b0118')+palm(44,H+6,.55,false,'#12032a');
+  bg+=horizon(p,H)+`<g id="gridB">${grid(p,H,0)}</g>`;
+  const cx=195, cy=402;
+  let m='';
+  // rays
+  let rays='';
+  const N=20;
+  for(let i=0;i<N;i++){const a0=i/N*TAU, a1=(i+.5)/N*TAU, L=460;
+    rays+=`<path d="M0 0L${f(Math.cos(a0)*L)} ${f(Math.sin(a0)*L)}L${f(Math.cos(a1)*L)} ${f(Math.sin(a1)*L)}Z" fill="${i%2?'#ff5fbf':'#ffd03d'}"/>`;}
+  m+=`<radialGradient id="${p}raymask" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <mask id="${p}rm" maskUnits="userSpaceOnUse" x="-100" y="-100" width="600" height="1000"><circle cx="${cx}" cy="${cy-20}" r="300" fill="url(#${p}raymask)"/></mask>
+    <g mask="url(#${p}rm)" opacity=".7" style="mix-blend-mode:screen"><g id="raysB" transform="translate(${cx},${cy-20})">${rays}</g></g>
+    <circle cx="${cx}" cy="${cy-24}" r="170" fill="url(#${p}halo)"/>`;
+  // floor reflections
+  m+=`<ellipse cx="${cx}" cy="${cy+44}" rx="170" ry="22" fill="#ffc23d" opacity=".35" filter="url(#${p}blur8)"/>`;
+  // dish back
+  m+=`<ellipse cx="${cx}" cy="${cy+6}" rx="132" ry="30" fill="#12022a"/>
+      <ellipse cx="${cx}" cy="${cy+10}" rx="112" ry="20" fill="#3a0c55"/>
+      <ellipse cx="${cx}" cy="${cy+12}" rx="80" ry="12" fill="#ffc23d" opacity=".35" filter="url(#${p}blur8)"/>`;
+  // bottom orb half (bowl) sitting in dish
+  const r=58, by=cy-8;
+  m+=`<g>
+     <path d="M${cx-r} ${by}A${r} ${r} 0 0 0 ${cx+r} ${by}Z" fill="url(#${p}gold)"/>
+     <path d="M${cx-r} ${by}A${r} ${r} 0 0 0 ${cx+r} ${by}" fill="none" stroke="#fff2a8" stroke-width="1.4" opacity=".8"/>
+     <ellipse cx="${cx}" cy="${by}" rx="${r}" ry="15" fill="url(#${p}goldIn)"/>
+     <ellipse cx="${cx}" cy="${by+2}" rx="${r-8}" ry="10" fill="#fffbe0" opacity=".85" filter="url(#${p}blur3)"/>
+     <ellipse cx="${cx}" cy="${by}" rx="${r}" ry="15" fill="none" stroke="#fff6c8" stroke-width="2" filter="url(#${p}glow)"/>
+     <path d="M${cx-r+10} ${by+18}A${r} ${r} 0 0 0 ${cx-18} ${by+r-4}" stroke="#fff" stroke-width="4" fill="none" opacity=".5" stroke-linecap="round"/>
+  </g>`;
+  // dish front lip
+  m+=`<path d="M${cx-132} ${cy+6}A132 30 0 0 0 ${cx+132} ${cy+6}Q${cx+124} ${cy+52} ${cx} ${cy+58}Q${cx-124} ${cy+52} ${cx-132} ${cy+6}Z" fill="url(#${p}chromeH)"/>
+      <path d="M${cx-132} ${cy+6}A132 30 0 0 0 ${cx+132} ${cy+6}Q${cx+124} ${cy+52} ${cx} ${cy+58}Q${cx-124} ${cy+52} ${cx-132} ${cy+6}Z" fill="url(#${p}chrome)" opacity=".5"/>
+      <path d="M${cx-132} ${cy+6}A132 30 0 0 0 ${cx+132} ${cy+6}" fill="none" stroke="#ff5fbf" stroke-width="2.6" filter="url(#${p}glow)"/>
+      <path d="M${cx-132} ${cy+6}A132 30 0 0 1 ${cx+132} ${cy+6}" fill="none" stroke="#ff5fbf" stroke-width="1.6" opacity=".7" filter="url(#${p}glow)"/>
+      <path d="M${cx-60} ${cy+60}H${cx+60}" stroke="#2ef6ff" stroke-width="1.4" filter="url(#${p}glow)" opacity=".8"/>`;
+  // top half flung up-right
+  m+=`<g transform="translate(318,292) rotate(38)">
+     <circle r="70" fill="url(#${p}halo)" opacity=".5"/>
+     <path d="M${-r} 0A${r} ${r} 0 0 1 ${r} 0Z" fill="url(#${p}gold)"/>
+     <path d="M${-r} 0A${r} ${r} 0 0 1 ${r} 0" fill="none" stroke="#fff2a8" stroke-width="1.4"/>
+     <ellipse rx="${r}" ry="14" fill="url(#${p}goldIn)"/>
+     <ellipse rx="${r}" ry="14" fill="none" stroke="#fff6c8" stroke-width="2" filter="url(#${p}glow)"/>
+     <ellipse cx="-22" cy="-34" rx="14" ry="6" fill="#fff" opacity=".85" transform="rotate(-30 -22 -34)"/>
+  </g>`;
+  // rising hex tiles: Spice Market preview
+  const sw=['#7a2e2a','#a33b2a','#c8572c','#e08a3a','#e0a32c','#c7a43a','#8a6a2a'];
+  const hr=19.5; const hc=[[0,0],[1,0],[-1,0],[.5,-.866],[-.5,-.866],[.5,.866],[-.5,.866]];
+  const order=[4,0,2,6,1,3,5];
+  let tiles='';
+  hc.forEach((c,i)=>{const x=c[0]*hr*1.78, y=c[1]*hr*1.78; const col=sw[order[i]];
+    tiles+=`<g transform="translate(${f(x)},${f(y)})">
+      <path d="${hexPath(hr)}" fill="#1a0410" transform="translate(0,5)"/>
+      <path d="${hexPath(hr)}" fill="${col}"/>
+      <path d="M${f(-hr*.866)} ${f(-hr*.5)}L0 ${-hr}L${f(hr*.866)} ${f(-hr*.5)}" stroke="#fff" stroke-opacity=".45" stroke-width="2" fill="none"/>
+      <path d="${hexPath(hr)}" fill="none" stroke="#1a0410" stroke-width="2"/></g>`;});
+  m+=`<g transform="translate(${cx},258) rotate(-6)">
+     <circle r="88" fill="#ffc23d" opacity=".45" filter="url(#${p}blur20)"/>
+     <path d="${hexPath(74,0)}" fill="#12021f" opacity=".92"/>
+     <path d="${hexPath(74,0)}" fill="none" stroke="#ffd03d" stroke-width="2.4" filter="url(#${p}glow)"/>
+     <path d="${hexPath(81,0)}" fill="none" stroke="#ff5fbf" stroke-width="1.2" opacity=".85" filter="url(#${p}glow)"/>
+     ${tiles}</g>`;
+  // motion streaks from orb to tiles
+  m+=`<g stroke="#fff3c0" stroke-linecap="round" filter="url(#${p}glow)" opacity=".8">
+     <path d="M168 340L158 300" stroke-width="1.4"/><path d="M222 342L236 304" stroke-width="1.4"/><path d="M195 336V312" stroke-width="2"/></g>`;
+  // confetti pixels + sparkles
+  const rr=rng(5); let conf='';
+  const cc=['#ffd03d','#ff5fbf','#2ef6ff','#ff9d3c','#b56bff','#fff','#7dffb0'];
+  for(let i=0;i<70;i++){const a=rr()*TAU, d=60+rr()*170; const x=cx+Math.cos(a)*d*1.05, y=cy-40+Math.sin(a)*d*.8;
+    if(y>470||y<140) continue; const sz=2+Math.floor(rr()*3)*2;
+    conf+=`<rect x="${f(x)}" y="${f(y)}" width="${sz}" height="${sz}" fill="${cc[i%cc.length]}" transform="rotate(${Math.floor(rr()*4)*45} ${f(x)} ${f(y)})" opacity="${f(.6+rr()*.4)}"/>`;}
+  let spk='';
+  [[96,226,9],[282,176,7],[70,330,6],[318,388,8],[140,170,5],[250,366,5],[120,300,6]].forEach(q=>{
+    const [x,y,k]=q; spk+=`<path class="tw" d="M${x} ${y-k}Q${x} ${y} ${x+k} ${y}Q${x} ${y} ${x} ${y+k}Q${x} ${y} ${x-k} ${y}Q${x} ${y} ${x} ${y-k}Z" fill="#fff8d0"/>`;});
+  m+=`<g filter="url(#${p}glow)">${conf}${spk}</g>`;
+  // RARITY banner in the sky (katakana flavour)
+  m+=`<text x="${cx}" y="160" text-anchor="middle" font-family="'Press Start 2P'" font-size="15" fill="#ffd03d" letter-spacing="2" filter="url(#${p}glow2)">LEGENDARY!</text>
+      <text x="${cx}" y="178" text-anchor="middle" font-family="'Hiragino Sans',sans-serif" font-weight="700" font-size="10" letter-spacing="6" fill="#ff8fd0" opacity=".85">レジェンダリー</text>`;
+
+  s+=`<g filter="url(#${p}ca)">${bg}${m}</g>`;
+  s+=`<linearGradient id="${p}tfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#04010c" stop-opacity=".85"/><stop offset="1" stop-color="#04010c" stop-opacity="0"/></linearGradient>
+      <rect x="0" y="0" width="${W}" height="130" fill="url(#${p}tfade)"/>
+      <linearGradient id="${p}fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05000c" stop-opacity="0"/><stop offset=".4" stop-color="#05000c" stop-opacity=".7"/><stop offset="1" stop-color="#05000c" stop-opacity=".95"/></linearGradient>
+      <rect x="0" y="560" width="${W}" height="284" fill="url(#${p}fade)"/>`;
+  document.getElementById('sceneB').innerHTML=s;
+}
+
+sceneA(); sceneB();
+
+/* ---------- light animation: grid scroll, ray spin, orb bob ---------- */
+const gA=document.querySelector('#gridA .hlines'), gB=document.querySelector('#gridB .hlines');
+function hl(H,phase){const A=(HT-H)*0.9;let h='';for(let i=-1;i<40;i++){const u=0.9+(i+phase)*0.42;if(u<=0.05)continue;const y=H+A/u;if(y>HT+4)continue;if(y-H<1.2)break;h+=`M0 ${f(y)}H${W}`;}return h;}
+const rays=document.getElementById('raysB');
+let t0=performance.now();
+function tick(t){const s=(t-t0)/1000; const ph=1-((s*0.9)%1);
+  gA.setAttribute('d',hl(486,ph)); gB.setAttribute('d',hl(376,ph));
+  rays.setAttribute('transform',`translate(195,382) rotate(${(s*6)%360})`);
+  requestAnimationFrame(tick);}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

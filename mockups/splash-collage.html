@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Capsule Machine: torn-paper collage mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#d9d4c7;font-family:Inter,system-ui,sans-serif;color:#1d1c1a}
+.page{width:960px;margin:0 auto;padding:26px 0 30px}
+h1{font:700 26px Fredoka,sans-serif;margin:0 0 4px 40px}
+.sub{margin:0 0 18px 40px;color:#5d584e;font-size:14px}
+.row{display:flex;gap:44px;justify-content:center}
+.ph{width:390px}
+.fr{width:390px;height:844px;border-radius:36px;overflow:hidden;box-shadow:0 18px 40px rgba(40,30,10,.28),0 0 0 8px #1d1c1a;position:relative;background:#fbf8f0}
+.fr svg{display:block}
+.cap{text-align:center;margin-top:18px;font:600 14px Inter;color:#5d584e;letter-spacing:.06em;text-transform:uppercase}
+</style></head>
+<body>
+<div class="page">
+  <h1>Torn-paper collage</h1>
+  <p class="sub">Hand-painted tissue papers, torn and layered on white. The chute is strips glued around the column; the reveal is a cut-paper sun.</p>
+  <div class="row">
+    <div class="ph"><div class="fr" id="A"></div><div class="cap">Rolling</div></div>
+    <div class="ph"><div class="fr" id="B"></div><div class="cap">Reveal</div></div>
+  </div>
+</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<script>
+// ---------- seeded randomness ----------
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const hx = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const mixc = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+
+// ---------- hand-painted tissue papers ----------
+// Each paper: a base wash, broad brush strokes in a dominant direction, comb strokes, sponge dabs, spatter and grain.
+function paintPaper(base, acc, seed, o = {}) {
+  const S = o.size || 512, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), r = rng(seed), B = hx(base), A = acc.map(hx);
+  const W = [255, 252, 240], K = [20, 16, 12];
+  g.fillStyle = base; g.fillRect(0, 0, S, S);
+  const pick = () => { const k = r(); if (k < 0.3) return mixc(B, W, 0.15 + r() * 0.35); if (k < 0.5) return o.light ? mixc(B, W, 0.5) : mixc(B, K, 0.1 + r() * 0.25); return A[(r() * A.length) | 0]; };
+  const ang = o.angle ?? (r() - 0.5) * 0.8;
+  g.save(); g.translate(S / 2, S / 2); g.rotate(ang); g.translate(-S / 2, -S / 2);
+  g.lineCap = 'round';
+  // broad strokes, drawn three times offset by the tile so the pattern wraps
+  for (let i = 0; i < (o.strokes || 90); i++) {
+    const col = pick(), a = 0.08 + r() * 0.22, w = 10 + r() * 46, y = r() * S * 1.4 - S * 0.2, wob = (r() - 0.5) * 90;
+    for (const dy of [-S, 0, S]) {
+      g.strokeStyle = rgba(col, a); g.lineWidth = w; g.beginPath(); g.moveTo(-S * 0.6, y + dy);
+      g.bezierCurveTo(S * 0.2, y + dy + wob, S * 0.8, y + dy - wob, S * 1.6, y + dy + wob * 0.4); g.stroke();
+    }
+  }
+  // comb / brush-hair strokes
+  for (let i = 0; i < (o.combs ?? 26); i++) {
+    const col = pick(), y = r() * S, wob = (r() - 0.5) * 70, n = 4 + (r() * 6 | 0), a = 0.12 + r() * 0.2;
+    for (let j = 0; j < n; j++) for (const dy of [-S, 0, S]) {
+      g.strokeStyle = rgba(col, a * (0.6 + r() * 0.6)); g.lineWidth = 1 + r() * 2.2; g.beginPath();
+      const yy = y + j * (3 + r() * 2) + dy; g.moveTo(-S * 0.5, yy); g.bezierCurveTo(S * 0.3, yy + wob, S * 0.7, yy - wob, S * 1.5, yy + wob * 0.3); g.stroke();
+    }
+  }
+  // swirls (finger-painted loops)
+  for (let i = 0; i < (o.swirls ?? 5); i++) {
+    const col = pick(), cx = r() * S, cy = r() * S, R0 = 14 + r() * 40;
+    g.strokeStyle = rgba(col, 0.18); g.lineWidth = 3 + r() * 4;
+    for (let j = 0; j < 4; j++) { g.beginPath(); g.ellipse(cx, cy, R0 + j * 5, (R0 + j * 5) * (0.6 + r() * 0.4), r() * 3, 0, Math.PI * (1.2 + r())); g.stroke(); }
+  }
+  g.restore();
+  // sponge dabs
+  for (let i = 0; i < (o.dabs ?? 900); i++) {
+    const col = pick(); g.fillStyle = rgba(col, 0.06 + r() * 0.14);
+    const x = r() * S, y = r() * S, rad = 0.8 + r() * r() * 7;
+    for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) { g.beginPath(); g.arc(x + ox, y + oy, rad, 0, 7); g.fill(); }
+  }
+  // spatter
+  for (let i = 0; i < (o.spatter ?? 120); i++) { g.fillStyle = rgba(r() < 0.5 ? mixc(B, K, 0.4) : mixc(B, W, 0.6), 0.25 + r() * 0.4); g.beginPath(); g.arc(r() * S, r() * S, 0.4 + r() * 1.6, 0, 7); g.fill(); }
+  // paper grain
+  const im = g.getImageData(0, 0, S, S), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * (o.grain || 22); d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(im, 0, 0);
+  return c.toDataURL('image/png');
+}
+
+const PAPERS = {
+  coral:  ['#e8553f', ['#f08a3c', '#c23b2c', '#ff8a78', '#f4b740']],
+  pink:   ['#c4568a', ['#e8553f', '#a8436f', '#ff8aa8', '#7a5cb8']],
+  pinkdk: ['#a8436f', ['#7a2e55', '#c4568a', '#5f3a7a']],
+  gold:   ['#f4b740', ['#f08a3c', '#ffe27a', '#e0a32c', '#d9cf6a']],
+  orange: ['#f08a3c', ['#e8553f', '#f4b740', '#c8572c']],
+  teal:   ['#4fae9f', ['#8cc48a', '#2b8aa0', '#4b8fc7', '#bde9cf']],
+  tealdk: ['#2f8478', ['#2b6f8a', '#3c5f9a', '#4fae9f']],
+  blue:   ['#4b8fc7', ['#5f72c9', '#4fae9f', '#bde9ff', '#2b5f9a']],
+  bluedk: ['#35689e', ['#3d4f9a', '#2b6f8a', '#4b8fc7']],
+  violet: ['#7a5cb8', ['#5f72c9', '#9a5cd0', '#c4568a']],
+  sage:   ['#8cc48a', ['#d9cf6a', '#4fae9f', '#b8dca0', '#5f9a6a']],
+  olive:  ['#d9cf6a', ['#8cc48a', '#f4b740', '#b8ad48']],
+  cream:  ['#f6f0e0', ['#efe4c8', '#fffdf6', '#e8dcc0'], { grain: 12, strokes: 50, light: 1 }],
+  white:  ['#fdfbf4', ['#f6f1e4', '#ffffff'], { grain: 7, strokes: 24, combs: 4, dabs: 200, spatter: 0, light: 1 }],
+  glass:  ['#cfe8ee', ['#ffffff', '#a6d0e4', '#bde9ff', '#d8f0e8']],
+  ink:    ['#2a2a30', ['#1d1c1a', '#283040', '#3a3a44'], { grain: 18 }],
+  slate:  ['#283040', ['#323b4e', '#1d1c1a', '#3d4a66']],
+};
+const defs = document.getElementById('defs');
+let dhtml = '';
+let pseed = 11;
+for (const [k, [base, acc, o]] of Object.entries(PAPERS)) {
+  const url = paintPaper(base, acc, pseed += 17, o);
+  dhtml += `<pattern id="p-${k}" patternUnits="userSpaceOnUse" width="256" height="256"><image href="${url}" width="256" height="256"/></pattern>`;
+}
+// the spice swatch stripes get a translucent stroke overlay
+const ov = paintPaper('#808080', ['#ffffff', '#000000'], 99, { grain: 30 });
+dhtml += `<pattern id="p-over" patternUnits="userSpaceOnUse" width="200" height="200"><image href="${ov}" width="200" height="200" opacity=".35" style="mix-blend-mode:overlay"/></pattern>`;
+// torn-edge paper effect: a patchy white fibre rim, then a soft cast shadow on the layer below
+dhtml += `
+<filter id="fx" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+  <feMorphology in="SourceAlpha" operator="dilate" radius="1.3" result="fat"/>
+  <feTurbulence type="fractalNoise" baseFrequency="0.45" numOctaves="2" seed="4" result="fib"/>
+  <feDisplacementMap in="fat" in2="fib" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="fatd"/>
+  <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="patchy"/>
+  <feColorMatrix in="patchy" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  7 0 0 0 -3.1" result="pmask"/>
+  <feFlood flood-color="#fffaf0" result="wh"/>
+  <feComposite in="wh" in2="fatd" operator="in" result="rim0"/>
+  <feComposite in="rim0" in2="pmask" operator="in" result="rim"/>
+  <feMerge result="paper"><feMergeNode in="rim"/><feMergeNode in="SourceGraphic"/></feMerge>
+  <feGaussianBlur in="fatd" stdDeviation="2" result="sb"/>
+  <feOffset in="sb" dx="1.4" dy="2.4" result="so"/>
+  <feFlood flood-color="#3b2812" flood-opacity=".32"/><feComposite in2="so" operator="in" result="shadow"/>
+  <feMerge><feMergeNode in="shadow"/><feMergeNode in="paper"/></feMerge>
+</filter>
+<filter id="fxlo" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+  <feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="sb"/>
+  <feOffset in="sb" dx="1" dy="1.6" result="so"/>
+  <feFlood flood-color="#3b2812" flood-opacity=".25"/><feComposite in2="so" operator="in" result="shadow"/>
+  <feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+<filter id="letter" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="3" seed="2" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G" result="d"/>
+  <feMorphology in="d" operator="dilate" radius="1.1" result="fat"/>
+  <feFlood flood-color="#fffaf0"/><feComposite in2="fat" operator="in" result="rim"/>
+  <feGaussianBlur in="fat" stdDeviation="1.3" result="sb"/><feOffset in="sb" dx="1" dy="1.8" result="so"/>
+  <feFlood flood-color="#3b2812" flood-opacity=".3"/><feComposite in2="so" operator="in" result="sh"/>
+  <feMerge><feMergeNode in="sh"/><feMergeNode in="rim"/><feMergeNode in="d"/></feMerge>
+</filter>`;
+defs.innerHTML = dhtml;
+
+// ---------- torn shapes ----------
+function densify(poly, step = 3.5, closed = true) {
+  const out = [], n = poly.length;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = poly[i], b = poly[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(L / step));
+    for (let j = 0; j < k; j++) out.push([a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]);
+  }
+  if (!closed) out.push(poly[n - 1]);
+  return out;
+}
+const ellipsePts = (cx, cy, rx, ry, a0 = 0, a1 = Math.PI * 2, step = 3.5) => { const L = (rx + ry) * Math.abs(a1 - a0) / 2, n = Math.max(8, Math.round(L / step)), o = []; for (let i = 0; i <= n; i++) { const t = a0 + (a1 - a0) * i / n; o.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]); } return o; };
+function rrectPts(x, y, w, h, rad) {
+  const o = [], q = (cx, cy, a0) => ellipsePts(cx, cy, rad, rad, a0, a0 + Math.PI / 2, 3).forEach((p) => o.push(p));
+  q(x + w - rad, y + rad, -Math.PI / 2); q(x + w - rad, y + h - rad, 0); q(x + rad, y + h - rad, Math.PI / 2); q(x + rad, y + rad, Math.PI);
+  return densify(o, 3.5);
+}
+let tseed = 1000;
+function torn(pts, amp = 2.2, seed = tseed++) {
+  const r = rng(seed), n = pts.length, ph = [r() * 9, r() * 9, r() * 9];
+  let s = 0;
+  const out = pts.map((p, i) => {
+    const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+    let nx = b[1] - a[1], ny = -(b[0] - a[0]); const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+    if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+    const d = amp * (0.55 * Math.sin(s / 21 + ph[0]) + 0.35 * Math.sin(s / 6.7 + ph[1]) + 0.2 * Math.sin(s / 2.3 + ph[2]) + (r() - 0.5) * 0.9);
+    return [p[0] + nx * d, p[1] + ny * d];
+  });
+  return 'M' + out.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z';
+}
+// Shifting the path itself would move it, so instead each paper gets a few pre-shifted pattern copies.
+(function shiftedPatterns() {
+  let extra = '';
+  for (const k of Object.keys(PAPERS)) for (let i = 1; i <= 3; i++) extra += `<pattern id="p-${k}-${i}" href="#p-${k}" patternTransform="translate(${i * 83} ${i * 151}) rotate(${i * 23})"/>`;
+  defs.insertAdjacentHTML('beforeend', extra);
+})();
+let pc = 0;
+const pp = (k) => `url(#p-${k}${(pc = (pc + 1) % 4) ? '-' + pc : ''})`;
+const T = (d, paper, attrs = '') => `<path d="${d}" fill="${pp(paper)}" filter="url(#fx)" ${attrs}/>`;
+const Tlo = (d, paper, attrs = '') => `<path d="${d}" fill="${pp(paper)}" filter="url(#fxlo)" ${attrs}/>`;
+
+// ---------- scene pieces ----------
+const RAMP = ['coral', 'orange', 'gold', 'olive', 'sage', 'teal', 'blue', 'violet', 'pink'];
+function cutTitle(x, y, size, text, seed) {
+  const r = rng(seed); let s = '', cx = x;
+  const widths = { ' ': 0.3, i: 0.3, l: 0.3, M: 0.95, m: 0.92, C: 0.7, a: 0.6, c: 0.55, e: 0.58, h: 0.6, n: 0.6, p: 0.62, s: 0.5, u: 0.6 };
+  [...text].forEach((ch, i) => {
+    const w = (widths[ch] || 0.6) * size;
+    if (ch !== ' ') s += `<text x="${cx.toFixed(1)}" y="${y}" font-family="Fredoka" font-weight="700" font-size="${size}" fill="${pp(RAMP[(i * 3 + 1) % RAMP.length])}" filter="url(#letter)" transform="rotate(${((r() - 0.5) * 12).toFixed(1)} ${cx + w / 2} ${y - size * 0.35}) translate(0 ${((r() - 0.5) * 3).toFixed(1)})">${ch}</text>`;
+    cx += w + 0.5;
+  });
+  return s;
+}
+function capsule(cx, cy, rad, top, bot, rot, seed) {
+  const a = rot * Math.PI / 180;
+  const half = ellipsePts(cx, cy, rad, rad, a, a + Math.PI);
+  return T(torn(densify(ellipsePts(cx, cy, rad, rad), 3.5), 1.4, seed), bot) +
+    Tlo(torn(densify(half, 3.5), 1.2, seed + 1), top) +
+    `<path d="${torn(ellipsePts(cx - rad * 0.35, cy - rad * 0.4, rad * 0.28, rad * 0.16, 0, Math.PI * 2), 0.8, seed + 2)}" fill="#fffdf6" opacity=".7"/>`;
+}
+function strip(center, w0, w1, seed, amp = 1.4) {
+  // a torn paper strip along a polyline (the chute pieces)
+  const L = [], R = [], n = center.length;
+  center.forEach((p, i) => {
+    const a = center[Math.max(0, i - 1)], b = center[Math.min(n - 1, i + 1)];
+    let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    const w = (w0 + (w1 - w0) * (i / (n - 1))) / 2;
+    L.push([p[0] - ty * w, p[1] + tx * w]); R.push([p[0] + ty * w, p[1] - tx * w]);
+  });
+  return torn(densify([...L, ...R.reverse()], 3.2), amp, seed);
+}
+function confetti(n, box, seed, size = [5, 13]) {
+  const r = rng(seed); let s = '';
+  for (let i = 0; i < n; i++) {
+    const x = box[0] + r() * box[2], y = box[1] + r() * box[3], w = size[0] + r() * (size[1] - size[0]), h = w * (0.4 + r() * 0.7), a = r() * 180;
+    const pts = [[-w / 2, -h / 2], [w / 2, -h / 2 + (r() - 0.5) * 3], [w / 2, h / 2], [-w / 2 + (r() - 0.5) * 4, h / 2]].map(([px, py]) => [x + px * Math.cos(a) - py * Math.sin(a), y + px * Math.sin(a) + py * Math.cos(a)]);
+    s += Tlo(torn(densify(pts, 2.5), 0.9, seed * 7 + i), RAMP[(r() * RAMP.length) | 0]);
+  }
+  return s;
+}
+const txt = (x, y, str, o = '') => `<text x="${x}" y="${y}" ${o}>${str}</text>`;
+function button(x, y, w, h, label, paper, ink, seed, dim) {
+  return `<g opacity="${dim ? 0.5 : 1}">${T(torn(rrectPts(x, y, w, h, h / 2), 1.8, seed), paper)}${txt(x + w / 2, y + h / 2 + 6.5, label, `text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="18" fill="${ink}"`)}</g>`;
+}
+function odds(y) {
+  return txt(22, y, `<tspan fill="#6f7680">55% common</tspan><tspan fill="#8a8478"> · </tspan><tspan fill="#2f6fa8">30% rare</tspan><tspan fill="#8a8478"> · </tspan><tspan fill="#7a44b0">12% epic</tspan><tspan fill="#8a8478"> · </tspan><tspan fill="#b07a10">3% legendary</tspan>`, 'font-family="Inter" font-weight="500" font-size="11.5"') +
+    txt(22, y + 17, '51 of 78 still inside · new rare or better guaranteed in 10', 'font-family="Inter" font-size="11.5" fill="#5d584e"');
+}
+function header(tokens) {
+  return cutTitle(20, 54, 30, 'Capsule Machine', 5) +
+    txt(22, 82, `<tspan font-weight="700" font-family="Fredoka" font-size="19">${tokens}</tspan> tokens`, 'font-family="Inter" font-size="14" fill="#3d3a33"') +
+    T(torn(densify(ellipsePts(350, 46, 21, 21), 3), 1.4, 77), 'white') +
+    `<path d="M342 38l16 16M358 38l-16 16" stroke="#1d1c1a" stroke-width="3.2" stroke-linecap="round"/>`;
+}
+
+// helix chute geometry, shared by both screens
+function helix(H) {
+  const pts = [];
+  for (let i = 0; i <= 360; i++) {
+    const k = i / 360, th = H.th0 + k * H.span;
+    pts.push({ th, p: [H.cx + H.R * Math.cos(th), H.y0 + k * (H.y1 - H.y0) + H.tilt * Math.sin(th)], front: Math.sin(th) > 0 });
+  }
+  // split into runs at the silhouette (where sin changes sign)
+  const runs = []; let cur = [pts[0]];
+  for (let i = 1; i < pts.length; i++) { if (pts[i].front !== pts[i - 1].front) { cur.push(pts[i]); runs.push(cur); cur = [pts[i - 1]]; } cur.push(pts[i]); }
+  runs.push(cur);
+  return { runs, at: (k) => { const th = H.th0 + k * H.span; return [H.cx + H.R * Math.cos(th), H.y0 + k * (H.y1 - H.y0) + H.tilt * Math.sin(th)]; } };
+}
+
+// ---------- screen A: rolling ----------
+function screenA() {
+  const cx = 195;
+  const G = { y: 196, r: 100 };
+  const body = { top: 300, bot: 402 };
+  const col = { x0: 173, x1: 217, top: 400, bot: 662 };
+  const H = { cx, R: 80, y0: 418, y1: 636, tilt: 19, th0: -0.25 * Math.PI, span: 4.5 * Math.PI };
+  const hel = helix(H);
+  let s = '';
+  // sun and rays, top right
+  const r = rng(3);
+  for (let i = 0; i < 14; i++) { const a = -Math.PI * 0.95 + i * 0.26 + (r() - 0.5) * 0.08, L = 120 + r() * 40, w = 0.07; s += T(torn(densify([[330 + Math.cos(a - w) * 62, 168 + Math.sin(a - w) * 62], [330 + Math.cos(a) * L, 168 + Math.sin(a) * L], [330 + Math.cos(a + w) * 62, 168 + Math.sin(a + w) * 62]], 3), 1.3, 300 + i), i % 2 ? 'gold' : 'orange', 'opacity=".9"'); }
+  s += T(torn(densify(ellipsePts(330, 168, 64, 64), 3.5), 2.6, 31), 'gold');
+  // hills
+  s += T(torn(densify([[-30, 844], [-30, 640], [40, 600], [140, 610], [230, 650], [260, 844]], 4), 3, 40), 'sage');
+  s += T(torn(densify([[120, 844], [150, 660], [260, 600], [350, 590], [420, 620], [420, 844]], 4), 3, 41), 'teal');
+  s += T(torn(densify([[-20, 844], [-20, 700], [90, 680], [200, 700], [300, 690], [420, 710], [420, 844]], 4), 3, 42), 'olive');
+  // a few drifting paper bits
+  s += confetti(9, [20, 110, 120, 380], 8, [6, 11]);
+  // chute: back runs first (behind the column)
+  hel.runs.forEach((run, i) => { if (!run[1].front) s += T(strip(run.map((q) => q.p), 16, 17, 500 + i), i % 2 ? 'bluedk' : 'tealdk'); });
+  // column with diagonal cream stripes
+  s += `<clipPath id="colclip"><rect x="${col.x0}" y="${col.top}" width="${col.x1 - col.x0}" height="${col.bot - col.top}"/></clipPath>`;
+  s += T(torn(densify([[col.x0, col.top], [col.x1, col.top], [col.x1, col.bot], [col.x0, col.bot]], 3.5), 1.6, 60), 'coral');
+  let st = '';
+  for (let y = col.top - 60; y < col.bot + 40; y += 38) st += Tlo(torn(densify([[col.x0 - 10, y], [col.x1 + 10, y - 26], [col.x1 + 10, y - 12], [col.x0 - 10, y + 14]], 3), 1.2, 600 + y), 'cream');
+  s += `<g clip-path="url(#colclip)">${st}</g>`;
+  // base plate
+  s += T(torn(densify(ellipsePts(cx, 664, 112, 25), 3.5), 2, 61), 'pinkdk');
+  s += T(torn(densify(ellipsePts(cx, 658, 106, 21), 3.5), 2, 62), 'pink');
+  s += Tlo(torn(densify([[col.x0 - 6, 646], [col.x1 + 6, 646], [col.x1 + 6, 660], [col.x0 - 6, 660]], 3), 1, 63), 'slate');
+  // chute: front runs
+  hel.runs.forEach((run, i) => { if (run[1].front) s += T(strip(run.map((q) => q.p), 19, 21, 700 + i), i % 4 === 1 ? 'blue' : 'teal'); });
+  // exit run to the dish
+  const e0 = hel.at(1), dish = [300, 706];
+  const exitPts = []; for (let i = 0; i <= 20; i++) { const k = i / 20; exitPts.push([e0[0] + (dish[0] - 8 - e0[0]) * k, e0[1] + (dish[1] - 18 - e0[1]) * k * k]); }
+  s += T(strip(exitPts, 21, 19, 777), 'teal');
+  // dish
+  s += T(torn(densify([...ellipsePts(dish[0], dish[1], 50, 14, Math.PI, 0), ...ellipsePts(dish[0], dish[1] + 2, 42, 30, 0, Math.PI)], 3.5), 1.6, 80), 'orange');
+  s += Tlo(torn(densify(ellipsePts(dish[0], dish[1], 43, 9), 3), 1, 81), 'gold');
+  // body
+  s += T(torn(densify([[112, body.top], [278, body.top], [294, body.bot], [96, body.bot]], 3.5), 2.2, 90), 'pink');
+  s += Tlo(torn(densify([[104, body.top - 12], [286, body.top - 12], [288, body.top + 4], [102, body.top + 4]], 3), 1.4, 91), 'pinkdk');
+  s += Tlo(torn(densify([[92, body.bot - 8], [298, body.bot - 8], [298, body.bot + 6], [92, body.bot + 6]], 3), 1.4, 92), 'slate');
+  // marquee dots
+  for (let i = 0; i < 9; i++) s += Tlo(torn(densify(ellipsePts(124 + i * 17.8, body.top + 18, 5, 5), 2), 0.7, 93 + i), RAMP[i]);
+  // coin plate + crank
+  s += T(torn(rrectPts(160, 330, 70, 58, 10), 1.5, 110), 'cream');
+  s += Tlo(torn(densify([[188, 340], [202, 340], [202, 352], [188, 352]], 2), 0.6, 111), 'ink');
+  s += T(torn(densify(ellipsePts(195, 370, 16, 16), 2.5), 1.1, 112), 'gold');
+  s += `<g transform="rotate(-38 195 370)">${Tlo(torn(densify([[193, 370], [223, 370], [223, 377], [193, 377]], 2.5), 0.7, 113), 'ink')}${Tlo(torn(densify(ellipsePts(225, 373, 7, 7), 2), 0.6, 114), 'white')}</g>`;
+  // globe: capsules first, then the translucent tissue over them
+  s += T(torn(densify([[134, 286], [256, 286], [262, 306], [128, 306]], 3), 1.4, 120), 'pinkdk');
+  const caps = [[150, 250, 'coral', 20], [192, 258, 'teal', -30], [236, 250, 'violet', 50], [170, 216, 'gold', 140], [214, 216, 'blue', 80], [132, 222, 'sage', -60], [256, 220, 'orange', 10], [192, 180, 'pink', 200]];
+  caps.forEach(([x, y, c, a], i) => { s += capsule(x, y, 23, i % 3 === 0 ? 'white' : RAMP[(RAMP.indexOf(c) + 4) % RAMP.length], c, a, 130 + i * 5); });
+  s += `<path d="${torn(densify(ellipsePts(cx, G.y, G.r, G.r), 3.5), 2.4, 140)}" fill="${pp('glass')}" opacity=".55" style="mix-blend-mode:multiply" filter="url(#fxlo)"/>`;
+  s += `<path d="${torn(densify([...ellipsePts(cx, G.y, G.r - 14, G.r - 14, Math.PI * 1.05, Math.PI * 1.45), ...ellipsePts(cx + 6, G.y + 4, G.r - 26, G.r - 26, Math.PI * 1.45, Math.PI * 1.05)], 3), 1.3, 141)}" fill="#fffdf6" opacity=".85"/>`;
+  s += T(torn(densify([[136, 92], [254, 92], [262, 112], [128, 112]], 3), 1.6, 150), 'pink');
+  s += T(torn(densify(ellipsePts(cx, 84, 12, 11), 2.5), 1, 151), 'coral');
+  // the orb in the chute, with motion lines
+  const ok = 0.58, op = hel.at(ok), op2 = hel.at(ok - 0.035);
+  const ang = Math.atan2(op[1] - op2[1], op[0] - op2[0]);
+  for (let i = 0; i < 3; i++) { const back = 28 + i * 3, off = (i - 1) * 8; s += `<path d="M${op[0] - Math.cos(ang) * back - Math.sin(ang) * off} ${op[1] - Math.sin(ang) * back + Math.cos(ang) * off} l${-Math.cos(ang) * (14 - i * 3)} ${-Math.sin(ang) * (14 - i * 3)}" stroke="#1d1c1a" stroke-width="2.4" stroke-linecap="round" opacity=".75"/>`; }
+  s += `<circle cx="${op[0]}" cy="${op[1] - 4}" r="22" fill="#f4b740" opacity=".35" filter="url(#glow)"/>`;
+  s += capsule(op[0], op[1] - 4, 14, 'white', 'gold', -50, 170);
+  // paper tag
+  s += `<g transform="rotate(-6 62 702)">${T(torn(densify([[24, 688], [104, 686], [104, 714], [24, 716]], 3), 1.2, 180), 'white')}${txt(64, 706, 'tap to skip', 'text-anchor="middle" font-family="Fredoka" font-weight="500" font-size="13" fill="#5d584e"')}</g>`;
+  // bottom: a torn white sheet with the controls
+  s += T(torn(densify([[-20, 844], [-20, 736], [80, 742], [200, 732], [300, 740], [420, 730], [420, 844]], 4), 3, 190), 'white');
+  s += button(18, 750, 216, 48, 'Turn the crank · 5', 'coral', '#fff', 191, true);
+  s += button(244, 750, 128, 48, '×10 · 50', 'cream', '#1d1c1a', 192, true);
+  s += odds(814);
+  s += header(142);
+  return s;
+}
+
+// ---------- screen B: reveal ----------
+function screenB() {
+  let s = '';
+  const c = [205, 330];
+  // the cut-paper sun burst
+  const r = rng(9);
+  const N = 22;
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2 + 0.1, w = Math.PI / N * 0.95, L = 330 + r() * 120;
+    s += T(torn(densify([[c[0] + Math.cos(a - w) * 90, c[1] + Math.sin(a - w) * 90], [c[0] + Math.cos(a) * L, c[1] + Math.sin(a) * L], [c[0] + Math.cos(a + w) * 90, c[1] + Math.sin(a + w) * 90]], 4), 2, 900 + i), ['gold', 'orange', 'olive', 'coral'][i % 4]);
+  }
+  // the chute's mouth, coming in from the top right
+  const ex = []; for (let i = 0; i <= 20; i++) { const k = i / 20; ex.push([420 + (290 - 420) * k, 70 + (262 - 70) * (k * (2 - k))]); }
+  s += T(strip(ex, 50, 46, 950), 'tealdk');
+  const ex2 = ex.map(([x, y]) => [x - 3, y - 5]);
+  s += Tlo(strip(ex2, 30, 26, 951), 'teal');
+  // glow: layered pale tissue discs
+  for (let i = 0; i < 3; i++) s += `<path d="${torn(densify(ellipsePts(c[0], c[1] + 10, 128 - i * 26, 128 - i * 26), 4), 3, 960 + i)}" fill="${pp(['cream', 'white', 'white'][i])}" opacity="${[0.85, 0.7, 0.55][i]}" filter="url(#fxlo)"/>`;
+  // dish
+  s += T(torn(densify([...ellipsePts(c[0], 382, 132, 36, Math.PI, 0), ...ellipsePts(c[0], 386, 112, 72, 0, Math.PI)], 4), 2.4, 970), 'orange');
+  s += Tlo(torn(densify(ellipsePts(c[0], 382, 116, 25), 3.5), 1.6, 971), 'coral');
+  // bottom half of the orb, sitting in the dish
+  s += T(torn(densify([...ellipsePts(c[0], 362, 62, 62, 0, Math.PI), [c[0] - 62, 362]], 3.5), 1.8, 980), 'gold');
+  s += Tlo(torn(densify(ellipsePts(c[0], 362, 62, 16), 3), 1.3, 981), 'cream');
+  // top half, flung up and spinning
+  s += `<g transform="rotate(-24 262 196)">${T(torn(densify([...ellipsePts(262, 214, 62, 62, Math.PI, Math.PI * 2), [324, 214]], 3.5), 1.8, 982), 'cream')}${Tlo(torn(densify(ellipsePts(262, 214, 62, 16), 3), 1.3, 983), 'gold')}</g>`;
+  // little ink "pop" marks
+  for (let i = 0; i < 7; i++) { const a = -Math.PI * 0.95 + i * 0.27, r0 = 92, r1 = 114 + (i % 2) * 12; s += `<path d="M${c[0] + Math.cos(a) * r0} ${330 + Math.sin(a) * r0}L${c[0] + Math.cos(a) * r1} ${330 + Math.sin(a) * r1}" stroke="#1d1c1a" stroke-width="3" stroke-linecap="round"/>`; }
+  s += confetti(38, [10, 96, 370, 380], 21, [6, 15]);
+  // result card
+  s += `<g transform="rotate(-1.4 195 600)">`;
+  s += T(torn(densify([[16, 488], [374, 482], [376, 712], [14, 716]], 4), 2.6, 1000), 'white');
+  // swatch: seven painted strips
+  const SP = ['#7a2e2a', '#a33b2a', '#c8572c', '#e08a3a', '#e0a32c', '#c7a43a', '#8a6a2a'];
+  let sw = '';
+  SP.forEach((col, i) => { const x = 36 + i * 14.5; const d = torn(densify([[x, 528], [x + 16, 528], [x + 16, 632], [x, 632]], 3), 1.2, 1010 + i); sw += `<path d="${d}" fill="${col}" filter="url(#fxlo)"/><path d="${d}" fill="url(#p-over)" opacity=".55"/>`; });
+  s += `<g transform="rotate(3 85 580)">${sw}</g>`;
+  s += T(torn(rrectPts(150, 512, 116, 28, 6), 1.2, 1020), 'gold');
+  s += txt(208, 531, 'LEGENDARY', 'text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="13" letter-spacing="1.5" fill="#1d1c1a"');
+  // NEW! starburst
+  const sb = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, rr = i % 2 ? 19 : 28; sb.push([310 + Math.cos(a) * rr, 524 + Math.sin(a) * rr]); }
+  s += T(torn(densify(sb, 3), 1, 1030), 'coral', 'transform="rotate(8 310 524)"');
+  s += txt(310, 529, 'NEW!', 'text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="13" fill="#fff" transform="rotate(8 310 524)"');
+  s += txt(150, 576, 'Spice Market', 'font-family="Fredoka" font-weight="700" font-size="29" fill="#1d1c1a"');
+  s += txt(151, 599, 'Tiles', 'font-family="Inter" font-size="14" fill="#6b675f"');
+  s += txt(151, 624, 'Yours to keep.', 'font-family="Inter" font-size="15" fill="#3d3a33"');
+  s += button(150, 640, 112, 42, 'Wear it', 'teal', '#fff', 1040);
+  s += `</g>`;
+  s += button(18, 736, 216, 48, 'Again · 5', 'coral', '#fff', 1050);
+  s += button(244, 736, 128, 48, '×10 · 50', 'cream', '#1d1c1a', 1051);
+  s += odds(808);
+  s += header(137);
+  return s;
+}
+
+const wrap = (inner) => `<svg viewBox="0 0 390 844" width="390" height="844" xmlns="http://www.w3.org/2000/svg"><rect width="390" height="844" fill="${pp('white')}"/>${inner}</svg>`;
+function render() { document.getElementById('A').innerHTML = wrap(screenA()); document.getElementById('B').innerHTML = wrap(screenB()); }
+render();
+document.fonts && document.fonts.ready.then(render);
+</script>
+</body></html>

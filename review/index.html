@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Word List Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE a working editor's tool for the Hexalexagon dictionary: brisk, quiet, legible
+   IDEA a proof sheet of letter tiles; each word gets a three-way switch: target / bonus / out
+   PICTURE the word rows themselves, tiles in the game's slate tray colours
+   COLOUR the game's warm paper and slate, green for target, amber for bonus, coral for out
+   TYPE Fredoka for words and title, Inter for everything else
+   LAYOUT sticky group tabs, then the list; unsure rows first; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#121418);--ink:light-dark(#1d1c1a,#ecebe7);--mute:light-dark(#6b675f,#9b9a95);--panel:light-dark(#fffdf8,#1a1d23);--line:light-dark(#e2ddd2,#2c3039);--tray:light-dark(#283040,#252d3d);--T:light-dark(#2f8f5b,#4fc283);--B:light-dark(#b77a12,#e0a640);--N:light-dark(#d4553a,#f07a5f);--chip:light-dark(#ece7dc,#23272f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1040px;margin:0 auto;padding:24px max(4vw,16px) 120px}
+h1{font:700 clamp(30px,4.4vw,44px)/1.05 Fredoka,system-ui,sans-serif;margin:0 0 6px;letter-spacing:-.02em}
+.lede{color:var(--mute);margin:0 0 18px;max-width:68ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.tab{flex:none;font:600 14px Inter,sans-serif;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;white-space:nowrap}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab small{font-weight:500;opacity:.7;margin-left:4px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=search]{font:16px Inter,sans-serif;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);flex:1 1 200px;min-height:42px}
+button{font:600 14px Inter,sans-serif;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:9px 14px;min-height:42px;cursor:pointer}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,.sw button:focus-visible,.tab:focus-visible{outline:3px solid var(--B);outline-offset:2px}
+.status{font-size:13px;color:var(--mute)}
+.gdesc{color:var(--mute);font-size:14px;margin:14px 0 6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.row.unsure{background:linear-gradient(90deg,color-mix(in srgb,var(--B) 10%,transparent),transparent 70%)}
+.w{font:600 21px/1.1 Fredoka,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.w .z{font:500 12px Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--mute)}
+.w .tag{font:600 11px Inter,sans-serif;letter-spacing:0;text-transform:none;border-radius:6px;padding:1px 6px;background:var(--chip);color:var(--mute)}
+.w .tag.u{background:color-mix(in srgb,var(--B) 22%,transparent);color:var(--ink)}
+.why{grid-column:1;font-size:14px;color:var(--mute)}
+.sw{grid-row:1/span 2;grid-column:2;display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.sw button{border:0;border-radius:0;min-height:44px;min-width:66px;padding:0 10px;font:600 13px Inter,sans-serif;background:transparent;color:var(--mute);position:relative}
+.sw button+button{border-left:1px solid var(--line)}
+.sw button.now::after{content:"now";position:absolute;left:50%;bottom:3px;transform:translateX(-50%);font:500 9px Inter,sans-serif;color:var(--mute)}
+.sw button[aria-pressed=true][data-v=T]{background:var(--T);color:#fff}
+.sw button[aria-pressed=true][data-v=B]{background:var(--B);color:#fff}
+.sw button[aria-pressed=true][data-v=N]{background:var(--N);color:#fff}
+.row.changed .w{text-decoration:underline 2px var(--B);text-underline-offset:4px}
+.more{display:block;margin:18px auto}
+.empty{color:var(--mute);padding:30px 0;text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:0 0 14px}
+.legend b{color:var(--ink)}
+@media(max-width:600px){.row{grid-template-columns:1fr}.sw{grid-row:auto;grid-column:1}.sw button{flex:1;min-width:0}}
+</style></head><body>
+<div class="wrap">
+<h1>Word list review</h1>
+<p class="lede" id="lede">Loading the proposed changes…</p>
+<div class="legend"><span><b>Target</b>: a word the puzzle asks you to find</span><span><b>Bonus</b>: accepted, never required</span><span><b>Out</b>: not accepted at all</span><span>“now” marks where a word is today. Highlighted rows are ones I was unsure about.</span></div>
+<div class="bar">
+  <div class="tabs" id="tabs" role="toolbar" aria-label="Groups"></div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Find a word" aria-label="Find a word">
+    <button id="allYes">Accept all shown</button>
+    <button id="allNo">Keep all shown as now</button>
+    <button id="copy" class="primary">Copy decisions</button>
+    <span class="status" id="status"></span>
+  </div>
+</div>
+<p class="gdesc" id="gdesc"></p>
+<div id="list"></div>
+<button class="more" id="more" hidden>Show more</button>
+</div>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const NAME = { T: 'Target', B: 'Bonus', N: 'Out' };
+const GROUPS = [
+  { k: 'TB', t: 'Target → bonus', d: 'Current targets that are real but obscure, archaic or crude. They’d still count as bonus words.' },
+  { k: 'TN', t: 'Target → out', d: 'Current targets that aren’t ordinary words at all: names, misspellings, junk.' },
+  { k: 'BT', t: 'Bonus → target', d: 'Bonus words ordinary enough that a puzzle should ask for them.' },
+  { k: 'BN', t: 'Bonus → out', d: 'Bonus words that shouldn’t be accepted at all.' },
+  { k: 'NT', t: 'New target', d: 'Common words missing from the list entirely, which should be targets.' },
+  { k: 'NB', t: 'New bonus', d: 'Words missing from the list that should at least count as bonus words.' },
+];
+let items = [], pick = {}, group = 'TB', shown = 200, db = null, saveT = null;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const choice = (it) => pick[it.w] || it.to;
+function overrides() { const o = {}; for (const it of items) if (pick[it.w] && pick[it.w] !== it.to) o[it.w] = pick[it.w]; return o; }
+function status(msg) {
+  const n = Object.keys(overrides()).length;
+  $('status').textContent = (msg ? msg + ' · ' : '') + (n ? n + ' change' + (n === 1 ? '' : 's') + ' from my picks' : 'All my picks accepted so far');
+}
+function persist() {
+  try { localStorage.setItem('hexrev', JSON.stringify(pick)); } catch (e) {}
+  clearTimeout(saveT); status('Saving…');
+  saveT = setTimeout(async () => {
+    if (!db) { status('Saved in this browser'); return; }
+    try { await db.doc('review/v2').set({ o: overrides(), at: Date.now() }); status('Saved'); } catch (e) { status('Saved in this browser only'); }
+  }, 700);
+}
+function inGroup(it) { return it.from + it.to === group; }
+function visible() {
+  const q = $('q').value.trim().toLowerCase();
+  return items.filter((it) => (q ? it.w.includes(q) : inGroup(it)));
+}
+function rowHtml(it) {
+  const c = choice(it);
+  const btn = (v) => `<button data-w="${esc(it.w)}" data-v="${v}" aria-pressed="${c === v}" class="${it.from === v ? 'now' : ''}">${NAME[v]}</button>`;
+  return `<div class="row${it.u ? ' unsure' : ''}${c !== it.to ? ' changed' : ''}"><div class="w">${esc(it.w)}<span class="z">freq ${it.z.toFixed(1)}</span>${it.u ? '<span class="tag u">unsure</span>' : ''}${it.f ? '<span class="tag">follows ' + esc(it.f) + '</span>' : ''}</div><div class="why">${esc(it.why)}</div><div class="sw" role="group" aria-label="${esc(it.w)}">${btn('T')}${btn('B')}${btn('N')}</div></div>`;
+}
+function render() {
+  const v = visible();
+  $('list').innerHTML = v.length ? v.slice(0, shown).map(rowHtml).join('') : '<p class="empty">Nothing here.</p>';
+  $('more').hidden = v.length <= shown;
+  $('more').textContent = 'Show more (' + (v.length - shown) + ' left)';
+  const q = $('q').value.trim();
+  $('gdesc').textContent = q ? v.length + ' matching words in all groups' : (GROUPS.find((g) => g.k === group) || {}).d || '';
+  $('tabs').innerHTML = GROUPS.map((g) => { const n = items.filter((it) => it.from + it.to === g.k).length; return n ? `<button class="tab" data-g="${g.k}" aria-pressed="${!q && g.k === group}">${g.t}<small>${n}</small></button>` : ''; }).join('');
+}
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (!b) return; group = b.dataset.g; $('q').value = ''; shown = 200; render(); window.scrollTo({ top: $('tabs').closest('.bar').offsetTop }); });
+$('list').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]'); if (!b) return;
+  const it = items.find((x) => x.w === b.dataset.w); if (!it) return;
+  if (b.dataset.v === it.to) delete pick[it.w]; else pick[it.w] = b.dataset.v;
+  const row = b.closest('.row'); row.outerHTML = rowHtml(it); persist();
+});
+$('more').addEventListener('click', () => { shown += 300; render(); });
+let qt; $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { shown = 200; render(); }, 150); });
+$('allYes').addEventListener('click', () => { for (const it of visible()) delete pick[it.w]; render(); persist(); });
+$('allNo').addEventListener('click', () => { for (const it of visible()) pick[it.w] = it.from; render(); persist(); });
+$('copy').addEventListener('click', async () => {
+  const o = overrides(); const txt = 'HEXREV ' + (Object.entries(o).map(([w, v]) => w + ':' + v).join(' ') || '(no changes, accept all)');
+  try { await navigator.clipboard.writeText(txt); $('copy').textContent = 'Copied!'; } catch (e) { $('copy').textContent = 'Select and copy below'; $('gdesc').textContent = txt; const r = document.createRange(); r.selectNodeContents($('gdesc')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  setTimeout(() => { $('copy').textContent = 'Copy decisions'; }, 1800);
+});
+(async () => {
+  try {
+    const data = await (await fetch('data.json')).json();
+    items = data.items.map(([w, from, to, u, z, why, f]) => ({ w, from, to, u: !!u, z, why, f }));
+    items.sort((a, b) => (b.u - a.u) || (b.z - a.z));
+    $('lede').textContent = `I checked all ${data.stats.targets.toLocaleString()} current targets, ${data.stats.bonus.toLocaleString()} common bonus words and ${data.stats.missing.toLocaleString()} common words that are missing from the list, and proposed ${items.length.toLocaleString()} changes. Each row is pre-set to my pick; switch any you disagree with. Your choices save as you go.`;
+  } catch (e) { $('lede').textContent = 'Couldn’t load the proposed changes.'; return; }
+  try { pick = JSON.parse(localStorage.getItem('hexrev') || '{}') || {}; } catch (e) { pick = {}; }
+  group = (GROUPS.find((g) => items.some((it) => it.from + it.to === g.k)) || GROUPS[0]).k;
+  render(); status('');
+  const c = window.claude; let tries = 0;
+  while (!(window.claude && window.claude.use) && tries++ < 60) await new Promise((r) => setTimeout(r, 100));
+  try { db = window.claude ? await window.claude.use('db') : null; } catch (e) { db = null; }
+  if (db) {
+    try { const s = await db.doc('review/v2').get(); if (s.exists && s.data() && s.data().o) { for (const [w, v] of Object.entries(s.data().o)) pick[w] = v; render(); status('Loaded your saved choices'); } } catch (e) {}
+  }
+})();
+}
+</script>
+</body></html>

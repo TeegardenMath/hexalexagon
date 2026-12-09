@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Capsule Machine splash: Atomic Diner, 1955</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Yellowtail&family=Pacifico&family=Bebas+Neue&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --coral:#e8553f; --cherry:#c93a28; --teal:#4fae9f; --tealDeep:#2f7f75; --cream:#f4f1ea; --gold:#f4b740;
+    --ink:#1d1c1a; --slate:#283040;
+    --chrome: linear-gradient(180deg,#f7fbfd 0%,#d9eff8 15%,#9fd0e8 35%,#5b9bc4 47%,#23303d 49.5%,#3b2a1c 52%,#9a6d3b 56%,#e0bd83 75%,#fbf0d8 92%,#c9b48e 100%);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{width:960px;height:1000px;overflow:hidden;background:#dbd7cf;font-family:'Oswald',sans-serif;color:var(--ink)}
+  .page{position:relative;width:960px;height:1000px;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.55), transparent 60%),
+      #dbd7cf;}
+  header{position:absolute;top:12px;left:0;right:0;text-align:center}
+  header h1{margin:0;font-family:'Yellowtail',cursive;font-weight:400;font-size:44px;line-height:1;color:#c8402e;
+    text-shadow:0 1px 0 #fff6ea, 2px 3px 0 rgba(40,48,64,.18)}
+  header h1 small{font-family:'Bebas Neue';font-size:24px;letter-spacing:.18em;color:var(--tealDeep);vertical-align:6px;margin-left:10px}
+  header p{margin:4px 0 0;font-size:12.5px;letter-spacing:.07em;text-transform:uppercase;color:#4a463f}
+  .phones{position:absolute;top:92px;left:0;right:0;display:flex;justify-content:center;gap:62px}
+  .col{display:flex;flex-direction:column;align-items:center}
+  .cap{margin-top:13px;font-family:'Bebas Neue';font-size:19px;letter-spacing:.3em;color:#4a463f}
+  .phone{position:relative;width:390px;height:844px;border-radius:36px;overflow:hidden;background:#2f7f75;
+    box-shadow:0 0 0 5px #1d1c1a, 0 0 0 6.5px #6d6a64, 0 26px 40px -6px rgba(0,0,0,.45)}
+  .art{position:absolute;left:0;top:0;width:390px;height:844px;display:block}
+  .ui{position:absolute;inset:0}
+
+  /* ---------- neon title sign ---------- */
+  .bezel{position:absolute;left:14px;top:18px;padding:3px;border-radius:17px;background:var(--chrome);
+    box-shadow:0 6px 12px rgba(0,0,0,.35)}
+  .sign{position:relative;border-radius:14px;padding:6px 15px 6px 13px;
+    background:radial-gradient(ellipse at 30% 30%, #2c3646 0%, #1a2029 70%, #12161c 100%);overflow:hidden}
+  .sign::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);pointer-events:none}
+  .neon{position:relative;font-family:'Yellowtail',cursive;font-size:31px;line-height:1.05;color:#fff3ec;white-space:nowrap;
+    text-shadow:0 0 1px #fff, 0 0 4px #ffb3a3, 0 0 9px #ff6a4f, 0 0 16px #e8553f, 0 0 28px rgba(232,85,63,.85), 0 0 44px rgba(232,85,63,.5);
+    animation:flick 7s infinite steps(1)}
+  @keyframes flick{0%,100%{opacity:1}61%{opacity:.86}61.6%{opacity:1}63%{opacity:.9}63.4%{opacity:1}}
+  .tokens{position:relative;display:flex;align-items:center;gap:7px;margin-top:1px;font-family:'Bebas Neue';font-size:18px;letter-spacing:.14em;
+    color:#fff1c6;text-shadow:0 0 3px #f4b740, 0 0 9px rgba(244,183,64,.85), 0 0 18px rgba(244,183,64,.45)}
+  .coin{width:14px;height:14px;border-radius:50%;border:2px solid #fff1c6;box-shadow:0 0 4px #f4b740,0 0 9px rgba(244,183,64,.8), inset 0 0 4px rgba(244,183,64,.9)}
+  .tube-line{position:absolute;left:12px;right:12px;bottom:4px;height:2px;border-radius:2px;background:#bff6ec;
+    box-shadow:0 0 4px #4fae9f,0 0 9px #4fae9f;opacity:.75}
+
+  /* ---------- chrome close button ---------- */
+  .close{position:absolute;right:16px;top:22px;width:46px;height:46px;border-radius:50%;
+    background:radial-gradient(circle at 50% 50%, #fff 0, #d2ecf7 30%, #6aa6c9 52%, #23303d 57%, #8c6236 62%, #e8c88f 82%, #6b5235 100%);
+    box-shadow:0 4px 8px rgba(0,0,0,.4);display:grid;place-items:center}
+  .close i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-style:normal;
+    background:radial-gradient(circle at 38% 30%, #ff9b83 0, #e8553f 45%, #9d2d1f 100%);
+    color:#fff6ee;font-size:16px;font-weight:700;box-shadow:inset 0 -2px 3px rgba(0,0,0,.35), inset 0 2px 2px rgba(255,255,255,.4);text-shadow:0 1px 0 rgba(0,0,0,.35)}
+
+  /* ---------- skip ---------- */
+  .skip{position:absolute;top:659px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;
+    font-family:'Oswald';font-weight:500;font-size:11.5px;letter-spacing:.26em;text-transform:uppercase;color:#f4f1ea;
+    background:rgba(29,28,26,.82);padding:3px 13px 3px 15px;border-radius:20px;box-shadow:0 0 0 1.5px rgba(244,241,234,.35)}
+  .skip b{color:var(--gold);font-size:12px;letter-spacing:0}
+
+  /* ---------- console & jukebox buttons ---------- */
+  .console-wrap{position:absolute;left:0;right:0;bottom:0;padding-top:6px;border-radius:26px 26px 0 0;background:var(--chrome);
+    box-shadow:0 -6px 16px rgba(0,0,0,.35)}
+  .console{position:relative;height:100%;border-radius:22px 22px 0 0;padding:13px 16px 0;
+    background:
+      radial-gradient(ellipse at 50% -20%, rgba(255,255,255,.8), transparent 60%),
+      linear-gradient(180deg,#fbf8f1 0%,#f4f1ea 50%,#e9e2d2 100%)}
+  .console::before{content:"";position:absolute;left:0;right:0;top:4px;height:2px;background:var(--coral);opacity:.8}
+  .console::after{content:"";position:absolute;left:0;right:0;top:8px;height:1px;background:var(--teal);opacity:.7}
+  .row{display:flex;gap:10px}
+  .jb{flex:1;padding:3px;border-radius:15px;background:var(--chrome);box-shadow:0 3px 0 #75644c, 0 7px 10px rgba(0,0,0,.28)}
+  .jb .face{position:relative;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:9px;overflow:hidden;
+    font-family:'Oswald';font-weight:600;font-size:18px;letter-spacing:.07em;text-transform:uppercase;color:#fff8ef;
+    text-shadow:0 1.5px 0 rgba(0,0,0,.28);
+    background:linear-gradient(180deg,#ff9277 0%,#ee5d44 42%,#d4432e 70%,#b93524 100%);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.45), inset 0 -3px 0 rgba(0,0,0,.2)}
+  .jb .face::after{content:"";position:absolute;left:6%;right:6%;top:2px;height:42%;border-radius:10px 10px 40% 40%;
+    background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0))}
+  .jb.teal .face{background:linear-gradient(180deg,#8fdccd 0%,#58b8a8 42%,#409c8e 72%,#2f7f74 100%)}
+  .jb .code{font-family:'Bebas Neue';font-size:13px;letter-spacing:.08em;color:#1d1c1a;background:linear-gradient(#fffdf6,#e9e1cf);
+    padding:1px 5px 0;border-radius:3px;text-shadow:none;box-shadow:0 1px 0 rgba(0,0,0,.3)}
+  .jb.off{opacity:.62;box-shadow:0 1px 0 #75644c, 0 2px 4px rgba(0,0,0,.2);transform:translateY(2px)}
+  .jb.off .face{filter:saturate(.25) brightness(1.02);color:#fff}
+  .jb.wide{flex:1.75}
+  .odds{margin-top:11px;text-align:center;font-weight:500;font-size:12.5px;letter-spacing:.05em;color:#6a645a;white-space:nowrap}
+  .odds .c{color:#6f757d}.odds .r{color:#3a7fb9}.odds .e{color:#8a4cc2}.odds .l{color:#b97f12}
+  .odds b{font-weight:700}
+  .pity{margin-top:3px;text-align:center;font-weight:400;font-size:11.5px;letter-spacing:.05em;color:#6a645a;white-space:nowrap}
+  .pity b{color:#c8402e;font-weight:600}
+
+  /* ---------- guest check ---------- */
+  .check{position:absolute;left:18px;right:18px;top:462px;height:236px;transform:rotate(-1.3deg);
+    filter:drop-shadow(0 10px 14px rgba(0,0,0,.42)) drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+  .paper{position:absolute;inset:0;border-radius:3px 3px 4px 4px;padding:15px 16px 0 16px;
+    -webkit-mask: radial-gradient(circle at 6px 0, transparent 4.2px, #000 4.7px) 0 0/12px 100% repeat-x;
+    mask: radial-gradient(circle at 6px 0, transparent 4.2px, #000 4.7px) 0 0/12px 100% repeat-x;
+    background:
+      repeating-linear-gradient(180deg, transparent 0 21px, rgba(79,174,159,.28) 21px 22px) 0 68px/100% 100% no-repeat,
+      radial-gradient(ellipse at 20% 10%, #fffdf7 0%, transparent 60%),
+      linear-gradient(180deg,#f8f5ec,#f1ecdf)}
+  .paper::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;mix-blend-mode:multiply;
+    background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .55  0 0 0 0 .5  0 0 0 0 .4  0 0 0 -1.1 .62'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>")}
+  .chead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--coral);padding-bottom:2px}
+  .chead .t{font-weight:700;font-size:13px;letter-spacing:.34em;color:var(--coral)}
+  .chead .no{font-family:'Bebas Neue';font-size:17px;letter-spacing:.1em;color:var(--coral)}
+  .meta{display:grid;grid-template-columns:1fr 1fr 1.2fr 1.2fr;border:1.2px solid rgba(79,174,159,.75);border-top:none;margin-bottom:6px}
+  .meta div{border-right:1.2px solid rgba(79,174,159,.75);padding:1px 5px 0;font-size:7.5px;letter-spacing:.16em;color:#3f8f83;line-height:1.1;height:25px;position:relative}
+  .meta div:last-child{border-right:none}
+  .meta i{position:absolute;right:6px;bottom:0;font-style:normal;font-family:'Yellowtail';font-size:16px;letter-spacing:0;color:#2a4a95}
+  .cbody{position:relative;display:flex;justify-content:space-between}
+  .cl{width:212px}
+  .chips{display:flex;align-items:center;gap:8px;height:24px}
+  .leg{display:inline-flex;align-items:center;gap:5px;padding:2px 10px 1px 8px;border-radius:20px;font-weight:700;font-size:11px;letter-spacing:.2em;color:#3a2604;
+    background:linear-gradient(180deg,#ffe39a 0%,#f4b740 45%,#e0a32c 70%,#c98b1c 100%);
+    box-shadow:0 0 0 1.5px #8a6a2a, inset 0 1px 0 rgba(255,255,255,.6), 0 2px 0 rgba(0,0,0,.15)}
+  .newtag{position:absolute;left:128px;top:-12px;width:54px;height:54px;display:grid;place-items:center;transform:rotate(14deg);
+    font-family:'Bebas Neue';font-size:17px;letter-spacing:.04em;color:#fff7ea;text-shadow:0 1px 0 rgba(0,0,0,.3);
+    filter:drop-shadow(0 2px 1px rgba(0,0,0,.3))}
+  .newtag::before{content:"";position:absolute;inset:0;background:var(--coral);
+    clip-path:polygon(50% 0%,57% 17%,72% 4%,72% 22%,90% 15%,83% 32%,100% 36%,87% 49%,100% 62%,83% 67%,90% 84%,72% 78%,71% 96%,57% 84%,50% 100%,43% 84%,29% 96%,28% 78%,10% 84%,17% 67%,0% 62%,13% 49%,0% 36%,17% 32%,10% 15%,28% 22%,28% 4%,43% 17%)}
+  .newtag span{position:relative}
+  .name{font-family:'Pacifico',cursive;font-size:29px;line-height:1.25;color:#2a1b16;margin-top:2px;white-space:nowrap}
+  .line{display:flex;align-items:baseline;gap:6px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#4a443b;font-weight:500;margin-top:-1px}
+  .line .dots{flex:1;border-bottom:2px dotted rgba(74,68,59,.5);transform:translateY(-3px)}
+  .note{font-family:'Yellowtail',cursive;font-size:23px;color:#2a4a95;margin-top:2px;transform:rotate(-3deg);transform-origin:left;display:inline-block;position:relative}
+  .note::after{content:"";position:absolute;left:2px;right:-8px;bottom:2px;height:6px;border-bottom:2px solid #2a4a95;border-radius:0 0 50% 50%;opacity:.8}
+  .sw{position:relative;width:104px;margin-top:4px;margin-right:2px;transform:rotate(3deg)}
+  .chip{background:#fff;padding:5px 5px 4px;box-shadow:0 3px 6px rgba(0,0,0,.25)}
+  .stripes{height:72px;background:linear-gradient(90deg,#7a2e2a 0 14.28%,#a33b2a 0 28.57%,#c8572c 0 42.85%,#e08a3a 0 57.14%,#e0a32c 0 71.42%,#c7a43a 0 85.71%,#8a6a2a 0)}
+  .chip small{display:block;margin-top:3px;font-size:7px;letter-spacing:.16em;color:#55504a;text-align:center}
+  .tape{position:absolute;left:28px;top:-9px;width:50px;height:17px;transform:rotate(-6deg);background:rgba(244,232,196,.78);
+    box-shadow:0 1px 1px rgba(0,0,0,.12);-webkit-mask:linear-gradient(90deg,transparent 0 2px,#000 2px calc(100% - 2px),transparent 0)}
+  .cfoot{position:absolute;left:16px;right:16px;bottom:11px;display:flex;align-items:center;gap:12px}
+  .cfoot .jb{flex:0 0 150px}
+  .cfoot .jb .face{height:36px;font-size:16px}
+  .perf{position:absolute;left:0;right:0;bottom:58px;border-top:1.5px dashed rgba(29,28,26,.28)}
+  .thanks{flex:1;text-align:right;font-size:8.5px;letter-spacing:.2em;color:#6a645a;line-height:1.35;text-transform:uppercase}
+  .thanks i{font-style:normal;font-family:'Yellowtail';text-transform:none;letter-spacing:0;font-size:17px;color:#2a4a95}
+
+  /* ---------- svg animation bits ---------- */
+  .tw{animation:tw 1.6s ease-in-out infinite alternate}
+  .tw2{animation:tw 2.1s .4s ease-in-out infinite alternate}
+  @keyframes tw{from{opacity:.35}to{opacity:1}}
+  .spin{animation:spin 60s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- ================= shared defs ================= -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- airbrushed chrome: sky band / dark horizon / warm ground -->
+    <linearGradient id="chromeH" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7fbfd"/><stop offset=".15" stop-color="#d9eff8"/><stop offset=".35" stop-color="#9fd0e8"/>
+      <stop offset=".47" stop-color="#5b9bc4"/><stop offset=".495" stop-color="#23303d"/><stop offset=".52" stop-color="#3b2a1c"/>
+      <stop offset=".56" stop-color="#9a6d3b"/><stop offset=".75" stop-color="#e0bd83"/><stop offset=".92" stop-color="#fbf0d8"/><stop offset="1" stop-color="#c9b48e"/>
+    </linearGradient>
+    <linearGradient id="chromeV" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2b333b"/><stop offset=".06" stop-color="#6e8a9c"/><stop offset=".18" stop-color="#e6f5fc"/>
+      <stop offset=".3" stop-color="#a8d6ec"/><stop offset=".42" stop-color="#5f9fc6"/><stop offset=".47" stop-color="#1e2933"/>
+      <stop offset=".5" stop-color="#3a2a1c"/><stop offset=".56" stop-color="#a27440"/><stop offset=".72" stop-color="#e6c58c"/>
+      <stop offset=".86" stop-color="#fff6e2"/><stop offset=".95" stop-color="#b39a74"/><stop offset="1" stop-color="#4a3c2c"/>
+    </linearGradient>
+    <radialGradient id="chromeDisc" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#d2ecf7"/><stop offset=".55" stop-color="#6aa6c9"/>
+      <stop offset=".6" stop-color="#23303d"/><stop offset=".66" stop-color="#8c6236"/><stop offset=".86" stop-color="#e8c88f"/><stop offset="1" stop-color="#6b5235"/>
+    </radialGradient>
+    <radialGradient id="chromeBall" cx=".36" cy=".3" r=".75">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".22" stop-color="#d6eef8"/><stop offset=".45" stop-color="#6fa8cb"/>
+      <stop offset=".52" stop-color="#22303c"/><stop offset=".6" stop-color="#8f6538"/><stop offset=".82" stop-color="#ebcb92"/><stop offset="1" stop-color="#7a5e3a"/>
+    </radialGradient>
+    <linearGradient id="enamelRed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7d2217"/><stop offset=".14" stop-color="#c63b27"/><stop offset=".3" stop-color="#ff8f74"/>
+      <stop offset=".37" stop-color="#f6684d"/><stop offset=".7" stop-color="#d4432e"/><stop offset=".9" stop-color="#a22f1f"/><stop offset="1" stop-color="#6e1e14"/>
+    </linearGradient>
+    <linearGradient id="enamelRedV" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f06a50"/><stop offset=".25" stop-color="#e2513a"/><stop offset=".8" stop-color="#bd3825"/><stop offset="1" stop-color="#8f2819"/>
+    </linearGradient>
+    <linearGradient id="counterTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9dfc9"/><stop offset="1" stop-color="#f8f2e4"/>
+    </linearGradient>
+    <radialGradient id="glass" cx=".42" cy=".38" r=".62">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".04"/><stop offset=".72" stop-color="#d9f3ee" stop-opacity=".12"/>
+      <stop offset=".93" stop-color="#9fdcd2" stop-opacity=".38"/><stop offset="1" stop-color="#2f7f75" stop-opacity=".55"/>
+    </radialGradient>
+    <radialGradient id="goldOrb" cx=".36" cy=".3" r=".8">
+      <stop offset="0" stop-color="#fffbe8"/><stop offset=".18" stop-color="#ffe08a"/><stop offset=".45" stop-color="#f4b740"/>
+      <stop offset=".75" stop-color="#e0a32c"/><stop offset="1" stop-color="#8e5c0e"/>
+    </radialGradient>
+    <radialGradient id="creamOrb" cx=".38" cy=".3" r=".85">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#f4f1ea"/><stop offset="1" stop-color="#b9ad96"/>
+    </radialGradient>
+    <radialGradient id="glowGold" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff6cf" stop-opacity="1"/><stop offset=".3" stop-color="#ffd76e" stop-opacity=".75"/>
+      <stop offset=".65" stop-color="#f4b740" stop-opacity=".25"/><stop offset="1" stop-color="#f4b740" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shadowG" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="dishBowl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c252e"/><stop offset=".55" stop-color="#4f6c80"/><stop offset="1" stop-color="#b8d7e6"/>
+    </linearGradient>
+    <linearGradient id="wallTeal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#256b63"/><stop offset=".55" stop-color="#3e9a8d"/><stop offset="1" stop-color="#4fae9f"/>
+    </linearGradient>
+    <linearGradient id="floorSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".25" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="straw" x1="0" y1="0" x2="0" y2="1" spreadMethod="repeat" gradientUnits="userSpaceOnUse" y2="8">
+      <stop offset="0" stop-color="#f4f1ea"/><stop offset=".5" stop-color="#f4f1ea"/><stop offset=".5" stop-color="#e8553f"/><stop offset="1" stop-color="#e8553f"/>
+    </linearGradient>
+
+    <!-- atomic motifs -->
+    <path id="boom" d="M-19,-7 C-17,-11 -12,-11 -8,-8 C-5,-6 -2,-3 0,0 C3,-5 8,-10 13,-12 C17,-13 20,-11 19,-7 C17,-1 9,7 2,11 C-1,12 -3,11 -5,9 C-11,5 -18,-1 -19,-7Z"/>
+    <path id="spark" d="M0,-10 Q1.4,-1.4 10,0 Q1.4,1.4 0,10 Q-1.4,1.4 -10,0 Q-1.4,-1.4 0,-10Z"/>
+    <g id="burst" stroke-linecap="round">
+      <path d="M0,-11V11M-11,0H11M-6,-6L6,6M-6,6L6,-6M-3,-10L3,10M3,-10L-3,10M-10,-3L10,3M-10,3L10,-3" stroke-width="1.3"/>
+      <circle cx="0" cy="-11" r="1.6"/><circle cx="0" cy="11" r="1.6"/><circle cx="-11" cy="0" r="1.6"/><circle cx="11" cy="0" r="1.6"/>
+      <circle r="2.2"/>
+    </g>
+    <g id="atom" fill="none" stroke-width="1.2">
+      <ellipse rx="10" ry="3.6"/><ellipse rx="10" ry="3.6" transform="rotate(60)"/><ellipse rx="10" ry="3.6" transform="rotate(120)"/>
+    </g>
+
+    <pattern id="atomicWall" width="96" height="96" patternUnits="userSpaceOnUse">
+      <use href="#burst" x="22" y="22" stroke="#f4b740" fill="#f4b740" opacity=".75"/>
+      <use href="#boom" transform="translate(70 26) rotate(-18) scale(.8)" fill="#f4f1ea" opacity=".42"/>
+      <use href="#atom" x="70" y="72" stroke="#f4f1ea" opacity=".38"/>
+      <circle cx="70" cy="72" r="1.8" fill="#e8553f" opacity=".8"/>
+      <use href="#boom" transform="translate(24 72) rotate(150) scale(.72)" fill="#e8553f" opacity=".55"/>
+      <circle cx="48" cy="48" r="1.4" fill="#f4f1ea" opacity=".5"/><circle cx="4" cy="46" r="1" fill="#f4f1ea" opacity=".5"/>
+      <circle cx="47" cy="90" r="1" fill="#f4b740" opacity=".6"/><circle cx="92" cy="47" r="1.3" fill="#f4b740" opacity=".55"/>
+    </pattern>
+
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" stitchTiles="stitch" seed="4"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>
+    </filter>
+    <filter id="mottle" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".012 .03" numOctaves="3" seed="9"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>
+    </filter>
+    <filter id="blur2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter>
+    <filter id="blur4" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter>
+    <filter id="blur8" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#000" flood-opacity=".4"/>
+    </filter>
+    <!-- slightly wobbly ink line for hand-painted signage feel -->
+    <filter id="wob" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
+
+<header>
+  <h1>Atomic Diner<small>· 1955 ·</small></h1>
+  <p>Chrome-and-enamel gumball vendor at the soda fountain · airbrushed chrome · neon script · prize rung up on a guest check</p>
+</header>
+
+<div class="phones">
+
+<!-- ======================= SCREEN A : ROLLING ======================= -->
+<div class="col">
+<div class="phone" id="A">
+<svg class="art" viewBox="0 0 390 844">
+  <defs>
+    <clipPath id="globeClipA"><circle cx="195" cy="222" r="74.5"/></clipPath>
+    <linearGradient id="wallLightA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f2b28" stop-opacity=".35"/><stop offset="1" stop-color="#0f2b28" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="haloA" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff2d6" stop-opacity=".55"/><stop offset=".6" stop-color="#ffe0b0" stop-opacity=".15"/><stop offset="1" stop-color="#ffe0b0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="reflFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="reflMaskA"><rect x="0" y="640" width="390" height="70" fill="url(#reflFade)"/></mask>
+  </defs>
+
+  <!-- wall -->
+  <rect width="390" height="400" fill="url(#wallTeal)"/>
+  <rect width="390" height="400" fill="url(#atomicWall)"/>
+  <rect width="390" height="400" fill="url(#wallLightA)"/>
+  <ellipse cx="195" cy="250" rx="210" ry="170" fill="url(#haloA)"/>
+  <!-- chair rail -->
+  <rect x="0" y="352" width="390" height="5" fill="url(#chromeH)"/>
+  <rect x="0" y="357" width="390" height="35" fill="#1d1c1a" opacity=".12"/>
+
+  <!-- letter-board menu -->
+  <g transform="translate(14 118)">
+    <rect x="-3" y="-3" width="92" height="84" rx="5" fill="url(#chromeV)" filter="url(#drop)"/>
+    <rect x="0" y="0" width="86" height="78" rx="3" fill="#191b1f"/>
+    <g stroke="#2a2e34" stroke-width="1">
+      <path d="M3 6H83M3 10H83M3 14H83M3 18H83M3 22H83M3 26H83M3 30H83M3 34H83M3 38H83M3 42H83M3 46H83M3 50H83M3 54H83M3 58H83M3 62H83M3 66H83M3 70H83M3 74H83"/>
+    </g>
+    <text x="43" y="15" text-anchor="middle" font-family="Bebas Neue" font-size="11" letter-spacing="1.5" fill="#f4b740">TODAY'S SPECIALS</text>
+    <g font-family="Bebas Neue" font-size="11" letter-spacing=".8" fill="#f4f1ea">
+      <text x="7" y="31">SHAKES</text><text x="79" y="31" text-anchor="end">25¢</text>
+      <text x="7" y="44">MALTS</text><text x="79" y="44" text-anchor="end">30¢</text>
+      <text x="7" y="57">FLOATS</text><text x="79" y="57" text-anchor="end">20¢</text>
+      <text x="7" y="70" fill="#ff8a70">CAPSULES</text><text x="79" y="70" text-anchor="end" fill="#ff8a70">5</text>
+    </g>
+  </g>
+
+  <!-- starburst wall clock -->
+  <g transform="translate(340 208)" filter="url(#drop)">
+    <g id="clockRays" stroke="#f4b740" stroke-width="2.2" stroke-linecap="round" fill="#f4b740"></g>
+    <circle r="16" fill="#f4f1ea" stroke="#e8553f" stroke-width="3"/>
+    <g stroke="#1d1c1a" stroke-linecap="round"><path d="M0 0L-5 -8" stroke-width="2"/><path d="M0 0L9 3" stroke-width="1.4"/></g>
+    <circle r="2" fill="#1d1c1a"/>
+    <g fill="#1d1c1a"><circle cx="0" cy="-12" r=".9"/><circle cx="12" cy="0" r=".9"/><circle cx="0" cy="12" r=".9"/><circle cx="-12" cy="0" r=".9"/></g>
+  </g>
+
+  <!-- counter -->
+  <rect x="0" y="392" width="390" height="13" fill="url(#counterTop)"/>
+  <g id="formicaA" opacity=".7"></g>
+  <rect x="0" y="404" width="390" height="12" fill="url(#chromeH)"/>
+  <rect x="0" y="416" width="390" height="80" fill="url(#enamelRedV)"/>
+  <rect x="0" y="416" width="390" height="6" fill="#000" opacity=".22"/>
+  <rect x="0" y="430" width="390" height="3" fill="url(#chromeH)"/>
+  <rect x="0" y="437" width="390" height="3" fill="url(#chromeH)"/>
+  <rect x="0" y="482" width="390" height="3" fill="url(#chromeH)"/>
+  <rect x="0" y="488" width="390" height="14" fill="#141312"/>
+  <rect x="0" y="488" width="390" height="2" fill="#5a5650"/>
+
+  <!-- milkshake on counter -->
+  <g transform="translate(52 0)">
+    <ellipse cx="0" cy="398" rx="13" ry="3" fill="#000" opacity=".25"/>
+    <path d="M-6 336 L-14 310" stroke="url(#straw)" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M-12 397 Q0 392 12 397 L12 399 Q0 402 -12 399Z" fill="#cfe3ea" stroke="#8fb3c6" stroke-width=".8"/>
+    <path d="M-2.5 396 L-2.5 384 L2.5 384 L2.5 396Z" fill="#e2f1f5" opacity=".9"/>
+    <path d="M-16 342 Q-17 362 -8 376 Q-3 384 0 384 Q3 384 8 376 Q17 362 16 342Z" fill="#e07aa8"/>
+    <path d="M-16 342 Q-17 362 -8 376 Q-3 384 0 384 Q3 384 8 376 Q17 362 16 342Z" fill="#c4568a" opacity=".55" transform="translate(4 0) scale(.75 1)"/>
+    <path d="M-18 340 Q-19 362 -9 377 Q-3 386 0 386 Q3 386 9 377 Q19 362 18 340" fill="none" stroke="#e8f6fa" stroke-width="1.6" opacity=".85"/>
+    <path d="M-12 346 Q-13 362 -6 374" fill="none" stroke="#fff" stroke-width="2.4" opacity=".75" stroke-linecap="round"/>
+    <g fill="#fbf8f1" stroke="#e4dccb" stroke-width=".6">
+      <circle cx="-9" cy="337" r="8"/><circle cx="9" cy="337" r="8"/><circle cx="0" cy="333" r="9"/><circle cx="-2" cy="324" r="7"/>
+    </g>
+    <path d="M3 318 Q6 308 12 306" stroke="#3d5a2a" stroke-width="1.2" fill="none"/>
+    <circle cx="2" cy="319" r="5.2" fill="#d2361f"/><circle cx="0.4" cy="317.4" r="1.5" fill="#fff" opacity=".8"/>
+  </g>
+
+  <!-- napkin dispenser + sugar pourer -->
+  <g>
+    <ellipse cx="342" cy="398" rx="26" ry="3" fill="#000" opacity=".22"/>
+    <rect x="322" y="366" width="40" height="32" rx="4" fill="url(#chromeV)"/>
+    <rect x="322" y="366" width="40" height="5" rx="2" fill="url(#chromeH)"/>
+    <rect x="328" y="361" width="28" height="7" rx="1" fill="#fbf9f4" stroke="#d7d0c2" stroke-width=".6"/>
+    <rect x="329" y="378" width="26" height="12" rx="2" fill="#e8553f"/>
+    <text x="342" y="387.5" text-anchor="middle" font-family="Bebas Neue" font-size="8" letter-spacing=".8" fill="#fff6ee">NAPKINS</text>
+    <rect x="300" y="374" width="16" height="24" rx="3" fill="#e6f3f1" opacity=".55" stroke="#9fc9c2" stroke-width=".8"/>
+    <rect x="301.5" y="381" width="13" height="16" rx="2" fill="#fbf9f4" opacity=".9"/>
+    <path d="M299 375 Q308 364 317 375Z" fill="url(#chromeH)"/>
+    <rect x="306.5" y="364" width="3" height="5" fill="url(#chromeV)"/>
+  </g>
+
+  <!-- checkerboard lino floor -->
+  <g id="floorA"></g>
+  <rect x="0" y="502" width="390" height="342" fill="url(#floorSheen)"/>
+  <!-- machine reflection in the waxed floor -->
+  <g mask="url(#reflMaskA)" opacity=".55">
+    <rect x="178" y="642" width="34" height="60" fill="url(#chromeV)"/>
+    <path d="M150 644 L240 644 L222 660 L168 660Z" fill="url(#chromeV)"/>
+  </g>
+  <rect x="0" y="502" width="390" height="342" filter="url(#mottle)" opacity=".1" style="mix-blend-mode:overlay"/>
+
+  <g id="stoolsA"></g>
+  <!-- shadows -->
+  <ellipse cx="200" cy="643" rx="78" ry="12" fill="url(#shadowG)"/>
+  <ellipse cx="318" cy="646" rx="46" ry="7" fill="url(#shadowG)" opacity=".7"/>
+
+  <!-- chute: back half (behind column) -->
+  <g id="helixBackA"></g>
+
+  <!-- column + tulip base -->
+  <rect x="178" y="374" width="34" height="246" fill="url(#chromeV)"/>
+  <rect x="176" y="372" width="38" height="8" rx="2" fill="url(#chromeV)"/>
+  <rect x="174" y="598" width="42" height="7" rx="3" fill="url(#chromeV)"/>
+  <rect x="178" y="490" width="34" height="18" fill="url(#enamelRed)"/>
+  <rect x="176" y="488" width="38" height="3" fill="url(#chromeV)"/><rect x="176" y="507" width="38" height="3" fill="url(#chromeV)"/>
+  <path d="M178 604 Q179 626 146 634 L244 634 Q211 626 212 604Z" fill="url(#chromeV)"/>
+  <ellipse cx="195" cy="636" rx="52" ry="9" fill="url(#chromeH)"/>
+  <ellipse cx="195" cy="634" rx="49" ry="6.5" fill="url(#chromeV)" opacity=".55"/>
+
+  <!-- dish arm + dish -->
+  <path d="M212 590 Q260 590 300 612" stroke="#23303d" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M212 589 Q260 589 300 611" stroke="url(#chromeH)" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  <path d="M264 606 Q264 631 314 631 Q364 631 364 606Z" fill="url(#chromeV)"/>
+  <ellipse cx="314" cy="606" rx="50" ry="13" fill="url(#chromeH)"/>
+  <ellipse cx="314" cy="606.5" rx="43" ry="9.5" fill="url(#dishBowl)"/>
+
+  <!-- chute: front half, orb, run-out -->
+  <g id="helixFrontA"></g>
+  <!-- dish front lip over the chute end -->
+  <path d="M263 606 Q266 619 314 619 Q362 619 365 606 Q360 616 314 616.5 Q268 616 263 606Z" fill="url(#chromeH)"/>
+
+  <!-- ================= machine head ================= -->
+  <!-- spout -->
+  <rect x="184" y="376" width="22" height="16" rx="3" fill="url(#chromeV)"/>
+  <ellipse cx="195" cy="391" rx="12" ry="4" fill="#1d1c1a"/>
+  <!-- body -->
+  <path d="M130 309 L260 309 Q264 309 263 315 L252 373 Q251 379 245 379 L145 379 Q139 379 138 373 L127 315 Q126 309 130 309Z" fill="url(#enamelRed)"/>
+  <path d="M130 309 L260 309 Q264 309 263 315 L252 373 Q251 379 245 379 L145 379 Q139 379 138 373 L127 315 Q126 309 130 309Z" fill="url(#enamelRedV)" opacity=".35"/>
+  <!-- speed-line trim -->
+  <g fill="url(#chromeH)">
+    <rect x="132" y="363" width="126" height="2.6" rx="1.3" transform="skewX(-2)" x-note=""/>
+    <rect x="134" y="368" width="122" height="2" rx="1"/>
+  </g>
+  <rect x="123" y="302" width="144" height="10" rx="4" fill="url(#chromeH)"/>
+  <rect x="135" y="376" width="120" height="7" rx="3" fill="url(#chromeH)"/>
+  <!-- starburst emblem -->
+  <g transform="translate(152 336)">
+    <circle r="12" fill="#1d1c1a" opacity=".25"/>
+    <use href="#burst" stroke="#f4b740" fill="#f4b740" transform="scale(1.05)"/>
+    <circle r="4" fill="#fff4d0"/>
+  </g>
+  <!-- coin plate -->
+  <g transform="translate(176 316)">
+    <rect x="0" y="0" width="38" height="44" rx="7" fill="url(#chromeH)" stroke="#2b3440" stroke-width=".8"/>
+    <rect x="4" y="4" width="30" height="36" rx="5" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".8"/>
+    <rect x="16" y="7" width="6" height="21" rx="3" fill="#0f1317"/>
+    <rect x="17" y="8" width="1.5" height="19" rx=".75" fill="#56606a"/>
+    <text x="19" y="38" text-anchor="middle" font-family="Bebas Neue" font-size="9" letter-spacing=".6" fill="#3a2a1c">5 TOKENS</text>
+  </g>
+  <!-- crank -->
+  <g transform="translate(237 340)">
+    <circle r="20" fill="#2b3440" opacity=".35" transform="translate(1 2)"/>
+    <circle r="19" fill="url(#chromeDisc)"/>
+    <circle r="19" fill="none" stroke="#23303d" stroke-width="1"/>
+    <g transform="rotate(-52)">
+      <rect x="-3" y="-4" width="30" height="8" rx="4" fill="url(#chromeH)" stroke="#23303d" stroke-width=".7"/>
+      <circle cx="27" cy="0" r="7" fill="url(#enamelRed)" stroke="#6e1e14" stroke-width=".8"/>
+      <circle cx="25" cy="-2.5" r="2.2" fill="#fff" opacity=".7"/>
+    </g>
+    <circle r="5" fill="url(#chromeBall)"/>
+    <!-- motion arcs: crank mid-turn -->
+    <path d="M-12 -22 A25 25 0 0 1 14 -22" fill="none" stroke="#fff6e2" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+    <path d="M-6 -28 A30 30 0 0 1 8 -28.5" fill="none" stroke="#fff6e2" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>
+  </g>
+
+  <!-- collar -->
+  <path d="M150 288 Q195 302 240 288 L258 304 L132 304Z" fill="url(#chromeV)"/>
+  <ellipse cx="195" cy="303" rx="64" ry="5" fill="url(#chromeH)"/>
+
+  <!-- globe -->
+  <circle cx="195" cy="222" r="76" fill="#bfe6df" opacity=".18"/>
+  <g clip-path="url(#globeClipA)" id="capsulesA"></g>
+  <circle cx="195" cy="222" r="76" fill="url(#glass)"/>
+  <!-- window reflections: diner panes -->
+  <g clip-path="url(#globeClipA)">
+    <path d="M140 178 Q148 160 166 152 L172 168 Q158 176 152 190Z" fill="#fff" opacity=".7"/>
+    <path d="M136 198 Q137 192 140 186 L152 194 Q149 200 148 206Z" fill="#fff" opacity=".55"/>
+    <path d="M176 150 Q186 147 196 147 L196 160 Q188 160 180 163Z" fill="#fff" opacity=".45"/>
+    <path d="M256 250 Q252 270 236 284" stroke="#ff7a5f" stroke-width="3" fill="none" opacity=".55" stroke-linecap="round"/>
+    <path d="M264 214 Q266 232 260 248" stroke="#fff" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round"/>
+    <ellipse cx="195" cy="290" rx="60" ry="10" fill="#1d1c1a" opacity=".18"/>
+  </g>
+  <circle cx="195" cy="222" r="76" fill="none" stroke="#e9fbf7" stroke-width="1.6" opacity=".7"/>
+  <circle cx="195" cy="222" r="74.5" fill="none" stroke="#2f7f75" stroke-width="1" opacity=".35"/>
+
+  <!-- cap: enamel band + chrome dome + sputnik finial -->
+  <path d="M152 152 Q153 122 195 119 Q237 122 238 152Z" fill="url(#chromeH)"/>
+  <path d="M150 148 L240 148 L240 156 Q195 162 150 156Z" fill="url(#enamelRed)"/>
+  <path d="M150 156 Q195 162 240 156" stroke="url(#chromeH)" stroke-width="2.5" fill="none"/>
+  <g stroke="#cfe6f0" stroke-width="1.6" stroke-linecap="round">
+    <path d="M195 112 L180 124"/><path d="M195 112 L210 124"/><path d="M195 112 L186 101"/><path d="M195 112 L206 101"/>
+  </g>
+  <g fill="url(#chromeBall)"><circle cx="180" cy="124" r="2"/><circle cx="210" cy="124" r="2"/><circle cx="186" cy="101" r="2"/><circle cx="206" cy="101" r="2"/></g>
+  <circle cx="195" cy="112" r="7" fill="url(#chromeBall)"/>
+  <rect x="192" y="117" width="6" height="4" fill="url(#chromeV)"/>
+
+  <!-- film grain over everything -->
+  <rect width="390" height="844" filter="url(#grain)" opacity=".13" style="mix-blend-mode:overlay"/>
+</svg>
+
+<div class="ui">
+  <div class="bezel"><div class="sign">
+    <div class="neon">Capsule Machine</div>
+    <div class="tokens"><span class="coin"></span>142 tokens</div>
+  </div></div>
+  <div class="close"><i>✕</i></div>
+  <div class="skip"><b>✦</b>Tap to skip<b>✦</b></div>
+  <div class="console-wrap" style="height:158px"><div class="console">
+    <div class="row">
+      <div class="jb wide off"><div class="face"><span class="code">A1</span>Turn the crank · 5</div></div>
+      <div class="jb teal"><div class="face"><span class="code">B2</span>×10 · 50</div></div>
+    </div>
+    <div class="odds"><span class="c"><b>55%</b> common</span> · <span class="r"><b>30%</b> rare</span> · <span class="e"><b>12%</b> epic</span> · <span class="l"><b>3%</b> legendary</span></div>
+    <div class="pity">51 of 78 still inside · new rare or better <b>guaranteed in 10</b></div>
+  </div></div>
+</div>
+</div>
+<div class="cap">Rolling</div>
+</div>
+
+<!-- ======================= SCREEN B : REVEAL ======================= -->
+<div class="col">
+<div class="phone" id="B">
+<svg class="art" viewBox="0 0 390 844">
+  <defs>
+    <radialGradient id="rayFade" cx="252" cy="372" r="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vigB" cx="252" cy="360" r="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d1c1a" stop-opacity="0"/><stop offset=".45" stop-color="#1d1c1a" stop-opacity=".1"/><stop offset="1" stop-color="#1d1c1a" stop-opacity=".7"/>
+    </radialGradient>
+    <mask id="rayMask"><rect width="390" height="844" fill="url(#rayFade)"/></mask>
+    <linearGradient id="beam" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#fffbe6" stop-opacity=".95"/><stop offset=".6" stop-color="#ffe7a0" stop-opacity=".35"/><stop offset="1" stop-color="#ffe7a0" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="cupInside" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#fff1b8"/><stop offset="1" stop-color="#f4b740"/>
+    </radialGradient>
+    <radialGradient id="lidInside" cx=".5" cy=".4" r=".6">
+      <stop offset="0" stop-color="#fff0b0"/><stop offset=".7" stop-color="#d59a28"/><stop offset="1" stop-color="#8e5c0e"/>
+    </radialGradient>
+  </defs>
+
+  <!-- wall -->
+  <rect width="390" height="160" fill="url(#wallTeal)"/>
+  <rect width="390" height="160" fill="url(#atomicWall)" transform="scale(1.5)"/>
+  <rect x="0" y="128" width="390" height="5" fill="url(#chromeH)"/>
+  <!-- counter (closer) -->
+  <rect x="0" y="150" width="390" height="14" fill="url(#counterTop)"/>
+  <rect x="0" y="162" width="390" height="14" fill="url(#chromeH)"/>
+  <rect x="0" y="176" width="390" height="88" fill="url(#enamelRedV)"/>
+  <rect x="0" y="176" width="390" height="7" fill="#000" opacity=".22"/>
+  <rect x="0" y="192" width="390" height="4" fill="url(#chromeH)"/>
+  <rect x="0" y="200" width="390" height="4" fill="url(#chromeH)"/>
+  <rect x="0" y="250" width="390" height="4" fill="url(#chromeH)"/>
+  <rect x="0" y="256" width="390" height="14" fill="#141312"/>
+  <!-- floor -->
+  <g id="floorB"></g>
+  <rect x="0" y="270" width="390" height="574" fill="url(#floorSheen)"/>
+  <rect x="0" y="270" width="390" height="574" filter="url(#mottle)" opacity=".1" style="mix-blend-mode:overlay"/>
+
+  <rect width="390" height="844" fill="url(#vigB)"/>
+  <!-- sunburst rays -->
+  <g mask="url(#rayMask)"><g id="raysB" class="spin" style="transform-origin:252px 372px"></g></g>
+  <ellipse cx="252" cy="372" rx="190" ry="170" fill="url(#glowGold)" opacity=".8"/>
+  <!-- atomic starburst -->
+  <g id="starB"></g>
+
+  <!-- shadows -->
+  <ellipse cx="252" cy="470" rx="130" ry="18" fill="url(#shadowG)" opacity=".9"/>
+
+  <!-- chute back half -->
+  <g id="helixBackB"></g>
+  <!-- column (pushed in, cropped) -->
+  <rect x="20" y="-10" width="72" height="540" fill="url(#chromeV)"/>
+  <rect x="16" y="300" width="80" height="30" fill="url(#enamelRed)"/>
+  <rect x="14" y="296" width="84" height="6" rx="2" fill="url(#chromeV)"/>
+  <rect x="14" y="328" width="84" height="6" rx="2" fill="url(#chromeV)"/>
+  <!-- dish arm -->
+  <path d="M92 442 Q118 440 150 432" stroke="#23303d" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <path d="M92 441 Q118 439 150 431" stroke="url(#chromeH)" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <!-- dish bowl -->
+  <path d="M136 412 Q138 462 252 462 Q366 462 368 412Z" fill="url(#chromeV)"/>
+  <ellipse cx="252" cy="412" rx="117" ry="29" fill="url(#chromeH)"/>
+  <ellipse cx="252" cy="413" rx="104" ry="22" fill="url(#dishBowl)"/>
+
+  <!-- chute front half + run-out -->
+  <g id="helixFrontB"></g>
+
+  <!-- light beam from the cup -->
+  <path d="M218 396 L278 396 L350 120 L146 120Z" fill="url(#beam)" opacity=".55" style="mix-blend-mode:screen"/>
+
+  <!-- cup (bottom half) sitting in dish -->
+  <g transform="translate(248 398) rotate(-6)">
+    <ellipse cx="0" cy="22" rx="34" ry="8" fill="#000" opacity=".35" filter="url(#blur2)"/>
+    <path d="M-36 0 A36 34 0 0 0 36 0Z" fill="url(#creamOrb)"/>
+    <path d="M-36 0 A36 34 0 0 0 36 0" fill="none" stroke="#8a7d66" stroke-width="1" opacity=".6"/>
+    <path d="M-26 10 Q-20 22 -6 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+    <ellipse cx="0" cy="0" rx="36" ry="9.5" fill="url(#cupInside)"/>
+    <ellipse cx="0" cy="0" rx="36" ry="9.5" fill="none" stroke="#e0a32c" stroke-width="2"/>
+  </g>
+  <!-- dish front lip -->
+  <path d="M135 412 Q140 436 252 436 Q364 436 369 412 Q356 432 252 433 Q148 432 135 412Z" fill="url(#chromeH)"/>
+
+  <!-- lid (top half) flying off -->
+  <g transform="translate(326 228) rotate(34)">
+    <ellipse cx="0" cy="0" rx="62" ry="62" fill="url(#glowGold)" opacity=".7"/>
+    <path d="M-36 0 A36 36 0 0 1 36 0Z" fill="url(#goldOrb)"/>
+    <ellipse cx="0" cy="0" rx="36" ry="10" fill="url(#lidInside)"/>
+    <ellipse cx="0" cy="0" rx="36" ry="10" fill="none" stroke="#fff3c4" stroke-width="1.6"/>
+    <path d="M-22 -20 Q-14 -30 0 -32" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".85"/>
+  </g>
+  <!-- whoosh arcs behind the lid -->
+  <g fill="none" stroke="#fff6dc" stroke-linecap="round" opacity=".9">
+    <path d="M272 300 Q280 268 300 250" stroke-width="3"/>
+    <path d="M286 312 Q300 282 318 268" stroke-width="2"/>
+    <path d="M262 286 Q266 266 278 252" stroke-width="1.6"/>
+  </g>
+
+  <!-- glow at the mouth of the cup -->
+  <ellipse cx="248" cy="392" rx="70" ry="44" fill="url(#glowGold)"/>
+
+  <!-- tiles flying out, confetti, sparkles -->
+  <g id="tilesB"></g>
+  <g id="confettiB"></g>
+
+  <rect width="390" height="844" filter="url(#grain)" opacity=".13" style="mix-blend-mode:overlay"/>
+</svg>
+
+<div class="ui">
+  <div class="bezel"><div class="sign">
+    <div class="neon">Capsule Machine</div>
+    <div class="tokens"><span class="coin"></span>137 tokens</div>
+  </div></div>
+  <div class="close"><i>✕</i></div>
+
+  <div class="check"><div class="paper">
+    <div class="chead"><span class="t">GUEST CHECK</span><span class="no">Nº 0142</span></div>
+    <div class="meta">
+      <div>TABLE<i>7</i></div><div>GUESTS<i>1</i></div><div>SERVER<i>Flo</i></div><div>PULL<i>#128</i></div>
+    </div>
+    <div class="cbody">
+      <div class="cl">
+        <div class="chips"><span class="leg">★ LEGENDARY</span></div>
+        <div class="newtag"><span>NEW!</span></div>
+        <div class="name">Spice Market</div>
+        <div class="line"><span>Tiles</span><span class="dots"></span><span>1 ea.</span></div>
+        <div class="note">Yours to keep.</div>
+      </div>
+      <div class="sw"><div class="tape"></div><div class="chip"><div class="stripes"></div><small>SPICE MARKET</small></div></div>
+    </div>
+    <div class="perf"></div>
+    <div class="cfoot">
+      <div class="jb teal"><div class="face"><span class="code">C3</span>Wear it</div></div>
+      <div class="thanks">Total <i>5 tokens</i><br>thank you · call again</div>
+    </div>
+  </div></div>
+
+  <div class="console-wrap" style="height:136px"><div class="console">
+    <div class="row">
+      <div class="jb wide"><div class="face"><span class="code">A1</span>Again · 5</div></div>
+      <div class="jb teal"><div class="face"><span class="code">B2</span>×10 · 50</div></div>
+    </div>
+    <div class="odds"><span class="c"><b>55%</b> common</span> · <span class="r"><b>30%</b> rare</span> · <span class="e"><b>12%</b> epic</span> · <span class="l"><b>3%</b> legendary</span></div>
+    <div class="pity">50 of 78 still inside · new rare or better <b>guaranteed in 10</b></div>
+  </div></div>
+</div>
+</div>
+<div class="cap">Reveal</div>
+</div>
+
+</div><!-- phones -->
+</div><!-- page -->
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const $ = id => document.getElementById(id);
+const pd = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+const TAU = Math.PI * 2;
+
+/* ---------- perspective checkerboard ---------- */
+function floor(g, {cx, yh, K, tile, rows, x0, x1}){
+  const zs = []; for (let i = 0; i <= rows; i++) zs.push(1 - i * tile);
+  const P = (X, z) => [cx + K * X / z, yh + K / z];
+  let i = 0;
+  for (let r = 0; r < rows; r++){
+    const za = zs[r], zb = Math.max(zs[r + 1], 0.05);
+    let j = 0;
+    for (let X = x0; X < x1; X += tile, j++){
+      const a = P(X, za), b = P(X + tile, za), c = P(X + tile, zb), d = P(X, zb);
+      el('path', {d: pd([a, b, c, d]) + 'Z', fill: (r + j) % 2 ? '#1f1e1c' : '#efe8d9'}, g);
+    }
+  }
+  // grout lines catch light
+  for (let r = 0; r <= rows; r++){
+    const z = Math.max(zs[r], 0.05), y = yh + K / z;
+    el('path', {d: `M0 ${y.toFixed(1)} H390`, stroke: '#fff', 'stroke-opacity': .12, 'stroke-width': .8}, g);
+  }
+}
+floor($('floorA'), {cx: 195, yh: 262, K: 240, tile: .12, rows: 7, x0: -1.56, x1: 1.56});
+floor($('floorB'), {cx: 195, yh: 60, K: 210, tile: .12, rows: 7, x0: -1.56, x1: 1.56});
+
+
+/* ---------- soda-fountain stools ---------- */
+function stool(g, cx, seatY, baseY, s){
+  const sg = el('g', {}, g);
+  el('ellipse', {cx, cy: baseY + 2, rx: 34 * s, ry: 6 * s, fill: 'url(#shadowG)'}, sg);
+  el('ellipse', {cx, cy: baseY, rx: 24 * s, ry: 5.5 * s, fill: 'url(#chromeH)'}, sg);
+  el('rect', {x: cx - 5 * s, y: seatY + 14 * s, width: 10 * s, height: baseY - seatY - 14 * s, fill: 'url(#chromeV)'}, sg);
+  el('ellipse', {cx, cy: baseY - 22 * s, rx: 17 * s, ry: 4 * s, fill: 'none', stroke: '#23303d', 'stroke-width': 3.4 * s}, sg);
+  el('ellipse', {cx, cy: baseY - 22 * s, rx: 17 * s, ry: 4 * s, fill: 'none', stroke: '#e6f4fa', 'stroke-width': 2 * s}, sg);
+  el('path', {d: `M${cx - 33*s} ${seatY} L${cx - 33*s} ${seatY + 10*s} Q${cx} ${seatY + 19*s} ${cx + 33*s} ${seatY + 10*s} L${cx + 33*s} ${seatY}Z`, fill: 'url(#enamelRed)'}, sg);
+  el('path', {d: `M${cx - 33*s} ${seatY + 9*s} Q${cx} ${seatY + 18*s} ${cx + 33*s} ${seatY + 9*s} L${cx + 33*s} ${seatY + 13*s} Q${cx} ${seatY + 22*s} ${cx - 33*s} ${seatY + 13*s}Z`, fill: 'url(#chromeH)'}, sg);
+  el('ellipse', {cx, cy: seatY, rx: 33 * s, ry: 9 * s, fill: '#e8553f'}, sg);
+  el('ellipse', {cx: cx - 6 * s, cy: seatY - 2 * s, rx: 22 * s, ry: 5 * s, fill: '#ff9a80', opacity: .6}, sg);
+  el('ellipse', {cx, cy: seatY, rx: 33 * s, ry: 9 * s, fill: 'none', stroke: '#f4f1ea', 'stroke-width': 1.4 * s, opacity: .9}, sg);
+  el('ellipse', {cx, cy: seatY, rx: 24 * s, ry: 6 * s, fill: 'none', stroke: '#a8331f', 'stroke-width': .8 * s, opacity: .6}, sg);
+}
+stool($('stoolsA'), 44, 470, 566, 1);
+stool($('stoolsA'), 392, 470, 566, 1);
+
+/* ---------- clock rays ---------- */
+(function(){
+  const g = $('clockRays');
+  for (let i = 0; i < 12; i++){
+    const a = i / 12 * TAU, L = i % 2 ? 24 : 32;
+    el('path', {d: `M${(17*Math.cos(a)).toFixed(1)} ${(17*Math.sin(a)).toFixed(1)} L${(L*Math.cos(a)).toFixed(1)} ${(L*Math.sin(a)).toFixed(1)}`}, g);
+    el('circle', {cx: (L*Math.cos(a)).toFixed(1), cy: (L*Math.sin(a)).toFixed(1), r: i % 2 ? 1.8 : 2.6, stroke: 'none'}, g);
+  }
+})();
+
+/* ---------- counter-top formica flecks ---------- */
+(function(){
+  const g = $('formicaA'); const cols = ['#e8553f', '#4fae9f', '#f4b740', '#1d1c1a'];
+  let s = 7; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 70; i++){
+    const x = rnd() * 390, y = 394 + rnd() * 9;
+    el('path', {d: `M${x.toFixed(1)} ${y.toFixed(1)} l${(2 + rnd()*3).toFixed(1)} ${(-1 + rnd()*2).toFixed(1)}`, stroke: cols[i % 4], 'stroke-width': .9, 'stroke-linecap': 'round'}, g);
+  }
+})();
+
+/* ---------- capsules in globe A ---------- */
+(function(){
+  const g = $('capsulesA');
+  const caps = [
+    [160, 276, '#4fae9f', 20], [193, 282, '#e8553f', -30], [226, 275, '#f4b740', 60],
+    [144, 247, '#7a5cb8', -70], [176, 252, '#8cc48a', 15], [209, 251, '#4b8fc7', 100], [241, 246, '#f08a3c', -10],
+    [192, 221, '#5f72c9', 40], [224, 218, '#e8553f', -120], [161, 222, '#f4b740', 160]
+  ];
+  const r = 16;
+  caps.forEach(([x, y, c, rot]) => {
+    const cg = el('g', {transform: `translate(${x} ${y}) rotate(${rot})`}, g);
+    el('circle', {r: r + 1, fill: '#000', opacity: .25, transform: 'translate(1.5 2)'}, cg);
+    el('circle', {r, fill: 'url(#creamOrb)'}, cg);
+    el('path', {d: `M${-r} 0 A${r} ${r} 0 0 1 ${r} 0Z`, fill: c}, cg);
+    el('path', {d: `M${-r} 0 A${r} ${r} 0 0 1 ${r} 0Z`, fill: 'url(#creamOrb)', opacity: .35, style: 'mix-blend-mode:soft-light'}, cg);
+    el('path', {d: `M${-r} 0 H${r}`, stroke: '#1d1c1a', 'stroke-width': 1.2, opacity: .55}, cg);
+    el('circle', {r, fill: 'none', stroke: '#1d1c1a', 'stroke-width': .9, opacity: .35}, cg);
+    el('ellipse', {cx: -6, cy: -8, rx: 5, ry: 3, fill: '#fff', opacity: .75, transform: 'rotate(-35 -6 -8)'}, cg);
+  });
+})();
+
+/* ---------- glass chute helpers ---------- */
+function runsOf(P, t0, t1, dt){
+  const runs = []; let cur = null; let prev = null;
+  const push = (t) => {
+    const p = P(t), f = Math.cos(t) >= 0;
+    if (!cur || cur.front !== f){
+      if (cur) cur.pts.push(p);
+      cur = {front: f, pts: prev ? [prev] : []}; runs.push(cur);
+    }
+    cur.pts.push(p); prev = p;
+  };
+  for (let t = t0; t < t1; t += dt) push(t);
+  push(t1);
+  return runs;
+}
+function tubeBody(g, pts, w, alpha, tint = '#d6f1eb'){
+  const gg = el('g', {opacity: alpha}, g);
+  const d = pd(pts);
+  el('path', {d, fill: 'none', stroke: '#10302f', 'stroke-width': w, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, gg);
+  el('path', {d, fill: 'none', stroke: tint, 'stroke-width': w - 3.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, gg);
+  el('path', {d, fill: 'none', stroke: '#8fcfc4', 'stroke-width': w * .38, 'stroke-linejoin': 'round', opacity: .5, transform: `translate(0 ${w*.16})`}, gg);
+}
+function tubeHi(g, pts, w, a = 1){
+  const d = pd(pts);
+  el('path', {d, fill: 'none', stroke: '#fff', 'stroke-width': Math.max(1.8, w * .1), 'stroke-linecap': 'round', opacity: .9 * a, transform: `translate(0 ${-w*.27})`}, g);
+  el('path', {d, fill: 'none', stroke: '#fff', 'stroke-width': Math.max(1, w * .045), 'stroke-linecap': 'round', opacity: .55 * a, transform: `translate(0 ${w*.3})`}, g);
+}
+function rims(g, pts, w, spacing, startAt = spacing / 2, a = 1){
+  let acc = 0, next = startAt;
+  for (let i = 1; i < pts.length; i++){
+    const [x0, y0] = pts[i-1], [x1, y1] = pts[i];
+    const L = Math.hypot(x1 - x0, y1 - y0); if (L < 1e-6) continue;
+    while (acc + L >= next){
+      const u = (next - acc) / L, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u;
+      let nx = -(y1 - y0) / L, ny = (x1 - x0) / L; if (ny < 0){ nx = -nx; ny = -ny; }
+      const h = w / 2 + 2;
+      const gg = el('g', {opacity: a}, g);
+      const sw = Math.max(2.6, w * .13);
+      el('path', {d: `M${x - nx*h} ${y - ny*h} L${x + nx*h} ${y + ny*h}`, stroke: '#1f2a33', 'stroke-width': sw + 1.6, 'stroke-linecap': 'round', opacity: .85}, gg);
+      el('path', {d: `M${x - nx*h} ${y - ny*h} L${x + nx*h*.05} ${y + ny*h*.05}`, stroke: '#eef8fc', 'stroke-width': sw, 'stroke-linecap': 'round'}, gg);
+      el('path', {d: `M${x + nx*h*.05} ${y + ny*h*.05} L${x + nx*h} ${y + ny*h}`, stroke: '#dcb77e', 'stroke-width': sw, 'stroke-linecap': 'round'}, gg);
+      next += spacing;
+    }
+    acc += L;
+  }
+}
+function cubic(p0, p1, p2, p3, n = 30){
+  const out = [];
+  for (let i = 0; i <= n; i++){
+    const t = i / n, u = 1 - t;
+    out.push([u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0], u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1]]);
+  }
+  return out;
+}
+function orb(g, x, y, r, rot){
+  el('circle', {cx: x, cy: y, r: r * 4.2, fill: 'url(#glowGold)'}, g);
+  el('circle', {cx: x, cy: y, r: r * 1.9, fill: 'none', stroke: '#fff3c4', 'stroke-width': 1.2, opacity: .7, 'stroke-dasharray': '3 5'}, g);
+  const o = el('g', {transform: `translate(${x} ${y}) rotate(${rot})`}, g);
+  el('circle', {r, fill: 'url(#creamOrb)'}, o);
+  el('path', {d: `M${-r} 0 A${r} ${r} 0 0 1 ${r} 0Z`, fill: 'url(#goldOrb)'}, o);
+  el('path', {d: `M${-r} 0 H${r}`, stroke: '#7a4f0c', 'stroke-width': 1.1}, o);
+  el('circle', {r, fill: 'none', stroke: '#6b4508', 'stroke-width': .9, opacity: .6}, o);
+  el('ellipse', {cx: -r*.35, cy: -r*.5, rx: r*.38, ry: r*.22, fill: '#fff', opacity: .9, transform: `rotate(-30 ${-r*.35} ${-r*.5})`}, o);
+}
+function sparkle(g, x, y, s, fill, cls){
+  el('use', {href: '#spark', transform: `translate(${x} ${y}) scale(${s})`, fill, class: cls || ''}, g);
+}
+
+/* ---------- Screen A chute: 2¼ turns ---------- */
+(function(){
+  const T = 4.5 * Math.PI, cx = 195, R = 76, e = 14, y0 = 380, k = 186 / T, w = 28;
+  const P = t => [cx + R * Math.sin(t), y0 + k * t + e * Math.cos(t)];
+  const runs = runsOf(P, 0, T, .02);
+  const back = $('helixBackA'), front = $('helixFrontA');
+  // a couple of chrome struts tie the chute to the column (behind)
+  [[Math.PI, 0], [3 * Math.PI, 0]].forEach(([t]) => {
+    const p = P(t);
+    el('path', {d: `M${cx} ${p[1] - 2} L${p[0]} ${p[1]}`, stroke: '#3b4650', 'stroke-width': 4}, back);
+  });
+  runs.filter(r => !r.front).forEach(r => { tubeBody(back, r.pts, w, .6, '#8dbab3'); rims(back, r.pts, w, 60, 30, .6); tubeHi(back, r.pts, w, .35); });
+  // run-out to the dish
+  const end = P(T);
+  const out = cubic(end, [end[0] + 20, end[1] + 2], [306, 582], [308, 604], 24);
+  const fr = runs.filter(r => r.front);
+  fr[fr.length - 1].pts.push(...out.slice(1));   // run-out continues the last front run
+  fr.forEach(r => tubeBody(front, r.pts, w, .5));
+  fr.forEach(r => rims(front, r.pts, w, 60, 22));
+  // orb partway down, second turn, front side
+  const to = 2 * Math.PI + .62, po = P(to);
+  const dx = R * Math.cos(to), dy = k - e * Math.sin(to), dl = Math.hypot(dx, dy), ux = dx / dl, uy = dy / dl;
+  // speed lines trailing the orb
+  [[-7, .9, 26], [0, 1, 34], [7, .9, 24]].forEach(([off, a, L]) => {
+    const sx = po[0] - ux * 14 - uy * off, sy = po[1] - uy * 14 + ux * off;
+    el('path', {d: `M${sx} ${sy} L${sx - ux * L} ${sy - uy * L}`, stroke: '#fff3c4', 'stroke-width': 2.2, 'stroke-linecap': 'round', opacity: a}, front);
+  });
+  orb(front, po[0], po[1], 12, -40);
+  fr.forEach(r => tubeHi(front, r.pts, w));
+  sparkle(front, po[0] + 16, po[1] - 17, .7, '#fff6d0', 'tw');
+  sparkle(front, po[0] - 4, po[1] - 22, .45, '#f4b740', 'tw2');
+  sparkle(front, po[0] + 22, po[1] + 6, .4, '#fff6d0', 'tw2');
+})();
+
+/* ---------- Screen B: rays, starburst, chute, tiles, confetti ---------- */
+(function(){
+  const cx = 252, cy = 372;
+  const rays = $('raysB');
+  for (let i = 0; i < 28; i += 2){
+    const a0 = i / 28 * TAU, a1 = (i + 1) / 28 * TAU, L = 520;
+    el('path', {d: `M${cx} ${cy} L${cx + L*Math.cos(a0)} ${cy + L*Math.sin(a0)} L${cx + L*Math.cos(a1)} ${cy + L*Math.sin(a1)}Z`, fill: '#ffe39a', opacity: .42}, rays);
+  }
+  // spiky atomic star
+  const star = $('starB'); const sc = [252, 360];
+  function starPath(n, long, short, inner, rot){
+    const pts = [];
+    for (let i = 0; i < n * 2; i++){
+      const a = rot + i / (n * 2) * TAU;
+      const rr = i % 2 ? inner : ((i / 2) % 2 ? short : long);
+      pts.push([sc[0] + rr * Math.cos(a), sc[1] + rr * Math.sin(a)]);
+    }
+    return pd(pts) + 'Z';
+  }
+  el('path', {d: starPath(16, 178, 118, 42, -Math.PI / 2), fill: '#f4b740', opacity: .9, stroke: '#fff1c6', 'stroke-width': 2}, star);
+  el('path', {d: starPath(12, 98, 70, 30, -Math.PI / 2 + .13), fill: '#fff4d2', opacity: .95}, star);
+  // sputnik balls on long spikes
+  for (let i = 0; i < 16; i += 2){
+    const a = -Math.PI / 2 + i / 16 * TAU;
+    el('circle', {cx: sc[0] + 184 * Math.cos(a), cy: sc[1] + 184 * Math.sin(a), r: 4.5, fill: '#f4b740', stroke: '#fff1c6', 'stroke-width': 1.4}, star);
+  }
+
+  // chute wrapping the (cropped) column
+  const ccx = 56, R = 150, e = 28, k = 41.4, y0 = 330 - 41.4 * 4.5 * Math.PI, w = 40;
+  const P = t => [ccx + R * Math.sin(t), y0 + k * t + e * Math.cos(t)];
+  const T = 4.5 * Math.PI;
+  const runs = runsOf(P, 2.15 * Math.PI, T, .015);
+  const back = $('helixBackB'), front = $('helixFrontB');
+  runs.filter(r => !r.front).forEach(r => { tubeBody(back, r.pts, w, .6, '#8dbab3'); rims(back, r.pts, w, 110, 50, .6); tubeHi(back, r.pts, w, .35); });
+  const end = P(T);
+  const out = cubic(end, [end[0] + 26, end[1] + 2], [232, 352], [236, 392], 30);
+  const fr = runs.filter(r => r.front);
+  fr[fr.length - 1].pts.push(...out.slice(1));
+  fr.forEach(r => tubeBody(front, r.pts, w, .5));
+  fr.forEach(r => rims(front, r.pts, w, 110, 70));
+  fr.forEach(r => tubeHi(front, r.pts, w));
+
+  // hex tiles bursting out in the Spice Market colours
+  const tiles = $('tilesB');
+  const cols = ['#7a2e2a', '#a33b2a', '#c8572c', '#e08a3a', '#e0a32c', '#c7a43a', '#8a6a2a'];
+  const hc = [248, 384];
+  const spots = [[-158, 128, 17], [-136, 150, 19], [-114, 136, 20], [-90, 160, 22], [-66, 138, 20], [-44, 152, 19], [-24, 122, 17]];
+  spots.forEach(([deg, rad, s], i) => {
+    const a = deg * Math.PI / 180, x = hc[0] + rad * Math.cos(a), y = hc[1] + rad * Math.sin(a) * .95;
+    // streak from the cup to the tile
+    el('path', {d: `M${hc[0] + 40*Math.cos(a)} ${hc[1] + 30*Math.sin(a)} L${x - (s+6)*Math.cos(a)} ${y - (s+6)*Math.sin(a)}`, stroke: '#fff8e0', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: .55, 'stroke-dasharray': '2 6'}, tiles);
+    const hg = el('g', {transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(i * 13 - 30)})`, filter: 'url(#drop)'}, tiles);
+    const hp = []; for (let j = 0; j < 6; j++){ const b = j / 6 * TAU + Math.PI / 6; hp.push([s * Math.cos(b), s * Math.sin(b)]); }
+    el('path', {d: pd(hp) + 'Z', fill: '#fff4d2', stroke: '#fff4d2', 'stroke-width': 5, 'stroke-linejoin': 'round'}, hg);
+    el('path', {d: pd(hp) + 'Z', fill: cols[i], stroke: '#1d1c1a', 'stroke-width': 1.4, 'stroke-linejoin': 'round'}, hg);
+    el('path', {d: pd([hp[3], hp[4], hp[5], [0, 0]]) + 'Z', fill: '#fff', opacity: .22}, hg);
+    el('path', {d: pd(hp.map(p => [p[0]*.72, p[1]*.72])) + 'Z', fill: 'none', stroke: '#fff', 'stroke-width': 1, opacity: .35}, hg);
+  });
+
+  // confetti: boomerangs, sparkles, atoms
+  const cf = $('confettiB');
+  const boom = [[120, 250, '#4fae9f', 20, .9], [372, 330, '#e8553f', -40, .8], [140, 140, '#f4f1ea', 70, .7], [360, 150, '#4b8fc7', 10, .75],
+                [196, 196, '#e8553f', -120, .7], [318, 380, '#f4f1ea', 150, .8], [112, 352, '#f4b740', -20, .75], [300, 120, '#8cc48a', 40, .7], [378, 236, '#f4b740', 100, .65]];
+  boom.forEach(([x, y, c, r, s]) => el('use', {href: '#boom', transform: `translate(${x} ${y}) rotate(${r}) scale(${s * 1.15})`, fill: c, stroke: '#1d1c1a', 'stroke-width': 1.2, filter: 'url(#drop)'}, cf));
+  [[206, 236, 1.3, '#fff', 'tw'], [292, 186, .9, '#fff6d0', 'tw2'], [158, 300, .8, '#fff', 'tw2'], [344, 300, 1.1, '#fff6d0', 'tw'], [236, 150, .7, '#fff', 'tw'],
+   [176, 196, .6, '#f4b740', 'tw2'], [366, 196, .7, '#fff', 'tw2'], [300, 348, .6, '#fff', 'tw']].forEach(([x, y, s, f, c]) => sparkle(cf, x, y, s, f, c));
+  el('use', {href: '#atom', x: 372, y: 280, stroke: '#f4f1ea', 'stroke-width': 1.5, opacity: .9}, cf);
+  el('circle', {cx: 372, cy: 280, r: 2.4, fill: '#e8553f'}, cf);
+  el('use', {href: '#atom', x: 128, y: 194, stroke: '#fff4d2', 'stroke-width': 1.5, opacity: .85}, cf);
+  el('circle', {cx: 128, cy: 194, r: 2.4, fill: '#4fae9f'}, cf);
+})();
+</script>
+</body>
+</html>

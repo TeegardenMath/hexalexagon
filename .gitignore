@@ -1,0 +1,5 @@
+.DS_Store
+.claude/
+# development renders and old copies (about 66 MB; regenerate with media-src/shot.js)
+mockups/media/
+mockups/backup/
