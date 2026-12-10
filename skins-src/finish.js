@@ -937,6 +937,45 @@ defSkins((() => {
     },
   };
 
+  // the used-up slot: the seat the tile sat in. A light tile on a hard tray presses nothing in and the lacquer marks
+  // nothing; the floor it covered is clean. What shows is the dust it kept off and the fibre its edges shed, swept
+  // outwards by every nudge into a faint grainy line at the foot of the wall: thicker packed into a corner or two,
+  // nearly absent along some sides; now and then a single fibre lying near a wall. Different in every slot.
+  GONEV.wood = 5;
+  GONEF.wood = (lt, gv) => {
+    const K = 2, w = Math.round(BW * K), h = Math.round(BH * K), out = new ImageData(w, h), px = out.data, r = rng(1401 + gv * 31), nA = vnoise(1409 + gv), nB = vnoise(1423 + gv * 7);
+    const put = (j, rgb, a) => { if (a <= 0.003) return; a = Math.min(1, a); const oa = px[j + 3] / 255, na = a + oa * (1 - a); for (let c = 0; c < 3; c++) px[j + c] = (rgb[c] * a + px[j + c] * oa * (1 - a)) / na; px[j + 3] = na * 255; };
+    const sw = Array.from({ length: 6 }, () => (r() < 0.35 ? 0.08 * r() : 0.3 + 0.7 * r()));    // how much dust each side gathered
+    const cw = Array.from({ length: 6 }, () => (r() < 0.55 ? 0 : 0.6 + 0.8 * r()));            // corners it packed into (between side k and k+1)
+    const fib = Array.from({ length: [0, 1, 2, 0, 1][gv % 5] }, () => {                          // a fibre off the eased edge, near a wall, along it
+      const s = (r() * 6) | 0, n = SIDE[s], rd = AP - 1.8 - r() * 2.6, tg = (r() - 0.5) * 34, a = Math.atan2(n[0], -n[1]) + (r() - 0.5) * 0.6;
+      return { x: n[0] * rd - n[1] * tg, y: n[1] * rd + n[0] * tg, c: Math.cos(a), s: Math.sin(a), l: 0.7 + r() * 1.3, b: (r() - 0.5) * 0.5 };
+    });
+    const dc = lt ? [112, 98, 78] : [206, 196, 176], fc = lt ? [176, 148, 104] : [218, 196, 156], deep = 0.85, S3 = Math.PI / 3;
+    for (let py = 0, j = 0; py < h; py++) for (let qx = 0; qx < w; qx++, j += 4) {
+      const x = X0 + (qx + 0.5) / K, y = Y0 + (py + 0.5) / K, d = -sdR(x, y, AP, 4);
+      if (d < -2.5) continue;
+      // the seat, shaded as for every finish
+      const o = edgeN(x, y), k = o[0] * LH[0] + o[1] * LH[1], inside = sat(0.5 + d * K), wall = Math.exp(-(((d - 0.8) / 1.0) ** 2));
+      if (k > 0) put(j, [0, 0, 0], 0.6 * k * wall * deep * (lt ? 0.5 : 0.8));
+      else put(j, [255, 255, 255], -0.55 * k * wall * deep * (lt ? 0.6 : 0.2));
+      put(j, [0, 0, 0], inside * (lt ? 0.045 : 0.07) * deep);
+      if (d < 0.2 || d > 7) continue;
+      // the dust line at the foot of the wall
+      const an = Math.atan2(y, x), aa = (an / S3 + 6) % 6, i0 = Math.floor(aa), f = aa - i0, i1 = (i0 + 1) % 6;
+      const side = sw[i0] + (sw[i1] - sw[i0]) * ss(0.3, 0.7, f), corner = cw[i0] * Math.exp(-(((f - 0.5) / 0.09) ** 2));
+      const foot = ss(0.2, 0.9, d), line = foot * Math.exp(-Math.max(0, d - 1.2) / 1.3), pack = foot * Math.exp(-Math.max(0, d - 1.1) / 2.2);
+      const brk = ss(0.3, 0.65, nA(an * 9 + 3, 1.7)), grain = 0.3 + 0.7 * ss(0.4, 0.75, nB(x * 1.7, y * 1.7));
+      put(j, dc, (side * line * brk + corner * pack * (0.5 + 0.5 * brk)) * grain * (lt ? 0.48 : 0.5));
+      for (const b of fib) {
+        const dx = x - b.x, dy = y - b.y, al = dx * b.c + dy * b.s; if (Math.abs(al) > b.l + 1) continue;
+        const pe = -dx * b.s + dy * b.c - b.b * al * al / b.l, cov = sat((0.32 - Math.abs(pe)) * K + 0.5) * (1 - ss(b.l - 0.4, b.l + 0.3, Math.abs(al)));
+        if (cov > 0) put(j, fc, cov * 0.85);
+      }
+    }
+    return bmpURL(out);
+  };
+
   // ---- Soap Bubble: a surface bubble of dyed soap solution, sitting on the tray like one cell of a bubble raft (they
   // pack as hexagons). The dome is a soap film a few hundred nanometres thick: light reflected off its top and bottom
   // faces interferes, so each thickness reflects its own spectrum (computed per wavelength through the CIE observer).
