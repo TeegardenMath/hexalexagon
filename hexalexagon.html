@@ -11965,8 +11965,8 @@ defSkins((() => {
   //      meets; the true footprint goes into the height field, so the window throws the long comb of picket shadows on the tiles.
   const PAINT = lin('#f6f3eb');
   const PK_CT = 1.0, PK_WX = PK_CT * 0.5, PK_WY = PK_CT * -0.866;   // up, on screen, is up and to the right
-  const PK_PW = 7.6, PK_SP = 10.8, PK_PT = 0.8, PK_HS = 9.6, PK_RISE = 3.6, PK_RT = 1.4, PK_R0 = [1.8, 7.6], PK_R1 = [2.9, 8.7];
-  const PK_PH = 2.6, PK_PZ = 12.8, PK_CH = 3.1, PK_CZ = 13.4, PK_CA = 14.6, PK_ZM = 14.7, PK_SL = 2 * PK_RISE / PK_PW;
+  const PK_PW = 9.4, PK_SP = 14.4, PK_PT = 0.8, PK_HS = 9.6, PK_RISE = 3.0, PK_RT = 1.4, PK_R0 = [1.8, 7.6], PK_R1 = [2.9, 8.7];
+  const PK_PH = 2.6, PK_PZ = 12.8, PK_CH = 3.1, PK_CZ = 13.4, PK_CA = 14.6, PK_ZM = 14.7, PK_OBH = 1.6, PK_FZ = 8.7;
   let pkG = null, pkS = [], pkP = [];
   function picketGeom(G) {   // the run's own edges, the first edge of each run that meets an end, and a post at every corner
     pkG = G; pkS = []; pkP = G.pts.slice(0, G.closed ? G.n : G.n + 1);
@@ -11977,13 +11977,14 @@ defSkins((() => {
       // slant shows its rails side, so the two rails run on unbroken past the pickets (each section is nailed to its own posts)
       const rs = Math.abs(wa) < 0.1 ? -cs : cs;
       const P0 = Math.min(0, -rs * PK_PT), P1 = Math.max(0, -rs * PK_PT), Ra = [Math.min(rs * PK_RT, rs * 2 * PK_RT), Math.min(0, rs * PK_RT)], Rb = [Math.max(rs * PK_RT, rs * 2 * PK_RT), Math.max(0, rs * PK_RT)];
-      pkS.push({ ax, ay, ux, uy, nx, ny, L, wa, wd, cs, clr, np, sp, P0, P1, Ra, Rb, d0: Math.min(P0, Ra[0], Ra[1]), d1: Math.max(P1, Rb[0], Rb[1]), id: (7 * Math.round(mod(Math.atan2(uy, ux), Math.PI) * 10)) % 97 });   // the same for a section whichever run draws it
+      const ob = Math.abs(wa) >= 0.1, hs = ob ? PK_HS + PK_OBH : PK_HS, rise = ob ? 0 : PK_RISE, pw = PK_PW;
+      pkS.push({ ax, ay, ux, uy, nx, ny, L, wa, wd, cs, clr, np, sp, P0, P1, Ra, Rb, hs, rise, pw, sl: 2 * rise / pw, nb: ob ? 3 : 2, d0: Math.min(P0, Ra[0], Ra[1]), d1: Math.max(P1, Rb[0], Rb[1]), id: (7 * Math.round(mod(Math.atan2(uy, ux), Math.PI) * 10)) % 97 });   // the same for a section whichever run draws it
     };
     for (let i = 0; i < G.n; i++) add(G.SX[i], G.SY[i], G.UX[i], G.UY[i], G.SL[i]);
     for (const E of G.ends || []) for (const D of E.dirs) add(E.vx, E.vy, D[0], D[1], 50);
   }
-  const pkA = (S, j) => S.clr + j * S.sp + (S.sp - PK_PW) / 2;
-  const pkF = (aj, a, z) => PK_HS + PK_RISE * (1 - Math.abs(2 * (a - aj) / PK_PW - 1)) - z;   // ≥ 0 under a picket's pointed top
+  const pkA = (S, j) => S.clr + j * S.sp + (S.sp - S.pw) / 2;
+  const pkF = (S, aj, a, z) => S.hs + S.rise * (1 - Math.abs(2 * (a - aj) / S.pw - 1)) - z;   // ≥ 0 under a picket's pointed top
   // the hit: height, normal, kind (1 picket face, 2 picket top, 3 rail, 4 post), which one, where on it
   let pkZ = 0, pkNX = 0, pkNY = 0, pkNZ = 1, pkT = 0, pkJ = 0, pkU = 0, pkV = 0, pkHs = null, pkLo = 0, pkHi = 0;
   function pkSlab(ds, wd, a, b) { if (wd > 0) { pkLo = (ds - b) / wd; pkHi = (ds - a) / wd; } else { pkLo = (ds - a) / wd; pkHi = (ds - b) / wd; } }
@@ -12014,34 +12015,35 @@ defSkins((() => {
         for (let j = j0; j <= j1; j++) {
           const aj = pkA(S, j);
           let zl = lo, zh = hi, side = 0;
-          if (wa === 0) { if (as < aj || as > aj + PK_PW) continue; }
-          else { const za = (as - aj) / wa, zb = (as - aj - PK_PW) / wa; if (Math.min(za, zb) > zl) zl = Math.min(za, zb); if (Math.max(za, zb) < zh) { zh = Math.max(za, zb); side = wa > 0 ? -1 : 1; } }
+          if (wa === 0) { if (as < aj || as > aj + S.pw) continue; }
+          else { const za = (as - aj) / wa, zb = (as - aj - S.pw) / wa; if (Math.min(za, zb) > zl) zl = Math.min(za, zb); if (Math.max(za, zb) < zh) { zh = Math.max(za, zb); side = wa > 0 ? -1 : 1; } }
           if (zh <= zl || zh <= pkZ) continue;
           let z = -1, kind = 1;
-          const fh = pkF(aj, as - zh * wa, zh);
+          const fh = pkF(S, aj, as - zh * wa, zh);
           if (fh >= 0) z = zh;
           else {   // over the top at the front: the ray comes down onto one of the two cuts of the point
-            const zc = wa === 0 ? -1e9 : (as - aj - PK_PW / 2) / wa, m = zc > zl && zc < zh ? zc : zl, fm = pkF(aj, as - m * wa, m);
+            const zc = wa === 0 ? -1e9 : (as - aj - S.pw / 2) / wa, m = zc > zl && zc < zh ? zc : zl, fm = pkF(S, aj, as - m * wa, m);
             if (fm >= 0) z = m + (zh - m) * fm / (fm - fh);
-            else if (m > zl) { const fl = pkF(aj, as - zl * wa, zl); if (fl >= 0) z = zl + (m - zl) * fl / (fl - fm); }
+            else if (m > zl) { const fl = pkF(S, aj, as - zl * wa, zl); if (fl >= 0) z = zl + (m - zl) * fl / (fl - fm); }
             kind = 2;
           }
           if (z <= pkZ) continue;
           pkZ = z; pkT = kind; pkJ = j; pkHs = S; pkU = as - z * wa - aj; pkV = z;
-          if (kind === 2) { const s = (pkU < PK_PW / 2 ? 1 : -1) * PK_SL, l = Math.sqrt(s * s + 1); pkNX = -s * S.ux / l; pkNY = -s * S.uy / l; pkNZ = 1 / l; }
+          if (kind === 2) { const s = (pkU < S.pw / 2 ? 1 : -1) * S.sl, l = Math.sqrt(s * s + 1); pkNX = -s * S.ux / l; pkNY = -s * S.uy / l; pkNZ = 1 / l; }
           else if (side && z === zh && zh < hi) { pkNX = side * S.ux; pkNY = side * S.uy; pkNZ = 0; }
           else { pkNX = S.cs * S.nx; pkNY = S.cs * S.ny; pkNZ = 0; }
         }
       }
       // two rails in front of them, running into the posts
-      for (let r = 0; r < 2; r++) {
-        pkSlab(ds, S.wd, S.Ra[r], S.Rb[r]);
-        const z0 = PK_R0[r], z1 = PK_R1[r], top = pkHi > z1;
+      // and, on a section seen at a slant, the boards packed behind them so close that they read as one clean panel
+      for (let r = 0; r < S.nb; r++) {
+        if (r < 2) pkSlab(ds, S.wd, S.Ra[r], S.Rb[r]); else pkSlab(ds, S.wd, S.P0, S.P1);
+        const z0 = r < 2 ? PK_R0[r] : 0, z1 = r < 2 ? PK_R1[r] : PK_FZ, top = pkHi > z1;
         lo = Math.max(pkLo, z0); hi = Math.min(pkHi, z1);
         if (wa !== 0) { const za = as / wa, zb = (as - S.L) / wa; lo = Math.max(lo, Math.min(za, zb)); hi = Math.min(hi, Math.max(za, zb)); }
         else if (as < 0 || as > S.L) continue;
         if (hi > lo && hi > pkZ) {
-          pkZ = hi; pkT = 3; pkJ = r; pkHs = S; pkU = as - hi * wa; pkV = hi;
+          pkZ = hi; pkT = r < 2 ? 3 : 5; pkJ = r; pkHs = S; pkU = as - hi * wa; pkV = hi;
           if (top && hi === z1) { pkNX = 0; pkNY = 0; pkNZ = 1; } else { pkNX = S.cs * S.nx; pkNY = S.cs * S.ny; pkNZ = 0; }
         }
       }
@@ -12082,7 +12084,8 @@ defSkins((() => {
     for (const S of pkS) {
       const wx = q.x - S.ax, wy = q.y - S.ay, a = wx * S.ux + wy * S.uy, d = wx * S.nx + wy * S.ny;
       if (d < S.d0 || d > S.d1 || a < 0 || a > S.L) continue;
-      if (d >= S.P0 && d <= S.P1) { const j = Math.floor((a - S.clr) / S.sp), aj = pkA(S, j); if (j >= 0 && j < S.np && a >= aj && a <= aj + PK_PW) { const t = pkF(aj, a, 0); if (t > h) { h = t; lo = 0; } } }
+      if (d >= S.P0 && d <= S.P1) { const j = Math.floor((a - S.clr) / S.sp), aj = pkA(S, j); if (j >= 0 && j < S.np && a >= aj && a <= aj + S.pw) { const t = pkF(S, aj, a, 0); if (t > h) { h = t; lo = 0; } } }
+      if (S.nb > 2 && d >= S.P0 && d <= S.P1 && PK_FZ > h) { h = PK_FZ; lo = 0; }
       for (let r = 0; r < 2; r++) if (d >= S.Ra[r] && d <= S.Rb[r] && PK_R1[r] > h) { h = PK_R1[r]; lo = PK_R0[r]; }
     }
     q.h = h; q.lo = lo;
@@ -12101,12 +12104,12 @@ defSkins((() => {
       if (!hit) continue;
       let fx = pkNX, fy = pkNY, fz = pkNZ, g = 1, kk = 0.1;
       // white paint over pine: the grain shows through as faint streaks and low ridges along each board; the edges are eased
-      if (pkT === 1 || pkT === 3) {
+      if (pkT === 1 || pkT === 3 || pkT === 5) {
         const S = pkHs, id = S.id + pkJ * 13.7;
-        const gr = pkT === 1 ? fbm(pkU * 2.6 + id, pkV * 0.16 + id * 0.3, 3) : fbm(pkU * 0.16 + id, (pkV - PK_R0[pkJ]) * 2.6 + id, 3), gs = gr - 0.5;
-        g = 0.93 + 0.1 * gr - (pkT === 1 && pkV < 1.2 ? 0.12 * (1 - pkV / 1.2) : 0);   // a little earth splashed up the foot of each picket
+        const gr = pkT !== 3 ? fbm(pkU * 2.6 + id, pkV * 0.16 + id * 0.3, 3) : fbm(pkU * 0.16 + id, (pkV - PK_R0[pkJ]) * 2.6 + id, 3), gs = gr - 0.5;
+        g = 0.93 + 0.1 * gr - (pkT !== 3 && pkV < 1.2 ? 0.12 * (1 - pkV / 1.2) : 0);   // a little earth splashed up the foot of each picket
         if (fz === 0 && pkT === 1 && Math.abs(fx * S.ux + fy * S.uy) < 0.5) {
-          const eu = Math.min(pkU, PK_PW - pkU), et = pkF(0, pkU, pkV), ex = eu < 0.35 ? (pkU < PK_PW / 2 ? -1 : 1) * (1 - eu / 0.35) : 0, t = ex * 0.8 + gs * 0.35;
+          const eu = Math.min(pkU, S.pw - pkU), et = pkF(S, 0, pkU, pkV), ex = eu < 0.35 ? (pkU < S.pw / 2 ? -1 : 1) * (1 - eu / 0.35) : 0, t = ex * 0.8 + gs * 0.35;
           fx += S.ux * t; fy += S.uy * t; fz = et < 0.35 ? 0.9 * (1 - et / 0.35) : 0;
         } else if (fz === 0 && pkT === 3) {
           const et = PK_R1[pkJ] - pkV, eb = pkV - PK_R0[pkJ];
@@ -12466,22 +12469,22 @@ defSkins((() => {
     if (K && K.rv < 2.2 && q.al < 1) { q.h = Math.max(q.h, 2.6); q.al = 1; q.r = MANILA2[0] * 0.3; q.g = MANILA2[1] * 0.3; q.b = MANILA2[2] * 0.3; q.ks = 0; q.post = true; }   // deep in the knot's heart
   }
 
-  // ---- Ice: hoarfrost on a cold morning, seen close (a tile is a Scrabble tile, ~19 mm; a board unit is ~0.2 mm).
-  // Cold air pools in the joint, so the frost is thickest there: a soft furry crust of countless needle and plate
-  // crystals (each a fraction of a mm to a couple of mm long) heaped over the gap and spilling onto both tiles' edges,
-  // thinning outward into a few loose bristles and a faint bloom. Snow-like: white where the window reaches it, blue-white
-  // in its own shade and down in its crevices, translucent where thin; a facet here and there catches the window as a
-  // pinpoint. It stands up off the tiles, so it throws a soft shadow and darkens the tile at its foot: that, and its
-  // bright top, are what make it read on light tiles and on dark ones. The crystals are scattered once per run (icePrep,
-  // via the renderer's opt-in prep hook), so no two runs match.
-  const ICE_SNOW = lin('#e6edf5'), ICE_DEEP = lin('#b4c9e2'), ICE_XTAL = lin('#eef4fb');
-  const ICE_W = 4.3, ICE_MAX = 9.2, ICE_CS = 1.2, ICE_HT = 4.5;
-  let iceG = null;   // the crystals scattered for the run being baked, binned in a grid
+  // ---- Ice: hoarfrost on a cold morning, seen close (a tile is a Scrabble tile, ~19 mm; a board unit is ~0.2 mm), as on a
+  // frosted rose petal. Frost grows fastest where the cold edge meets the air, so the two tile edges along the joint carry a
+  // crisp fringe of needle crystals, distinct and sharp, standing up and reaching out across the gap and a little over the
+  // tiles; each is clear ice, bright where it scatters the window and now and then flashing from one facet. Either side of
+  // it the tiles carry only a thin, glittering veil of tiny grains, translucent, so the tile colour shows through paled and
+  // a little cooler; thicker (bluer, denser) near the joint, patchy, fading out. On dark tiles the bright fringe reads; on
+  // white ones the needles' own small shadows and the cool veil do. The crystals are scattered once per run (icePrep, via
+  // the renderer's opt-in prep hook), so no two runs match.
+  const ICE_VEIL = lin('#b6c7de'), ICE_XTAL = lin('#f2f6fb');
+  const ICE_FR = 2.1, ICE_MAX = 9.2, ICE_CS = 1.0, ICE_GC = 0.75;
+  let iceG = null;   // the needles scattered for the run being baked, binned in a grid
   const iceKey = (ix, iy) => (ix + 1000) * 4096 + iy + 1000;
-  // the crust's half-width wanders along the run, and settles to one width near a junction (jw → 1) so three runs meet cleanly
-  const iceW = (s, sd, jw) => ICE_W + (1 - jw) * (1.0 * (vn(s * 0.085 + sd, 1.5) - 0.5) + 0.4 * (vn(s * 0.37 + sd, 5.5) - 0.5));
+  // how far the veil reaches from the joint: it wanders along the run, and settles near a junction (jw → 1) so three runs meet cleanly
+  const iceV = (s, sd, jw) => 6.2 + (1 - jw) * (1.6 * (vn(s * 0.06 + sd, 1.5) - 0.5) + 0.8 * (vn(s * 0.23 + sd, 5.5) - 0.5));
   // a facet's glint: its normal against the half-vector between the window and the eye (a narrow lobe: few facets line up)
-  const iceGlint = (tx, ty) => { const l = Math.sqrt(tx * tx + ty * ty + 1), c = (-tx * HV[0] - ty * HV[1] + HV[2]) / l; return c > 0.88 ? Math.pow(c, 32) : 0; };
+  const iceGlint = (tx, ty) => { const l = Math.sqrt(tx * tx + ty * ty + 1), c = (-tx * HV[0] - ty * HV[1] + HV[2]) / l; return c > 0.9 ? Math.pow(c, 40) : 0; };
   function icePrep(R) {
     const { closed, ends, lines, arcs, seed } = R;
     let st = (seed * 2654435761 + 12345) >>> 0;
@@ -12495,8 +12498,6 @@ defSkins((() => {
       }
       return true;
     };
-    const sd0 = seed % 89, tot = lines.length ? lines[lines.length - 1].s0 + lines[lines.length - 1].L : 0;
-    const jwAt = (s) => (closed ? 0 : Math.max(ends[0] && ends[0].j ? sst(6, 1.5, s) : 0, ends[1] && ends[1].j ? sst(6, 1.5, tot - s) : 0));
     const S = [], grid = new Map();
     const add = (c) => {
       const r = c.w + 0.3, i0 = Math.floor((Math.min(c.ax, c.bx) - r) / ICE_CS), i1 = Math.floor((Math.max(c.ax, c.bx) + r) / ICE_CS);
@@ -12504,189 +12505,164 @@ defSkins((() => {
       S.push(c);
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const kk = iceKey(i, j); let g = grid.get(kk); if (!g) grid.set(kk, (g = [])); g.push(id); }
     };
-    // one crystal: a needle (a thin prism) or now and then a small hexagonal plate, rooted at (x, y) at distance d from the
-    // joint's centre line; it grows up out of the crust, or leans out over the bare tile, toward the open air
-    const crystal = (x, y, nx, ny, d, s) => {
+    // one needle, rooted on a tile's edge at (x, y), side sg (the tile it grows from); (nx, ny) points across the joint.
+    // Most reach up and over the gap toward the other tile; some lie out low over their own tile.
+    const needle = (x, y, nx, ny, sg) => {
       if (!owns(x, y)) return;
-      const W = iceW(s, sd0, jwAt(s)), out = Math.abs(d) - W, sg = d < 0 ? -1 : 1, fr = out > -0.6;
-      const root = out < 0 ? ICE_HT * Math.pow(c01(1 - (d / W) ** 2), 0.6) : 0;
-      const el = fr ? 0.15 + 0.5 * rnd() : 0.45 + 0.85 * rnd();   // elevation: loose ones lie low, the crust's stand up
-      const an = Math.atan2(ny * sg, nx * sg) + (rnd() - 0.5) * (fr ? 1.3 : 3.2);
-      const L = (fr ? 1.0 + 2.6 * rnd() * Math.exp(-Math.max(0, out) / 3) : 0.7 + 1.9 * Math.pow(rnd(), 1.4)) * (0.8 + 0.4 * rnd()), lp = L * Math.cos(el);
-      const tx = (rnd() - 0.5) * 1.8, ty = (rnd() - 0.5) * 1.8;   // the tilt of the one facet that may catch the window
-      if (rnd() < 0.03) { const w = 0.3 + 0.3 * rnd(); add({ kind: 1, ax: x, ay: y, bx: x, by: y, w, h0: root + 0.15, rot: rnd() * 1.05, tx, ty, lum: 0.9 + 0.15 * rnd() }); return; }
-      add({ kind: 0, ax: x, ay: y, bx: x + Math.cos(an) * lp, by: y + Math.sin(an) * lp, w: (fr ? 0.16 : 0.2) + 0.12 * rnd(), h0: root, dz: L * Math.sin(el), tg: 0.4 + 0.6 * rnd(), tx, ty, lum: 0.86 + 0.18 * rnd() });
+      const outw = rnd() < 0.34, el = outw ? 0.12 + 0.35 * rnd() : 0.35 + 0.75 * rnd();
+      const an = Math.atan2(ny * (outw ? sg : -sg), nx * (outw ? sg : -sg)) + (rnd() - 0.5) * (outw ? 1.3 : 1.7);
+      const L = (outw ? 1.0 + 1.8 * Math.pow(rnd(), 1.3) : 1.2 + 2.6 * Math.pow(rnd(), 1.2)), lp = L * Math.cos(el);
+      add({ ax: x, ay: y, bx: x + Math.cos(an) * lp, by: y + Math.sin(an) * lp, w: 0.32 + 0.22 * rnd(), h0: 0.15 + 0.2 * rnd(), dz: L * Math.sin(el),
+        tg: 0.25 + 0.7 * rnd(), tx: (rnd() - 0.5) * 1.7, ty: (rnd() - 0.5) * 1.7, lum: 1.1 + 0.25 * rnd() });
     };
-    // scatter roots along the run: densest over the joint, thinning out across the tiles
-    const scatter = (px, py, nx, ny, s, ds) => {
-      const W = iceW(s, sd0, jwAt(s)), n = ds * (W * 2 * 2.6 + 2 * 1.0 * 1.9);
-      for (let i = 0, m = Math.floor(n + rnd()); i < m; i++) {
-        let d;
-        if (rnd() < W * 2 * 2.6 / (W * 2 * 2.6 + 3.8)) d = (rnd() * 2 - 1) * W;
-        else d = (W - 0.3 - 1.9 * Math.log(1 - rnd() * 0.93)) * (rnd() < 0.5 ? -1 : 1);
-        if (Math.abs(d) > ICE_MAX - 0.5) continue;
-        const a = (rnd() - 0.5) * ds;
-        crystal(px + nx * d + ny * a, py + ny * d - nx * a, nx, ny, d, s);
+    // roots along both edges: a steady fringe, its density breathing a little along the run
+    const sd0 = seed % 89;
+    const fringe = (px, py, nx, ny, s, ds) => {
+      const dens = 5.0 * (0.75 + 0.5 * vn(s * 0.11 + sd0, 8.5));
+      for (const sg of [-1, 1]) for (let i = 0, m = Math.floor(ds * dens + rnd()); i < m; i++) {
+        const d = sg * (0.2 + ICE_FR * Math.pow(rnd(), 1.3)), a = (rnd() - 0.5) * ds;
+        needle(px + nx * d + ny * a, py + ny * d - nx * a, nx, ny, sg);
       }
     };
     const ds = 0.5;
-    for (const l of lines) for (let t = ds / 2; t < l.L; t += ds) scatter(l.ax + l.ux * t, l.ay + l.uy * t, -l.uy, l.ux, l.s0 + t, ds);
-    for (const a of arcs) for (let an = ds / 2 / a.rho; an < a.sw; an += ds / a.rho) { const c = Math.cos(a.sg * an), sn = Math.sin(a.sg * an), dx = a.rx * c - a.ry * sn, dy = a.rx * sn + a.ry * c; scatter(a.cx + dx * a.rho, a.cy + dy * a.rho, dx, dy, a.s0 + an * a.rho, ds); }
-    for (const E of closed ? [] : ends) if (!E.j) for (let f = 0; f < 26; f++) {   // round a free end, a fan of the same
-      const an = (rnd() - 0.5) * Math.PI, c = Math.cos(an), sn = Math.sin(an), dx = -(E.ux * c - E.uy * sn), dy = -(E.ux * sn + E.uy * c), d = ICE_W * Math.sqrt(rnd()) * (rnd() < 0.7 ? 1 : 1.6);
-      crystal(E.vx + dx * d, E.vy + dy * d, dx, dy, d, rnd() < 0.5 ? 0 : tot);
+    for (const l of lines) for (let t = ds / 2; t < l.L; t += ds) fringe(l.ax + l.ux * t, l.ay + l.uy * t, -l.uy, l.ux, l.s0 + t, ds);
+    for (const a of arcs) for (let an = ds / 2 / a.rho; an < a.sw; an += ds / a.rho) { const c = Math.cos(a.sg * an), sn = Math.sin(a.sg * an), dx = a.rx * c - a.ry * sn, dy = a.rx * sn + a.ry * c; fringe(a.cx + dx * a.rho, a.cy + dy * a.rho, dx, dy, a.s0 + an * a.rho, ds); }
+    for (const E of closed ? [] : ends) if (!E.j) for (let f = 0; f < 14; f++) {   // round a free end, the same fringe on the cap
+      const an = (rnd() - 0.5) * Math.PI, c = Math.cos(an), sn = Math.sin(an), dx = -(E.ux * c - E.uy * sn), dy = -(E.ux * sn + E.uy * c), d = 0.3 + ICE_FR * rnd();
+      needle(E.vx + dx * d, E.vy + dy * d, dx, dy, -1);
     }
     iceG = { S, grid };
   }
   function matIce(q) {
     const G = iceG, r = bodyR(q), x = q.x, y = q.y;
     if (r > ICE_MAX + 1 || !G) return;
-    const jw = q.jend ? sst(-6, -1.5, q.e) : 0, W = iceW(q.s, q.seed % 89, jw);
-    let A = 0, R = 0, Gc = 0, Bc = 0, h = 0, ks = 0.03, sh = 10, op = 0;
-    const over = (a, cr, cg, cb, hh, k2, s2, o2) => { if (a <= 0) return; R = cr * a + R * (1 - a); Gc = cg * a + Gc * (1 - a); Bc = cb * a + Bc * (1 - a); A = a + A * (1 - a); h = h * (1 - a) + hh * a; if (a > 0.4) { ks = k2; sh = s2; } op = Math.max(op, o2 * a); };
-    // the bloom: the thinnest film of frost on the tiles round the crust, fading out
-    const out = r - W;
-    if (out > -1) over(0.34 * Math.exp(-Math.max(0, out) / 1.6) * (0.55 + 0.7 * fbm(x * 0.5 + 9, y * 0.5, 2)), ICE_SNOW[0], ICE_SNOW[1], ICE_SNOW[2], 0.08, 0.02, 8, 0.25);
-    // the crust: a mound of fur over the joint, lumpy and crevassed, thick enough to be opaque, translucent at its thin edge
-    const lump = fbm(x * 0.42 + 3, y * 0.42, 3), grain = fbm(x * 1.7, y * 1.7, 2), We = W + 1.0 * (lump - 0.5) + 0.35 * (grain - 0.5);
-    let crust = 0;
-    if (r < We + 0.6) {
-      const th = c01(1 - (r / We) ** 2), cov = sst(-0.25, 0.9, We - r);
-      const deep = 0.3 + 0.7 * sst(0.55, 0.25, grain) * (0.4 + 0.6 * th);   // down among the crystals, light comes back bluer and dimmer
-      const hh = ICE_HT * Math.pow(th, 0.6) * (0.75 + 0.5 * lump) + 0.3 * (grain - 0.5) * th;
-      // tiny facets all over it at random tilts: the few that face the window between it and the eye flash as pinpoints
-      const fc = 0.55, gx = x / fc, gy = y / fc, ix = Math.floor(gx), iy = Math.floor(gy);
-      let bd = 9, fi = 0, fj = 0;
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const cx = ix + di, cy = iy + dj, dd = (cx + hs(cx * 3 + 7, cy * 5 + 1) - gx) ** 2 + (cy + hs(cx * 5 + 2, cy * 3 + 9) - gy) ** 2; if (dd < bd) { bd = dd; fi = cx; fj = cy; } }
-      const pin = iceGlint((hs(fi * 13 + 1, fj * 17 + 4) - 0.5) * 1.9, (hs(fi * 19 + 6, fj * 7 + 2) - 0.5) * 1.9) * c01((0.55 - Math.sqrt(bd) * fc) / 0.25) * th;
-      const g = (1 - 0.3 * deep) * (1 - pin) + pin * 6; crust = Math.max(0, hh);
-      over(cov * (0.55 + 0.45 * Math.min(1, th * 3)), (ICE_SNOW[0] * (1 - deep) + ICE_DEEP[0] * deep) * g, (ICE_SNOW[1] * (1 - deep) + ICE_DEEP[1] * deep) * g, (ICE_SNOW[2] * (1 - deep) + ICE_DEEP[2] * deep) * g, Math.max(0, hh), 0.03, 10, 0.95);
+    const jw = q.jend ? sst(-6, -1.5, q.e) : 0, V = iceV(q.s, q.seed % 89, jw);
+    let A = 0, R = 0, Gc = 0, Bc = 0, h = 0, ks = 0.05, sh = 20, op = 0;
+    const over = (a, cr, cg, cb, hh, k2, s2, o2) => { if (a <= 0) return; R = cr * a + R * (1 - a); Gc = cg * a + Gc * (1 - a); Bc = cb * a + Bc * (1 - a); A = a + A * (1 - a); h = h * (1 - a) + hh * a; if (a > 0.3) { ks = k2; sh = s2; } op = Math.max(op, o2 * a); };
+    // the veil: a thin film of frost, translucent, cooler and denser toward the joint, patchy, fading out across the tile
+    const mot = fbm(x * 0.33 + 9, y * 0.33, 3), th = c01(1 - r / (V * (0.7 + 0.6 * mot)));
+    const dense = th * th * (3 - 2 * th);
+    if (dense > 0) over(0.34 * dense + 0.3 * sst(ICE_FR + 3.0, ICE_FR + 0.8, r), ICE_VEIL[0], ICE_VEIL[1], ICE_VEIL[2], 0.04, 0.05, 20, 0.15);
+    // the grains in it: one tiny crystal per small cell, more of them where the veil is thick, each catching light its own way
+    // along each tile's edge the grains pack into a crisp white line (the rime the needles stand out of)
+    const rim = sst(2.6, 1.4, r) * (0.75 + 0.5 * vn(q.s * 0.3 + 4, 2.5));
+    {
+      const gx = x / ICE_GC, gy = y / ICE_GC, ix = Math.floor(gx), iy = Math.floor(gy);
+      const sx = gx - ix < 0.5 ? -1 : 0, sy = gy - iy < 0.5 ? -1 : 0;   // a grain reaches under half a cell past its own: 2×2 cells suffice
+      for (let dj = sy; dj <= sy + 1; dj++) for (let di = sx; di <= sx + 1; di++) {
+        const cx = ix + di, cy = iy + dj, p = hs(cx * 7 + 3, cy * 11 + 5);
+        if (p > 0.15 + 0.8 * dense + rim) continue;
+        const ox = cx + hs(cx * 3 + 7, cy * 5 + 1), oy = cy + hs(cx * 5 + 2, cy * 3 + 9), rr = (0.09 + 0.13 * hs(cx * 13 + 4, cy * 2 + 8)) / ICE_GC;
+        const dd = Math.sqrt((ox - gx) ** 2 + (oy - gy) ** 2);
+        if (dd > rr + 0.6) continue;
+        const cv = aa((rr - dd) * ICE_GC, q.k * 1.2); if (cv <= 0) continue;
+        const gl = iceGlint((hs(cx * 17 + 1, cy * 19 + 4) - 0.5) * 1.9, (hs(cx * 23 + 6, cy * 7 + 2) - 0.5) * 1.9) * 6;
+        const L = 0.8 + 0.3 * hs(cx * 29 + 3, cy * 31 + 1) + gl;
+        over(cv * Math.min(1, 0.5 + 0.45 * rim + gl), ICE_XTAL[0] * L, ICE_XTAL[1] * L, ICE_XTAL[2] * L, 0.12 + 0.15 * (1 - dd / rr), 0.05, 20, 0.5);
+      }
     }
-    // the crystals on and round it: of those over this pixel, the one standing highest is seen
+    // the fringe: of the needles over this pixel, the one standing highest is seen. The height the light sees is the fringe's
+    // envelope (a low, open ridge over the joint): the needles are finer than a pixel and would otherwise shade as noise
+    const env = 1.8 * c01(1 - (r / (ICE_FR + 1.4)) ** 2) * (0.8 + 0.4 * vn(x * 0.4 + 2, y * 0.4));
     const cell = G.grid.get(iceKey(Math.floor(x / ICE_CS), Math.floor(y / ICE_CS)));
-    let top = -1, tc = 0, tb = null, tt = 0;
+    let top = -1, tb = null, tt = 0, cnt = 0, tr = 1;
     for (const id of cell || []) {
       const c = G.S[id];
-      let cv, hz, t = 0;
-      if (c.kind === 1) {   // a plate: a little hexagon, flat, tilted
-        const dx = x - c.ax, dy = y - c.ay, cs = Math.cos(c.rot), sn = Math.sin(c.rot), u = Math.abs(dx * cs + dy * sn), v = Math.abs(-dx * sn + dy * cs);
-        cv = aa(c.w - Math.max(u * 0.866 + v * 0.5, v), q.k * 1.2); if (cv <= 0) continue;
-        hz = c.h0 + dx * c.tx * 0.5 + dy * c.ty * 0.5;
-      } else {   // a needle, tapering to its tip
-        const vx = c.bx - c.ax, vy = c.by - c.ay, l2 = vx * vx + vy * vy || 1e-9; t = c01(((x - c.ax) * vx + (y - c.ay) * vy) / l2);
-        const w = c.w * (1 - 0.65 * t), dd = hyp(x - c.ax - vx * t, y - c.ay - vy * t);
-        cv = aa(w - dd, q.k * 1.2); if (cv <= 0) continue;
-        hz = c.h0 + c.dz * t + 0.3 * w * Math.sqrt(c01(1 - (dd / w) ** 2));   // clear ice: its sides don't go dark
-      }
-      if (hz > top && hz > crust - 0.25) { top = hz; tc = cv; tb = c; tt = t; }   // buried in the crust: unseen
+      const vx = c.bx - c.ax, vy = c.by - c.ay, l2 = vx * vx + vy * vy || 1e-9, t = c01(((x - c.ax) * vx + (y - c.ay) * vy) / l2);
+      const w = c.w * (1 - 0.7 * t), dd = hyp(x - c.ax - vx * t, y - c.ay - vy * t);
+      const cv = aa(w - dd, q.k * 1.3); if (cv <= 0) continue;
+      cnt++; tr *= 1 - cv * (0.62 + 0.3 * (1 - t));   // stacked crystals scatter: light gets through few of them
+      const hz = 0.4 * (c.h0 + c.dz * t) + 0.25 * w * Math.sqrt(c01(1 - (dd / w) ** 2));   // heights kept low: needles finer than a pixel would otherwise shade as noise
+      if (hz > top) { top = hz; tb = c; tt = t; }
     }
     if (tb) {
-      const thin = tb.kind ? 0.75 : 0.62 + 0.3 * (1 - tt);   // translucent toward the tip
-      const gl = iceGlint(tb.tx, tb.ty) * 5 * (tb.kind ? 1 : c01(1 - Math.abs(tt - tb.tg) * 6));   // one facet, a pinpoint
-      const L = tb.lum + gl;
-      over(tc * Math.min(1, thin + gl), ICE_XTAL[0] * L, ICE_XTAL[1] * L, ICE_XTAL[2] * L, crust > 0.05 ? crust + 0.25 : top, 0.03, 10, 0.55);   // on the crust, light is lost among the crystals rather than shaded crystal by crystal
+      const gl = iceGlint(tb.tx, tb.ty) * 6 * c01(1 - Math.abs(tt - tb.tg) * 9);   // one facet, a pinpoint
+      // each needle's facets face the window more or less: a needle is lit as a whole, crisply, not shaded by its sub-pixel relief
+      const f = c01(0.5 - tb.tx * LX - tb.ty * LY), L = tb.lum * (0.7 + 0.45 * f) + gl, cool = 0.12 * (1 - f) + 0.035 * Math.min(3, cnt - 1), dim = 1 - 0.05 * Math.min(3, cnt - 1);   // facets turned away look cooler,
+      // and so does light that has wandered down through a thick stack of crystals (a deeper, bluer tone where the frost is thick)
+      over(Math.min(1, 1 - tr + gl), ICE_XTAL[0] * L * dim * (1 - 1.3 * cool), ICE_XTAL[1] * L * dim * (1 - 0.6 * cool), ICE_XTAL[2] * L * dim, Math.max(env, 0.1), 0.3, 60, 0.5);
     }
     if (A <= 0.003) return;
     q.al = A; q.r = R / A; q.g = Gc / A; q.b = Bc / A; q.h = Math.max(0.02, h); q.ks = ks; q.sh = sh; q.op = op;
   }
 
-  // ---- Gold Bar: polished kilo bars laid end to end, touching at the foot. Each is a frustum (a stamped top smaller than the
-  // foot) with every edge rounded and the top very slightly domed. Gold is a mirror that tints what it mirrors, so each bar shows
-  // the room in broad bands: the window as a near-white band along the edge that faces it, the ceiling as rich gold, the dim
-  // far side of the room as deep amber, and the shaded table and the crease beneath as brown at the far side and the foot.
-  // At a three-way junction one more bar lies across the meeting, resting on the three bars' ends, as a person stacking a
-  // barrier would set it.
+  // ---- Gold Bar: polished kilo bars laid end to end, touching at the foot and mitred where runs bend or meet. Each is a
+  // frustum with flat facets: a steep foot, planar sides, a tight rounded edge and a top crowned very slightly across its
+  // width. Gold has no diffuse light at all: every pixel is the room, mirrored and tinted by gold. The room has hard edges (a
+  // bright window with glazing bars, a ceiling dim overhead, dark walls, the lit table and the shaded one), so the flat
+  // facets hold crisp-edged blocks of tone, the tight edges carry thin near-white or near-black lines, and the top shows a
+  // clean band whose edge wobbles a little with the casting.
   const GOLDW = 6.0, GOLDT = [1.0, 0.62, 0.1];   // base half-width; gold's tint (deepened further in dim reflections, below)
-  const GOLDX = 0.4, GOLDS = 0.9, GOLDR = 1.6, GOLDA = 63 * Math.PI / 180, GOLDE = 22 * Math.PI / 180;
-  const GOLDI = GOLDX + GOLDS + GOLDR * (Math.sin(GOLDA) - Math.sin(GOLDE));   // where the top begins, in from the foot
-  const GOLDP = (() => {   // the profile: height against distance in from the foot, 0.02 steps (steep foot, 63° side, fillet, dome)
-    const n = 300, P = new Float32Array(n + 1), a0 = 84 * Math.PI / 180, te = Math.tan(GOLDE); let h = 0;
-    for (let i = 1; i <= n; i++) {
-      const x = (i - 0.5) * 0.02;
-      const sl = x < GOLDX ? Math.tan(a0 + (GOLDA - a0) * sst(0, GOLDX, x)) : x < GOLDX + GOLDS ? Math.tan(GOLDA)
-        : x < GOLDI ? Math.tan(Math.asin(Math.sin(GOLDA) - (x - GOLDX - GOLDS) / GOLDR)) : te * c01(1 - (x - GOLDI) / (GOLDW - GOLDI));
-      h += sl * 0.02; P[i] = h;
-    }
-    return P;
-  })();
-  const GOLDH = GOLDP[300], GOLDZ = GOLDH - 0.08, GOLDC = 10;   // the bars' height; where a junction bar rests; its half-length
-  const goldProf = (x) => { if (x <= 0) return 0; const f = x / 0.02; if (f >= 300) return GOLDH; const i = f | 0; return GOLDP[i] + (GOLDP[i + 1] - GOLDP[i]) * (f - i); };
-  const goldCorner = (e1, e2, r) => (e1 < r && e2 < r ? r - hyp(r - e1, r - e2) : Math.min(e1, e2));   // rounded in plan
+  const GOLDH = 3.9, GOLDK = Math.tan(63 * Math.PI / 180), GOLDF = 0.55;   // height of the top's edge; side slope; edge round
   const GOLDG = [0b111101111001111, 0b000000000000010];   // 3×5 stamp glyphs: 9 and .
-  let goldRough = 0.04;
-  // one bar's height at a point: eb in from its foot, (cu, cv) from the middle of its top, half-length tl of the top
-  function goldBar(eb, cu, cv, tl, id, nx, ny) {
-    let h = goldProf(eb);
-    goldRough = 0.06;
-    if (eb <= GOLDI - 0.6) return h;
-    const m = sst(GOLDI - 0.6, GOLDI + 0.4, eb), tw = GOLDW - GOLDI;
-    // the top: polished, a faint casting waviness, and each bar sits a hair out of level, so the bands differ bar to bar
-    let w = 0.08 * (fbm(nx * 0.28 + id * 1.7, ny * 0.28, 2) - 0.5) + 0.022 * (hs(id, 3) - 0.5) * cv + 0.008 * (hs(id, 5) - 0.5) * cu;
-    goldRough = 0.03;
-    // the struck cartouche: a rounded oblong pressed flat and a little down, with 999.9 standing in it
-    // (struck by hand, so it sits a little off-centre and its length varies, bar to bar)
-    const ch = Math.min(4.4 + 1.2 * hs(id, 9), tl - 1.8 - 0.9 * Math.abs(hs(id, 7) - 0.5) * 2), cw = tw - 0.7, rc = 0.8, cc = cu + (hs(id, 7) - 0.5) * 1.8;
+  const goldCorner = (e1, e2, r) => (e1 < r && e2 < r ? r - hyp(r - e1, r - e2) : Math.min(e1, e2));   // rounded in plan
+  const goldSmin = (a, b, k) => { const t = c01(0.5 + 0.5 * (b - a) / k); return b + (a - b) * t - k * t * (1 - t); };   // a rounded join
+  let goldRough = 0.02;
+  function matGold(q) {
+    const d = q.d, ad = Math.abs(d);
+    if (q.stub) { const eb = goldCorner(GOLDW - ad, q.seam, 0.9); if (eb > 0) q.h = Math.min(GOLDH, 0.9 * sst(0, 0.35, eb) + GOLDK * eb); return; }   // the neighbour's bar, for its shadow
+    const side = GOLDW - ad;
+    if (side < -0.6) return;
+    const L = q.L, a = q.a, n = q.n, closed = q.end < 0 && (q.seg === 0 || q.seg === n - 1), OV = 0.9, GAP = 0.3;
+    const mS = q.seg > 0 || closed || Q_ends0J, mE = q.seg < n - 1 || closed || Q_ends1J;
+    const nb = Math.max(1, Math.round(L / 24)), bl = L / nb, jj = clamp(Math.floor(a / bl), 0, nb - 1), lo = jj * bl, hi = lo + bl;
+    const mL = jj === 0 && mS, mR = jj === nb - 1 && mE;
+    const eL = jj === 0 ? (mS ? q.seam : a + OV) : a - lo - GAP / 2, eR = jj === nb - 1 ? (mE ? q.seam : L - a + OV) : hi - a - GAP / 2;
+    const left = eL < eR, id = (q.seg * 5 + jj + q.seed) % 977, x = q.x, y = q.y;
+    // the cast edge is not quite true: a slight waver along it
+    const eb = goldCorner(side, left ? eL : eR, (left ? mL : mR) ? 0.9 : 1.7) + 0.07 * (fbm(x * 0.7 + id, y * 0.7, 2) - 0.5);
+    if (eb < -0.3) return;
+    // planar sides off a steep foot, meeting the top in a tight round
+    const sideH = 0.9 * sst(0, 0.35, eb) + GOLDK * eb;
+    const cu = a - (lo + hi) / 2, cv = d, tw = GOLDW - GOLDH / GOLDK, tl = bl / 2 - GOLDH / GOLDK;
+    // the top: crowned across its width, cast a little out of true, each bar sitting a hair out of level
+    let top = GOLDH + 0.7 * (1 - (cv / GOLDW) ** 2) + 0.07 * (fbm(x * 0.22 + id * 1.7, y * 0.22, 2) - 0.5) + 0.02 * (hs(id, 3) - 0.5) * cv + 0.006 * (hs(id, 5) - 0.5) * cu;
+    goldRough = 0.015;
+    // the struck cartouche: a rounded oblong pressed a little down into the crown, with 999.9 standing in it; it sits a
+    // little off-centre and its length varies, bar to bar
+    const ch = Math.min(4.4 + 1.2 * hs(id, 9), tl - 1.6 - 0.9 * Math.abs(hs(id, 7) - 0.5) * 2), cw = tw - 1.1, rc = 0.7, cc = cu + (hs(id, 7) - 0.5) * 1.8;
     if (ch > 1.5) {
       const qx = Math.abs(cc) - ch + rc, qy = Math.abs(cv) - cw + rc, sd = hyp(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rc;
-      if (sd < 0.4) {
-        const t = sst(0.4, -0.15, sd), flat = goldProf(GOLDW - cw) - 0.1;
-        h += (flat - h) * t * m; w *= 1 - t; goldRough = 0.03 + 0.03 * t;
-        if (sd < -0.35) {
+      if (sd < 0.25) {
+        const t = sst(0.25, -0.1, sd);
+        top -= 0.1 * t;
+        if (sd < -0.3) {
           const gh = Math.min(2.2, cw * 1.25), cs = gh / 5, gwid = cs * 3, pitch = gwid + cs * 1.1, tot = pitch * 5 - cs * 1.1;
           const ux = cc + tot / 2, ci = Math.floor(ux / pitch), lx = ux - ci * pitch, ly = cv + gh / 2;
           if (ci >= 0 && ci < 5 && lx < gwid && ly >= 0 && ly < gh) {
             const col = Math.floor(lx / cs), row = Math.floor(ly / cs), g = GOLDG[ci === 3 ? 1 : 0];
-            if ((g >> (14 - row * 3 - col)) & 1) { const ex = Math.min(lx - col * cs, (col + 1) * cs - lx, ly - row * cs, (row + 1) * cs - ly); h += 0.1 * sst(-0.05, 0.12, ex); }
+            if ((g >> (14 - row * 3 - col)) & 1) { const ex = Math.min(lx - col * cs, (col + 1) * cs - lx, ly - row * cs, (row + 1) * cs - ly); top += 0.035 * sst(-0.1, 0.25, ex); }
           }
         }
       }
     }
-    return h + w * m;
+    // a rare ding in the top: a small dent, crisp in a mirror
+    { const c = 3.1, gx = x / c + id * 0.37, gy = y / c, ix = Math.floor(gx), iy = Math.floor(gy);
+      if (hs(ix * 3 + 7, iy * 5 + 1) < 0.1) { const dx = (gx - ix - 0.5) * c, dy = (gy - iy - 0.5) * c, r2 = (dx * dx + dy * dy) / 0.12; if (r2 < 1) top -= 0.07 * (1 - r2) * (1 - r2); } }
+    const h = goldSmin(sideH, top, GOLDF);
+    // purity differs a little from bar to bar: a slightly redder or greener gold
+    const tv = (hs(id, 11) - 0.5) * 0.05;
+    q.h = h; q.al = aa(eb + 0.08, q.k); q.r = GOLDT[0]; q.g = GOLDT[1] + tv; q.b = GOLDT[2] + tv * 0.4; q.mt = 1; q.sh = goldRough;
   }
-  function matGold(q) {
-    const d = q.d, ad = Math.abs(d), side = GOLDW - ad;
-    let h = 0, al = 0, rough = 0.06;
-    if (q.stub) h = goldProf(goldCorner(side, q.seam, 0.9));   // the neighbour's bar, for its shadow
-    else if (side > -0.6) {
-      const L = q.L, a = q.a, n = q.n, closed = q.end < 0 && (q.seg === 0 || q.seg === n - 1), OV = 0.9, GAP = 0.3;
-      const mS = q.seg > 0 || closed || Q_ends0J, mE = q.seg < n - 1 || closed || Q_ends1J;
-      const nb = Math.max(1, Math.round(L / 24)), bl = L / nb, jj = clamp(Math.floor(a / bl), 0, nb - 1), lo = jj * bl, hi = lo + bl;
-      const mL = jj === 0 && mS, mR = jj === nb - 1 && mE;
-      const eL = jj === 0 ? (mS ? q.seam : a + OV) : a - lo - GAP / 2, eR = jj === nb - 1 ? (mE ? q.seam : L - a + OV) : hi - a - GAP / 2;
-      const left = eL < eR, eb = goldCorner(side, left ? eL : eR, (left ? mL : mR) ? 0.9 : 1.7);
-      if (eb > -0.3) { h = goldBar(eb, a - (lo + hi) / 2, d, bl / 2 - GOLDI, (q.seg * 5 + jj + q.seed) % 977, q.x, q.y); al = aa(eb + 0.08, q.k); rough = goldRough; }
-    }
-    // the bar across a three-way junction, laid along the arm nearest upright and resting on all three
-    let lo = 0, cap = false;
-    for (const E of q.ends || []) {
-      if (!E.j) continue;
-      const wx = q.x - E.vx, wy = q.y - E.vy;
-      if (wx * wx + wy * wy > 13 * 13) continue;
-      let ax = E.ux, ay = E.uy, best = -1;
-      for (const D of [[E.ux, E.uy], ...E.dirs]) { const sc = Math.round(Math.abs(D[1]) * 50) * 4 + (D[1] > 0.01 ? 2 : 0) + (D[0] > 0.01 ? 1 : 0); if (sc > best) { best = sc; ax = D[0]; ay = D[1]; } }
-      const u = wx * ax + wy * ay, v = -wx * ay + wy * ax, ebc = goldCorner(GOLDW - Math.abs(v), GOLDC - Math.abs(u), 1.7);
-      if (ebc <= -0.3) continue;
-      const cid = 700 + Math.round((Math.atan2(ay, ax) + 4) * 9), hc = GOLDZ + goldBar(ebc, u, v, GOLDC - GOLDI, cid, u + 40, v), cov = aa(ebc + 0.08, q.k);
-      if (hc > h && (al === 0 || cov >= 0.5)) { lo = h > 0.3 ? 0 : GOLDZ; h = hc; al = al > 0 && !q.stub ? 1 : cov; rough = goldRough; cap = true; }
-    }
-    if (h <= 0) return;
-    // the junction bar spans all three runs' sectors: each run draws all of it (like a post), so no sector seam crosses it
-    if (cap) { q.post = true; al = Math.max(al, 1e-3); } else if (q.stub) al = 0;
-    q.h = h; q.lo = lo; q.al = al;
-    if (q.al > 0) { q.r = GOLDT[0]; q.g = GOLDT[1]; q.b = GOLDT[2]; q.mt = 1; q.sh = rough; }
-  }
-  // gold's own metal shading: the room it mirrors (a wide window up-left, a ceiling brighter toward it, the dim far side of
-  // the room, the sunlit table on the window side, the table in the bar's own shadow on the far side and the dark crease under
-  // the foot), tinted by gold, more deeply the dimmer the reflection (light that has bounced gold to gold): near-white in the
-  // window, rich orange-yellow from the ceiling, amber and brown from the dim room and the table
+  // gold's own metal shading: no diffuse at all, only the room mirrored and tinted. The room has hard edges: a wide window up
+  // and to the left with glazing bars, a light ceiling overhead with a bright strip toward the window, dark walls, the sunlit
+  // table on the window side, the table in the bar's own shadow on the far side and the black crease under the foot. The
+  // tint deepens with the reflection's dimness (gold to gold): near-white in the window, orange-gold from the ceiling,
+  // brown to near-black from the dark room
   const GOLDM = [0, 0, 0];
   function goldMetal(nx, ny, nz, cr, cg, cb, rough, ks, vis, ao) {
     const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1, rh = hyp(rx, ry) || 1e-6, cA = rx * LX + ry * LY + rz * LZ;
-    const el = Math.asin(clamp(rz, -1, 1)), cz = (rx * DX + ry * DY) / rh, az = Math.acos(clamp(cz, -1, 1)), sw = 0.07 + rough;
-    const win = 5.5 * sst(0.21 - sw, 0.21 + sw, el) * (1 - sst(1.08 - sw, 1.08 + sw, el)) * (1 - sst(1.13 - sw, 1.13 + sw, az)) * vis;   // 12°–62° up, ±65° across
-    const room = (0.1 + 0.55 * rz * rz) * (0.45 + 0.75 * sst(-0.1, 0.85, cA));   // bright overhead and toward the window, dim away from it
-    const ground = 0.3 * (0.2 + 0.8 * sst(-0.4, 0.7, cz)) * (1 - 0.9 * sst(0.5, 0.92, -rz));
-    const t = sst(-0.08, 0.06, rz), e = (ground * (1 - t) + room * t) * (0.5 + 0.5 * ao) + win;
+    const el = Math.asin(clamp(rz, -1, 1)), cz = (rx * DX + ry * DY) / rh, az = Math.acos(clamp(cz, -1, 1)), sw = 0.025 + rough;
+    const sd = (rx * DY - ry * DX) / rh;   // which side of the window's middle
+    // the window: 12°–62° up, ±62° across, with a mullion down the middle and a transom across it
+    let win = sst(0.21 - sw, 0.21 + sw, el) * (1 - sst(1.08 - sw, 1.08 + sw, el)) * (1 - sst(1.08 - sw, 1.08 + sw, az));
+    win *= (1 - 0.92 * (1 - sst(0.03, 0.03 + sw, Math.abs(Math.asin(clamp(sd, -1, 1)))))) * (1 - 0.92 * (1 - sst(0.025, 0.025 + sw, Math.abs(el - 0.66))));
+    // the ceiling: a plain light ceiling overhead, a brighter strip toward the window and a dim one away from it; the walls dark
+    const hi = sst(1.47 - sw, 1.47 + sw, el), ceil = sst(1.08 - sw, 1.08 + sw, el) * (0.5 * hi + (1 - hi) * (0.18 + 0.85 * sst(0.1, 0.7, cA)));
+    const wall = (1 - sst(1.08 - sw, 1.08 + sw, el)) * (0.05 + 0.08 * sst(-0.3, 0.9, cA));
+    const room = Math.max(ceil + wall * (1 - win), 0) + 7 * win * vis;
+    const ground = (0.03 + 0.24 * sst(0.1, 0.5, cz)) * (1 - 0.9 * sst(0.6, 0.9, -rz));
+    const t = sst(-sw, sw, rz), e = (ground * (1 - t) + room * t) * (0.55 + 0.45 * ao);
     const p = clamp(1.58 + 0.52 * Math.log2(0.5 / Math.max(e, 0.01)), 1, 3.2), f = Math.pow(1 - nz, 5);
     const tr = Math.pow(cr, p), tg = Math.pow(cg, p), tb = Math.pow(cb, p);
     GOLDM[0] = (tr + (1 - tr) * f) * e; GOLDM[1] = (tg + (1 - tg) * f) * e; GOLDM[2] = (tb + (1 - tb) * f) * e;
@@ -12694,41 +12670,68 @@ defSkins((() => {
   }
   let Q_ends0J = false, Q_ends1J = false;
 
-  // ---- Red Thread: the detective's evidence board. Red wool yarn, matte and a little fuzzy, pulled taut and dead straight
-  // between glossy map pins at every corner and end, wound round the needle just under the head. It floats well above the
-  // board, so its shadow lies clear of it as a second, darker line: thread and shadow together are what the eye reads.
-  const RED = lin('#dc1a2c'), LASER_PIN = lin('#c01420');   // scarlet-crimson wool; cherry-red moulded pin heads
+  // ---- Red Thread: the detective's evidence board. Red wool yarn, pulled taut and dead straight between map pins at every
+  // corner and end, wound round the needle just under the head. It floats well above the board, so its shadow lies clear of
+  // it as a second, darker line: thread and shadow together are what the eye reads.
+  // The yarn is two plies of wool twisted together: matte (light soaks in and comes back saturated, so it is lit with
+  // ropeLight), tonally uneven along its length from the twist, the fibres and the dye, and hairy at the edge. The pins are
+  // moulded translucent plastic: a clear colour body with a small, sharp reflection of the window (laserLight).
+  const RED = lin('#d81a2a'), LASER_PIN = lin('#d01424'), LASER_PALE = lin('#f2a0a0');
   const LASER_R = 1.75, LASER_ZT = 6.4, LASER_FZ = 1.9, LASER_RH = 4.6, LASER_ZC = 11.0;
   // one point of the yarn: s along it, d across it
   function laserYarn(q, s, d) {
     const sd = (q.seed % 997) * 0.713, ad = Math.abs(d);
-    const w = LASER_R * (1 + 0.07 * (vn(s * 0.07 + sd, 3.1) - 0.5));   // spun by hand: a hair thicker here and there
+    const w = LASER_R * (1 + 0.08 * (vn(s * 0.07 + sd, 3.1) - 0.5));   // spun by hand: a hair thicker here and there
     if (ad < w) {
       const u = d / w, hh = Math.sqrt(1 - u * u) * w;
-      const ply = 0.5 + 0.5 * Math.sin((s / 2.9 + u * 0.32 + sd) * TAU);   // two plies, the twist barely there under the fuzz
-      const fib = vn(s * 0.55 + sd * 3, d * 5.5), fz = vn(q.x * 3.4 + sd, q.y * 3.4);   // fibres streaking along it, and fuzz
-      const g = (0.9 + 0.12 * (fib - 0.5) + 0.08 * (fz - 0.5)) * (1 - 0.15 * ply) * (0.985 + 0.03 * (hs((q.seed & 255), 5) - 0.5));
-      q.h = LASER_ZT + hh * 0.9 + 0.06 * (1 - ply); q.lo = LASER_ZT - hh; q.al = aa(w - ad, q.k);
-      q.r = RED[0] * g; q.g = RED[1] * g; q.b = RED[2] * g; q.ks = 0.3; q.sh = 5; q.mt = 2; q.op = 1;   // the fuzz on wool scatters light at the rims (the velvet branch)
+      // the two plies, seen as slanted bands; a soft groove between them, filled with loose fibre
+      const bp = s / 2.7 + u * 0.42 + sd + 0.6 * vn(s * 0.3 + sd, 7.7), k = Math.floor(bp) & 1, fb = bp - Math.floor(bp), crown = Math.sqrt(c01(1 - (2 * fb - 1) ** 2));
+      const groove = Math.exp(-(Math.min(fb, 1 - fb) ** 2) / 0.012);
+      // fibres in each ply lie the other way across it; the dye takes unevenly along the yarn
+      const fa = s * 0.85 - u * w * 1.1, fib = vn(fa * 0.9 + k * 17 + sd, (s * 0.3 + u * w * 1.7) * 3.2), fib2 = vn(fa * 2.3 + 5, u * 6 + s * 0.8);
+      const blot = fbm(s * 0.09 + sd * 3, 1.3 + k, 2);
+      const g = (0.8 + 0.28 * fib + 0.1 * fib2) * (k ? 0.9 : 1) * (0.84 + 0.32 * blot) * (1 - 0.24 * groove) * (0.93 + 0.07 * crown);
+      const fz = sst(0.55, 0.85, fib2) * (1 - groove);
+      q.h = LASER_ZT + hh * 0.95 + 0.14 * w * (crown - 0.5) * Math.sqrt(1 - u * u) - 0.18 * groove + 0.05 * (fib - 0.5); q.lo = LASER_ZT - hh; q.al = aa(w - ad, q.k);
+      const p = 0.1 * fz;   // loose fibre on the surface scatters a little paler
+      q.r = (RED[0] + (LASER_PALE[0] - RED[0]) * p) * g; q.g = (RED[1] + (LASER_PALE[1] - RED[1]) * p) * g; q.b = (RED[2] + (LASER_PALE[2] - RED[2]) * p) * g;
+      q.ks = 0.45 + 0.55 * fz; q.sh = 0; q.mt = 0; q.op = 1;   // ks: the fuzz standing proud here, for ropeLight; no gloss
       return true;
     }
-    // the fuzz: the edge is ragged, and loose fibres stand out of it here and there, thicker in some stretches than others
-    const side = d < 0 ? -1 : 1, rag = w + 0.32 * vn(s * 1.4 + sd, side * 7 + 3), dens = 0.5 + 0.5 * vn(s * 0.06 + sd * 2, 1.7);
-    let al = ad < rag ? 0.75 * c01((rag - ad) * 2.5) : 0;
-    const si = Math.floor(s / 1.5), sdi = (q.seed >>> 3) & 255;
-    for (let k = si - 1; k <= si + 1; k++) {
-      const h1 = hs(k + sdi, 11);
-      if (h1 > 0.5 * dens) continue;
-      const fs = hs(k + sdi, 12) < 0.5 ? -1 : 1, s0 = (k + hs(k + sdi, 13)) * 1.5, an = (hs(k + sdi, 14) - 0.5) * 1.8, Lf = 0.5 + 1.2 * hs(k + sdi, 15);
-      const ux = Math.sin(an), uy = fs * Math.cos(an), wx = s - s0, wy = d - fs * (w - 0.3), tr = wx * ux + wy * uy, tc = clamp(tr, 0, Lf);
-      const pr = -wx * uy + wy * ux - 0.25 * tc * tc / Lf * (hs(k + sdi, 16) - 0.5), dist = hyp(tr - tc, pr);   // each fibre curls a little
-      al = Math.max(al, c01(1 - dist / 0.2) * 0.8 * (1 - 0.5 * tc / Lf));
+    // the hairy edge: ragged, and loose fibres stand out of it and curl, thicker in some stretches than others
+    const side = d < 0 ? -1 : 1, rag = w + 0.3 * vn(s * 1.6 + sd, side * 7 + 3) + 0.18 * vn(s * 4.1 + 2, side * 5 + sd), dens = 0.5 + 0.5 * vn(s * 0.06 + sd * 2, 1.7);
+    let al = ad < rag ? 0.8 * c01((rag - ad) * 3) : 0, tip = 0;
+    const si = Math.floor(s / 0.9), sdi = (q.seed >>> 3) & 255;
+    for (let k = si - 2; k <= si + 1; k++) {
+      if (hs(k + sdi, 11) > 0.62 * dens) continue;
+      const fs = hs(k + sdi, 12) < 0.5 ? -1 : 1, s0 = (k + hs(k + sdi, 13)) * 0.9, an = (hs(k + sdi, 14) - 0.5) * 2.2, Lf = 0.5 + 1.4 * hs(k + sdi, 15);
+      const ux = Math.sin(an), uy = fs * Math.cos(an), wx = s - s0, wy = d - fs * (w - 0.35), tr = wx * ux + wy * uy, tc = clamp(tr, 0, Lf);
+      const pr = -wx * uy + wy * ux - 0.35 * tc * tc / Lf * (hs(k + sdi, 16) - 0.5), dist = hyp(tr - tc, pr);   // each fibre curls a little
+      const a2 = c01(1 - dist / 0.15) * 0.85 * (1 - 0.45 * tc / Lf);
+      if (a2 > al) { al = a2; tip = tc / Lf; }
     }
     if (al > 0.02) {
-      q.h = LASER_ZT + 0.4; q.lo = LASER_ZT - 0.4; q.al = al;
-      q.r = RED[0] * 1.05; q.g = RED[1] * 1.12; q.b = RED[2] * 1.12; q.ks = 0; q.op = 0.25;
+      const p = 0.15 + 0.35 * tip;   // a loose fibre is thin enough for light to come through it: paler toward its tip
+      q.h = LASER_ZT + 0.5; q.lo = LASER_ZT - 0.3; q.al = al;
+      q.r = RED[0] + (LASER_PALE[0] - RED[0]) * p; q.g = RED[1] + (LASER_PALE[1] - RED[1]) * p; q.b = RED[2] + (LASER_PALE[2] - RED[2]) * p; q.ks = 0.6; q.sh = 0; q.op = 0.25;
     }
     return false;
+  }
+  // light: wool takes it like rope (ropeLight); the pin heads (sh above 100) are moulded translucent plastic
+  const LLO = [0, 0, 0], LE1 = [LY / LH, -LX / LH, 0], LE2 = [LE1[1] * LZ, -LE1[0] * LZ, LE1[0] * LY - LE1[1] * LX];
+  function laserLight(nx, ny, nz, cr, cg, cb, ks, sh, vis, ao) {
+    if (sh < 100) return ropeLight(nx, ny, nz, cr, cg, cb, ks, sh, vis, ao);
+    const nl = nx * LX + ny * LY + nz * LZ, ndl = Math.max(0, nl), lit = AMB * ao + LD * ndl * vis;
+    // the window, reflected: a small rectangle with crisp edges where the surface faces halfway to it
+    const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1, rl = rx * LX + ry * LY + rz * LZ;
+    const u1 = rx * LE1[0] + ry * LE1[1], u2 = rx * LE2[0] + ry * LE2[1] + rz * LE2[2];
+    const win = rl > 0 ? sst(0.11, 0.08, Math.abs(u1)) * sst(0.15, 0.115, Math.abs(u2)) * (Math.abs(u1) < 0.012 ? 0.75 : 1) * vis * 2.4 : 0;
+    const f = 0.04 + 0.96 * Math.pow(1 - nz, 5), room = f * (0.12 + 0.2 * c01(rz)) * ao;   // the room, faintly, toward the rim
+    // light that went in on the window side comes out on the far side, deep and saturated: the colour body
+    const far = c01(-(nx * DX + ny * DY) * 1.6) * Math.pow(1 - nz, 0.5);
+    const tr = 0.95 * far * (0.4 + 0.6 * vis);
+    LLO[0] = cr * lit + cr * cr * tr * 1.4 + win + room; LLO[1] = cg * lit + cg * cg * tr + win + room; LLO[2] = cb * lit + cb * cb * tr + win + room;
+    return LLO;
   }
   // At a three-way junction all three runs draw the same pin. Only one of them lets it cast its shadow, so the shadow is not
   // laid down three times over: the run that leaves the pin heading between 60° and 180° (exactly one of three hex edges).
@@ -12758,7 +12761,7 @@ defSkins((() => {
         }
       }
       q.h = Math.max(q.h, LASER_ZC + hh); q.lo = r < 0.45 ? 0 : Math.min(LASER_ZC - hh, thr); q.al = Math.max(q.al, cov);   // lo 0 at the middle: the needle, seen only in the shadow
-      q.r = LASER_PIN[0]; q.g = LASER_PIN[1]; q.b = LASER_PIN[2]; q.ks = 0.9; q.sh = 140; q.mt = 0; q.post = true; q.op = own ? 1 : 0;
+      q.r = LASER_PIN[0]; q.g = LASER_PIN[1]; q.b = LASER_PIN[2]; q.ks = 0; q.sh = 200; q.mt = 0; q.post = true; q.op = own ? 1 : 0;
     }
   }
   function matThread(q) {
@@ -12766,15 +12769,13 @@ defSkins((() => {
     if (q.pd < LASER_RH + 0.3) pin(q);
   }
 
-  // ---- Lava: a small channelised pāhoehoe flow seen from above. Black glassy levees, wrinkled into ropes and cracked
-  // into plates whose cracks glow dull red; between them an open channel of melt, hottest (yellow) down the middle and
-  // cooling to orange-red at the banks, with rafts of thin dark skin floating on it. Colour follows temperature (Planck).
-  // Each run flows one way and arrives in surges: lobes that swell to one side toward a blunt front and pinch behind the
-  // next, so the width and banks wander; hot and torn at a pinch, a bend or a junction, crusting over toward each front into
-  // a lid of ropes bowed downstream; now and then a toe breaks out over a thin bank.
+  // ---- Lava: lava running down a seam of black rock as a braided network of streams. A main stream wanders along the
+  // band; branches peel off it, fan out downstream and rejoin it round dark islands of rock, or run out as thin fingers.
+  // Each stream is ragged and dull red at its edge, orange in its body, yellow-white in the middle of the thickest; the
+  // colour follows temperature (Planck). The rock is rough and matte, glassy in facets, scorched brown beside the lava.
   // The melt's light ripples downstream: three baked layers whose opacities swing 120° apart sum exactly to a travelling
   // wave (Σ (½+½cos(ωt−2πi/3))(1+cos(φ−2πi/3)) = 3/2 + 3/4·cos(φ−ωt)); φ runs with arc length, so it flows round every bend.
-  const LAVA_T0 = 850, LAVA_T1 = 1500, LAVA_LAM = 6, LAVA_RIP = 0.8;
+  const LAVA_T0 = 850, LAVA_T1 = 1500, LAVA_LAM = 8, LAVA_RIP = 0.7;
   let LAVA_LUT = null;
   function lavaLUT() {   // kelvin → linear RGB: Planck (Wien) at 610/550/465 nm for the hue; radiance compressed (γ 0.3), as a film's exposure would
     if (LAVA_LUT) return LAVA_LUT;
@@ -12792,120 +12793,84 @@ defSkins((() => {
     const L = lavaLUT(), f = c01((T - LAVA_T0) / (LAVA_T1 - LAVA_T0)) * 256, i = Math.min(255, f | 0), u = f - i, k = w * c01((T - LAVA_T0 + 120) / 120);
     for (let c = 0; c < 3; c++) LV_E[c] += k * (L[i * 3 + c] * (1 - u) + L[i * 3 + 3 + c] * u);
   }
-  const LV_CRUST = [0.02, 0.021, 0.025], LV_OX = [0.06, 0.018, 0.007], LV_RAFT = [0.04, 0.018, 0.013];
-  const LV_C = { w: 0, id: 0, id2: 0, nu: 0, nv: 0 };
-  function lavaCells(gu, gv, PU, PV) {   // jittered-grid Voronoi in flow coordinates (cells PU along × PV across): distance to the nearest border, both ids
-    const iu = Math.floor(gu), iv = Math.floor(gv);
-    let f1 = 1e9, f2 = 1e9, id = 0, id2 = 0, nu = 0, nv = 0;
-    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-      const cu = iu + di, cv = iv + dj, ou = (cu + 0.15 + 0.7 * hs(cu * 3 + 1, cv * 7 + 2) - gu) * PU, ov = (cv + 0.15 + 0.7 * hs(cu * 11 + 5, cv * 5 + 9) - gv) * PV, dd = ou * ou + ov * ov, cid = (cu * 37 + cv * 91) & 1023;
-      if (dd < f1) { f2 = f1; id2 = id; f1 = dd; id = cid; nu = ou; nv = ov; } else if (dd < f2) { f2 = dd; id2 = cid; }
-    }
-    LV_C.w = 0.5 * (Math.sqrt(f2) - Math.sqrt(f1)); LV_C.id = id; LV_C.id2 = id2; LV_C.nu = nu; LV_C.nv = nv;
-    return LV_C;
-  }
-  const LAVA_LOBE = 32;   // mean length of a surge lobe, board units (a tile edge is 50)
+  const LV_ROCK = [0.021, 0.02, 0.021], LV_OX = [0.05, 0.016, 0.006], LV_MELT = [0.03, 0.015, 0.01];
+  const LAVA_CELL = 30;   // mean length of a reach of the braid, board units (a tile edge is 50)
   const lavaSmax = (a, b, k) => { const h = c01(0.5 + 0.5 * (a - b) / k); return b + (a - b) * h + k * h * (1 - h); };
   function matLava(q) {
-    const d = q.d, s = q.s, tot = q.tot, sd = (q.seed % 997) * 0.731, si = q.seed % 241;
-    // which way this run flows, and how far downstream a point is
-    const dir = hs(si, 61) < 0.5 ? 1 : -1, sf = dir > 0 ? s : tot - s;
-    // the flow arrives in surges: lobes of uneven length, each swelling toward a blunt front and pinching behind the next.
-    // Near the run's ends it settles to a standard width, so it meets the walls it joins (and its own cap) cleanly.
-    const endT = sst(1, 8, Math.min(s, tot - s));
-    const psi = sf / LAVA_LOBE + 0.28 * fbm(sf * 0.03 + sd, 1.7, 2), ln = Math.floor(psi), t = psi - ln, li = (ln * 7 + si) & 1023;
-    const A = 0.3 + 0.7 * hs(li, 3), bias = (hs(li, 5) < 0.5 ? -1 : 1) * (0.55 + 0.45 * hs(li, 7)), f0 = Math.sin(Math.PI * Math.pow(t, 2.4)) * A;   // a lobe swells slowly, mostly to one side (so the flow meanders), and ends in a blunt front
-    const wn = (o) => 0.4 * (fbm(sf * 0.1 + sd + o, 3.3 + o, 2) - 0.5);
-    const hwR = 5.4 + endT * (-0.8 + 2.1 * f0 * (1 + bias) * 0.6 + wn(0)), hwL = 5.4 + endT * (-0.8 + 2.1 * f0 * (1 - bias) * 0.6 + wn(5));
-    const mid = (hwR - hwL) / 2, halfW = (hwR + hwL) / 2;
+    const d = q.d, s = q.s, tot = q.tot, sd = (q.seed % 997) * 0.731, si = q.seed % 241, x = q.x, y = q.y;
+    // which way this run flows, and how far downstream a point is; near its ends it settles to one stream down the middle,
+    // so it meets the walls it joins (and its own cap) cleanly
+    const dir = hs(si, 61) < 0.5 ? 1 : -1, sf = dir > 0 ? s : tot - s, endT = sst(0.5, 6.5, Math.min(s, tot - s));
     const free = q.e > -1e8 && !q.jend, ee = free ? Math.max(0, q.e) : 0;
-    let edge = halfW - hyp(ee, d - mid);
-    // an overflow tongue: now and then a lobe spills a little toe over its bank, pointing downstream
-    let tg = -1e9, tgTip = 0, tgCore = 0, tgBreach = 0;
-    if (endT > 0.3 && hs(li, 9) < 0.35) {
-      const sg = bias > 0 ? -1 : 1, hws = sg > 0 ? hwR : hwL, t0 = 0.22 + 0.22 * hs(li, 11);   // it breaks out where the bank is thin
-      {   // a breakout: a flat toe spreading alongside, tapering upstream, blunt at its downstream end (smaller where the bank already bulges)
-        const at = (t - t0) * LAVA_LOBE, ot = sg * d - hws, hh = hs(li, 13), ex = 3.2 + 1.2 * hh, ey = 0.2 + 0.4 * hs(li, 15), rr = (1.9 + 0.5 * hh) * sst(7.0, 5.6, hws) * sst(0.3, 0.7, endT);
-        tg = rr - hyp((at - ex) * (at < ex ? 0.42 : 0.8), ot - ey); tgTip = c01((ot - ey) / rr + 0.3);
-        tgCore = c01(tg / Math.max(0.2, rr)) * sst(-0.5, 0.3, ot);                                // its hot middle, fed through a breach in the bank
-        tgBreach = sst(1.3, 0.2, Math.abs(at - ex * 0.45)) * sst(-3, -0.5, ot) * (1 - sst(ey, ey + 1, ot));
-        edge = lavaSmax(edge, tg, 1.5);
-      }
+    // the band of black rock the lava runs in: rough, its edge broken at a small scale but never gapped
+    const hw = 5.5 + 0.35 * (fbm(sf * 0.12 + sd, 2.1, 2) - 0.5) + 0.22 * (fbm(x * 0.9 + sd, y * 0.9, 2) - 0.5);
+    const bandE = hw - hyp(ee, d);
+    if (bandE < -0.5) return;
+    // the streams. The flow runs in reaches of uneven length. In each, side strands peel off the main stream (quickly, at
+    // different places), wander across the band round dark islands of rock, thinner and cooler than it, and draw slowly back
+    // in; now and then a thin finger leaves a strand and fans out toward the edge, downstream. A point's depth into the
+    // lava is the smooth union of its depth into each strand, so where strands merge they swell into a wider, hotter stream.
+    const lim = hw - 0.95, fe = free ? Math.max(0, q.e + 1.7) : 0;
+    const wig = (f, o) => endT * (fbm(sf * f + sd + o, o * 0.37, 2) - 0.5);
+    const ym = 2.4 * wig(0.03, 7.7) + 0.5 * wig(0.16, 2.9), wm = 2.2 + 1.6 * wig(0.07, 3.3) + 0.5 * wig(0.23, 4.1);
+    const rag = 0.5 * (fbm(x * 0.8 + sd, y * 0.8, 2) - 0.5) + 0.14 * (vn(x * 2.7, y * 2.7) - 0.5);   // ragged edges
+    let best = -9;
+    const add = (yc, w) => {
+      if (w <= 0.03) return;
+      const yy = clamp(yc, -lim + w, lim - w), v = w - hyp(fe, d - yy) + rag * Math.min(1, w * 1.5);
+      best = best < -8 ? v : lavaSmax(best, v, 0.45);
+    };
+    const psi = sf / LAVA_CELL + 0.4 * fbm(sf * 0.02 + sd, 1.3, 2), n = Math.floor(psi), u = psi - n, kc = (n * 7 + si * 13) & 1023;
+    const ns = hs(kc, 1) < 0.12 ? 0 : hs(kc, 2) < 0.55 ? 1 : 2;   // side strands in this reach
+    const flip = hs(kc, 3) < 0.5 ? -1 : 1, yo = [ym, ym], wo = [0, 0];
+    let em = 0;
+    for (let j = 0; j < ns; j++) {
+      const kj = kc + 31 * j, a0 = 0.35 * hs(kj, 4) * j, a1 = 1 - 0.3 * hs(kj, 5) * (1 - j), t = (u - a0) / (a1 - a0);
+      if (t <= 0 || t >= 1) continue;
+      const e = Math.sin(Math.PI * Math.pow(t, 0.5)) * endT, sg = j ? -flip : flip;
+      if (!j) em = e;
+      const w = wm * (0.5 + 0.3 * hs(kj, 6)) * (0.85 + 0.6 * wig(0.11, 9 + j)) * Math.min(1, e * 4);
+      const yc = ym + sg * e * (0.75 + 0.25 * hs(kj, 7) + 0.5 * wig(0.09, 5 + j)) * (lim - w - sg * ym) + 0.9 * e * wig(0.21, 13 + j);
+      add(yc, w); yo[j] = yc; wo[j] = w;
     }
-    if (edge < -0.6) return;
-    // the channel: off-centre toward the bulging side, wider in a lobe, narrow and fast at a pinch
-    const cc = endT * (0.6 * mid + 1.0 * (fbm(sf * 0.06 + sd, 6.1, 2) - 0.5));
-    const sideW = d > cc ? hwR - cc : hwL + cc;
-    const chW = Math.max(0.9, Math.min(sideW - 2.0, 2.4 + endT * (0.9 * f0 - 0.3 + 1.2 * (fbm(sf * 0.07 + sd, 4.1, 2) - 0.5))));
-    const up = free && (q.end === 0) === (dir > 0);                               // the upstream end of a free run is the source: open to the end
-    const dd = d - cc, rc = free && !up ? hyp(Math.max(0, q.e + 2.2), dd) : free ? hyp(Math.max(0, q.e - 0.6), dd) : Math.abs(dd);
-    // heat: hot where the flow is fast (just past a pinch, at bends and junctions), cooling and crusting toward each lobe's front,
-    // and in hotter and cooler stretches along the run
-    // hottest where it tears through a pinch, crusting slowly over the lobe, torn open again quickly at the next pinch; some lobes stay open
-    const neck = Math.max(sst(0.45, 0.02, t), sst(0.84, 1, t)) * endT, cool = sst(0.15, 0.78, t) * (1 - sst(0.84, 1, t)) * (0.15 + 0.85 * hs(li, 19)) * endT;
-    const bendD = Math.min(q.seg > 0 ? q.a : 1e9, q.seg >= 0 && q.seg < q.n - 1 ? q.L - q.a : 1e9), bend = sst(7, 0, bendD);
-    const jn = q.jend || q.stub ? sst(8, 0, Math.min(Math.abs(s), Math.abs(tot - s))) : 0;
-    const shear = c01(Math.max(neck, bend * 0.8, jn * 0.8));
-    const hv = fbm(sf * 0.028 + sd, 9.1, 2), heat = c01(0.5 + 0.5 * neck - 0.65 * cool + 1.2 * (hv - 0.5) + 0.25 * shear);
-    const front = free && !up ? sst(-4, 1, q.e) : 0;
-    // ropy folds bowed into chevrons that point downstream (the middle runs ahead)
-    const pf = sf + 0.32 * dd * dd, side = d < cc ? 1 : 0;
-    const rope = Math.sin(TAU * pf / 2.1 + 1.5 * fbm(q.x * 0.3 + sd, q.y * 0.3, 2));
+    // the main stream gives way to the first side strand, so an island of rock opens between them
+    const wM = wm * (1 - 0.35 * em), yM = ym - flip * em * (0.35 + 0.3 * hs(kc, 8)) * (lim - wM + flip * ym);
+    add(yM, wM);
+    // fingers: two chances per reach, each off a side strand, reaching downstream toward the rim and thinning to nothing
+    for (let j = 0; j < 2; j++) {
+      const kf = kc + 97 * (j + 1);
+      if (hs(kf, 1) > 0.5 || wo[j] <= 0.03) continue;
+      const u0 = 0.15 + 0.45 * hs(kf, 2), t = (u - u0) / (0.15 + 0.2 * hs(kf, 3));
+      if (t <= 0 || t >= 1) continue;
+      const sg = Math.sign(yo[j] - ym) || 1, D = Math.max(0, lim - Math.abs(yo[j]));
+      add(yo[j] + sg * D * Math.pow(t, 1.4), (0.3 + 0.2 * hs(kf, 4)) * Math.pow(1 - t, 0.7) * endT);
+    }
     LV_E[0] = LV_E[1] = LV_E[2] = 0;
-    let h, cr, cg, cb, ks, sh = 70;
     q.u = 0; q.v = 0;
-    if (rc < chW) {
-      // ---- the channel: melt under a thin skin, torn and stretched along the flow; rafts of crust ride it, more as it cools
-      const x = rc / chW, core = (1 - x * x) ** 1.5;
-      const C = lavaCells((sf + 0.1 * dd * dd) / 8.5 + sd, dd / 2.2 + 0.5, 8.5, 2.2), hid = hs(C.id, 3);
-      const crust = c01(0.1 + 0.6 * cool + 1.4 * (0.5 - heat) - 0.5 * shear);   // where cool, a lid of crust, its seams glowing
-      const cwC = (0.28 + 0.4 * core) * (1 - 0.6 * crust), open = hid < 0.85 - 0.75 * crust;
-      // where it has crusted right over, a lid of skin dragged into ropes that bow downstream (the middle runs ahead): its seams glow
-      const lid = sst(0.42, 0.78, crust), pl = sf + 0.45 * dd * dd, lq = fr(pl / 3.4 + 0.35 * fbm(sf * 0.08 + sd, dd * 0.3 + 2, 2)), sdist = Math.abs(lq - 0.5) * 3.4;
-      const seam = c01(1 - sdist / (0.32 + 0.25 * shear));
-      const raft = Math.max(open ? 0 : sst(-0.15, 0.25, C.w - cwC) * sst(chW - 0.2, chW - 0.8, rc), lid * (1 - seam));
-      const tr = fbm(pf * 0.09 + sd + 9, dd * 1.4, 2), tear = sst(0.55, 0.85, 1 - Math.abs(2 * tr - 1)) * (0.4 + 0.6 * shear + 0.4 * heat);   // tears, drawn out along the flow
-      const fold = 0.5 + 0.5 * rope, skin = fbm(pf * 0.14 + sd, dd * 1.1 + 3, 2);
-      const Tm = 1030 + 300 * core * (0.45 + 0.55 * heat) + 150 * tear - 120 * sst(0.42, 0.75, skin) * (1 - heat) - 110 * fold * crust, melt = 1 - raft;
-      lavaGlow(Tm, melt);
-      lavaGlow(1240 + 100 * core, 0.6 * melt * sst(0.25, 0, C.w - cwC + 0.12) * (open ? 0 : 1) * (1 - lid));   // the gap round a raft: fresh melt
-      const amp = sst(0.3, 0.7, fbm(pf * 0.18 + sd + 4, dd * 0.4, 2));
-      q.u = TAU * (pf / LAVA_LAM + 0.6 * fbm(q.x * 0.22 + sd, q.y * 0.22, 2)); q.v = LAVA_RIP * melt * (0.25 + 0.75 * amp) * (0.5 + 0.5 * heat);
-      const rim = c01(1 - (C.w - cwC) / 0.45);
-      lavaGlow(960 + 140 * rim + 60 * core, raft * (0.2 + 0.7 * rim * rim) * (1 - lid));
-      lavaGlow(960 + 150 * Math.exp(-sdist / 0.5), raft * lid * (0.12 + 0.6 * Math.exp(-sdist / 0.45)));   // the lid's ropes, glowing where they part
-      const g = 0.7 + 0.6 * hs(C.id, 17), tilt = (C.nu * (hid - 0.5) + C.nv * (hs(C.id, 29) - 0.5)) * 0.08;
-      h = 1.0 + 0.06 * core + raft * (0.38 + (0.12 * rope + tilt) * (1 - lid) + lid * 0.3 * Math.sin(Math.PI * c01(sdist / 1.7))) + 0.07 * rope * crust * melt - 0.04 * tear;
-      cr = (LV_RAFT[0] * raft + 0.03 * melt) * g; cg = (LV_RAFT[1] * raft + 0.015 * melt) * g; cb = (LV_RAFT[2] * raft + 0.01 * melt) * g;
-      ks = 0.22 * raft + 0.3 * melt; sh = raft > 0.5 ? 34 : 90;
-    } else {
-      // ---- the banks: glassy black crust, ropy near the channel; cracks that shear open where the flow is fast; toes at a front
-      const u = c01((rc - chW) / Math.max(0.3, rc - chW + edge)), crest = 0.34;
-      const hl = u < crest ? 1.0 + 1.65 * Math.sin(Math.PI / 2 * u / crest) : 2.65 * Math.sqrt(c01(1 - ((u - crest) / (1 - crest)) ** 2)) + 0.2;
-      const C = lavaCells((sf + (side ? -0.9 : 0.9) * dd * shear) / 6.5 + sd + side * 0.5, (dd - (side ? -1 : 1) * (chW + 1.5)) / 3.4, 6.5, 3.4), hid = hs(C.id, 3);
-      const brkN = fbm(sf * 0.16 + sd + side * 31, 5.3 + side * 7, 2);
-      const toe = Math.max(sst(0.7, 0.88, brkN) * sst(0.75, 1, t) * A, front > 0 ? front * sst(0.45, 0.7, fbm(q.x * 0.35 + sd, q.y * 0.35, 2)) : 0, tg > -0.5 ? sst(0.45, 0.95, tgTip) : 0);
-      const brk = toe * sst(0.3, 0.7, u) * sst(0.6, 0.25, edge);                  // breakouts at the lobe fronts and tongue tips, inside the black rim
-      const hot = hs(C.id ^ C.id2, 41) < 0.2 + 0.55 * shear + 0.2 * heat || brk > 0.3;
-      const cwB = 0.3 + 0.12 * (1 - u) + 0.25 * shear + 0.5 * brk, crack = c01(1 - C.w / cwB) * sst(0.15, 0.55, edge);
-      const inner = sst(0.16, 0, u);
-      const tilt = (C.nu * (hid - 0.5) + C.nv * (hs(C.id, 17) - 0.5)) * 0.035;
-      h = hl + 0.18 * rope * sst(0.85, 0.15, u) + tilt - 0.6 * crack * crack + 0.08 * (vn(q.x * 1.2, q.y * 1.2) - 0.5);
-      if (tg > -1e8) { const wT = sst(-1.2, 0.4, tg - (halfW - hyp(ee, d - mid))); h += (0.5 + 1.4 * Math.sqrt(c01(tg / 1.4)) - h) * wT; }   // the tongue: a low, rounded toe of new crust
-      const ox = (hot ? Math.exp(-C.w / 0.4) : 0) * (0.6 + 0.6 * brk), g = 0.75 + 0.5 * hid + 0.3 * vn(q.x * 0.9 + sd, q.y * 0.9);
-      cr = (LV_CRUST[0] + LV_OX[0] * ox) * g; cg = (LV_CRUST[1] + LV_OX[1] * ox) * g; cb = (LV_CRUST[2] + LV_OX[2] * ox) * g;
-      ks = 0.5 * (1 - crack); sh = 40;
-      if (hot) {
-        lavaGlow(980 - 110 * u + 140 * shear + 230 * brk, crack * (0.6 + 0.5 * shear + 0.8 * brk));
-        lavaGlow(900 + 60 * brk, Math.exp(-C.w / 0.3) * 0.3 * (1 - crack));
-      }
-      lavaGlow(1060 + 140 * brk, brk * 0.55);                                    // a toe's skin, glowing through
-      const tgHot = Math.max(tgCore * sst(0.35, 0.9, edge), tgBreach * sst(0.3, 0.8, edge) * 0.8);   // an overflow: new melt through the breach and in the toe
-      if (tgHot > 0) { lavaGlow(1050 + 200 * tgHot, tgHot * 0.95); const m = 1 - 0.8 * tgHot; cr *= m; cg *= m; cb *= m; ks *= m; h -= 0.8 * tgBreach * sst(0.3, 0.8, edge); }
-      lavaGlow(1080 + 80 * heat - 220 * c01((rc - chW) / 0.45), inner * 0.7);
-      if (crack > 0.3) { const m = 1 - crack * 0.8; cr *= m; cg *= m; cb *= m; }
+    // the rock: rough at two scales, a little lower and scorched brown where the lava has run past it
+    const n1 = fbm(x * 0.65 + sd, y * 0.65, 3), n2 = vn(x * 2.4 + 3, y * 2.4);
+    const near = sst(-1.4, 0, best);
+    let h = (1.55 + 0.55 * n1 + 0.14 * (n2 - 0.5)) * Math.sqrt(c01(bandE / 1.3)) + 0.25;
+    h = h * (1 - 0.45 * near) + 1.0 * 0.45 * near;
+    const g = 0.6 + 0.9 * fbm(x * 0.4 + sd + 7, y * 0.4, 2), ox = near * near * 0.8;
+    let cr = (LV_ROCK[0] + LV_OX[0] * ox) * g, cg = (LV_ROCK[1] + LV_OX[1] * ox) * g, cb = (LV_ROCK[2] + LV_OX[2] * ox) * g;
+    let ks = 0.1, sh = 22;
+    if (n2 > 0.78 && near < 0.5) { ks = 0.45; sh = 140; }   // a glassy facet catching the window
+    // the chilled margin of each stream: dull red, darkening into the rock
+    const mg = c01(1 + best / 0.4);
+    if (mg > 0) lavaGlow(900 + 150 * mg, 0.7 * mg * mg);
+    // the melt: dull red at its ragged edge, orange, then yellow-white in the middle of the thickest streams
+    const a = sst(-0.1, 0.14, best);
+    if (a > 0) {
+      const core = c01((best - 0.3) / 1.4), body = c01(best / 0.32), sw = fbm(sf * 0.22 + sd + 5, d * 0.9, 2);
+      const T = 960 + 150 * body + 340 * core - 110 * sst(0.45, 0.8, sw) * (1 - core);
+      lavaGlow(T, a);
+      h = h * (1 - a) + (1.05 + 0.12 * core + 0.03 * (sw - 0.5)) * a;
+      cr = cr * (1 - a) + LV_MELT[0] * a; cg = cg * (1 - a) + LV_MELT[1] * a; cb = cb * (1 - a) + LV_MELT[2] * a;
+      ks = ks * (1 - a) + 0.12 * a; sh = a > 0.5 ? 60 : sh;
+      q.u = TAU * (sf / LAVA_LAM + 1.1 * fbm(sf * 0.05 + sd, 0.3 * d, 2)); q.v = LAVA_RIP * a * (0.3 + 0.7 * body);
     }
-    q.h = h; q.al = aa(edge, q.k * 1.8); q.r = cr; q.g = cg; q.b = cb; q.ks = ks; q.sh = sh;
+    q.h = h; q.al = aa(bandE, q.k * 1.8); q.r = cr; q.g = cg; q.b = cb; q.ks = ks; q.sh = sh;
     q.er = LV_E[0]; q.eg = LV_E[1]; q.eb = LV_E[2];
   }
   // lava: its extra layers, baked with the run. The heat it throws on the tiles round it (a blurred copy of its light), and the
@@ -13038,20 +13003,56 @@ defSkins((() => {
     if (q.al > 0 && q.mt !== 2 && q.pd < VBASE + 0.6) q.post = true;
   }
 
-  // ---- Washi Tape: indigo-dyed kozo-paper masking tape printed with small cream sakura, one hand-torn piece per edge,
-  // overlapping at the corners. Each piece is a translucent paper layer (cloudy formation, long paler fibres) with an opaque
-  // cream print on it; pieces laid later sit on top, and what lies under a piece is seen through it filtered twice and
-  // softened by its scatter. The blossoms are scattered at random (size, place and turn), and run off the slit edges as a
-  // print cut from wide stock does, so nothing repeats along a run or from run to run.
-  const WAI = lin('#2c4682'), WGOF = lin('#f3eddc'), WPT = WAI.map((v) => 0.8 * Math.sqrt(v));
+  // ---- Washi Tape: a coordinated set of blue kozo-paper masking tapes, dyed in the body and printed tone on tone (raindrops,
+  // seigaiha waves, a fine grid, chevrons, a torn mountain edge). Each run is laid from one roll of the set, so neighbouring
+  // walls differ; each edge is one hand-torn piece, overlapping at the corners. Each piece is a translucent paper layer
+  // (cloudy formation, long paler fibres) with a pale ink on it; pieces laid later sit on top, and what lies under a piece is
+  // seen through it filtered twice and softened by its scatter. The print stays quiet: the dyed body, a slightly darker
+  // slit edge and the paper's own lift carry the wall.
+  // the set: cobalt (raindrops), cerulean (seigaiha), ultramarine (grid), steel blue (chevrons), navy (mountain edge); all
+  // mid-to-deep, so the body holds against cream, pastel and warm tiles and its blue still shows on near-black ones
+  const FTAPES = ['#2f66b3', '#1f72a8', '#2b4a9a', '#2f6496', '#22408a'].map((d) => {
+    const B = lin(d), PL = lin('#dfeef7');
+    return { B, PC: B.map((v, i) => v + (PL[i] - v) * 0.6), T: B.map((v) => 0.8 * Math.sqrt(v)) };
+  });
   const fieldCV = new Float64Array(64), fieldA = new Float64Array(64), fieldC = new Float64Array(64), fieldT = new Float64Array(64);
-  // a five-petal blossom of radius 1 at the origin, rotated by t: signed distance-ish (positive inside)
-  function fieldBloom(x, y, t) {
-    const r = Math.sqrt(x * x + y * y), an = Math.atan2(y, x) + t, pet = 0.62 + 0.38 * Math.abs(Math.cos(an * 2.5));
-    return pet - r;
+  // the print of tape `kd` at (u along, c across): coverage 0..1, edges softened over `sf`
+  function fieldPrint(kd, u, c, o, sf) {
+    const st = (d) => c01(0.5 + d / sf);
+    if (kd === 0) {   // raindrops, tips pointing across the tape, scattered loosely
+      const P = 3.7, col = Math.floor(u / P);
+      let best = -9;
+      for (let dc = -1; dc <= 1; dc++) for (let rr = -1; rr <= 1; rr++) {
+        const cc = col + dc, h1 = hs(cc * 13 + rr * 7 + o, 31), h2 = hs(cc * 5 + rr * 11 + o, 32), h3 = hs(cc * 3 + rr * 17 + o, 33);
+        if (h3 < 0.2) continue;
+        const x = u - (cc + 0.2 + 0.6 * h1 + (rr & 1) * 0.5) * P, y = c - (rr * 3.7 + (h2 - 0.5) * 1.6), R = 0.72 + 0.3 * h3;
+        best = Math.max(best, y > 0 ? R - Math.hypot(x, y) : Math.min(R * (1 + y / (2.6 * R)) - Math.abs(x), y + 2.6 * R) * 0.8);
+      }
+      return st(best);
+    }
+    if (kd === 1) {   // seigaiha: rows of overlapping fans of concentric arcs, the lower row in front
+      const P = 5.8, R = P / 2, dy = P / 4, j1 = Math.floor((c + R) / dy);
+      for (let j = j1; j > j1 - 5; j--) {
+        const sh = (j & 1) * P / 2, cx = Math.round((u - sh) / P) * P + sh, d = Math.hypot(u - cx, c - j * dy);
+        if (d < R) { const rg = Math.abs(fr(d / (R / 2.5) + 0.5) - 0.5) * R / 2.5; return st(0.22 - rg) * (d > R * 0.2 ? 1 : 0.6); }
+      }
+      return 0;
+    }
+    if (kd === 2) {   // a fine grid, every fourth line a little heavier
+      const g = 1.85, ga = Math.abs(fr(u / g + 0.5) - 0.5) * g, gc = Math.abs(fr(c / g + 0.5) - 0.5) * g;
+      const wa = Math.round(u / g) % 4 ? 0.1 : 0.17, wc = Math.round(c / g) % 4 ? 0.1 : 0.17;
+      return Math.max(st(wa - ga), st(wc - gc));
+    }
+    if (kd === 3) {   // rows of small chevrons
+      const P = 2.4, v = c + 1.1 * Math.abs(fr(u / P) - 0.5) * P, rw = Math.floor(v / 2.6), lv = Math.abs(fr(v / 2.6) - 0.5) * 2.6;
+      return st(0.28 - lv) * (hs(Math.floor(u / P) + o, rw + 40) < 0.85 ? 1 : 0);
+    }
+    // a torn-paper mountain edge: the upper part a paler tone, its ragged ridge rimmed paler still
+    const cb = -0.6 + 2.2 * Math.abs(fr(u / 7.3) - 0.5) + 1.2 * (fbm(u * 0.35 + o, 4.4, 3) - 0.5), dd = cb - c;
+    return st(dd) * 0.38 + st(0.3 - Math.abs(dd)) * 0.5;
   }
   function matWashi(q) {
-    const hw = 5.9, n = q.n;
+    const hw = 5.9, n = q.n, kd = q.VR ? q.VR[0] : q.seed % 5, TP = FTAPES[kd];
     let any = 0;
     // pass 1: where each piece lies, and how much paper is there
     for (let i = 0; i < n; i++) {
@@ -13100,29 +13101,24 @@ defSkins((() => {
       const fib = Math.min(1, f1 + f2 * 0.8), grain = vn(a * 3.1 + o, c * 3.1);
       let pa, pr, pg, pb;
       if (te >= 0) {
-        pa = cov * clamp(0.86 + 0.14 * (form - 0.5) + 0.12 * fib, 0.7, 0.97) * (0.8 + 0.2 * sst(0, 0.9, te));
+        pa = cov * clamp(0.92 + 0.1 * (form - 0.5) + 0.08 * fib, 0.8, 0.98) * (0.8 + 0.2 * sst(0, 0.9, te));
         pa += (cov - pa) * 0.6 * air;
         const w = 0.95 + 0.06 * (grain - 0.5) + 0.06 * fib - 0.04 * (form - 0.5) + 0.05 * air;
-        pr = WAI[0] * w; pg = WAI[1] * w; pb = WAI[2] * w;
-        // the print: blossoms in two loose rows, each its own size, place and turn; softened when seen through a piece above
-        const soft = 0.22 + 1.1 * above, P = 6.2, u = a + hs(sd, 5) * P, col = Math.floor(u / P);
-        let best = -9;
-        for (let dc = -1; dc <= 1; dc++) for (let rr = 0; rr <= 1; rr++) {
-          const cc = col + dc, h1 = hs(cc * 13 + rr * 7 + o, 21), h2 = hs(cc * 5 + rr * 11 + o, 22), h3 = hs(cc * 3 + rr * 17 + o, 23);
-          const cx = (cc + 0.15 + 0.7 * h1 + rr * 0.5) * P, cy = (rr ? 2.9 : -2.9) + (h2 - 0.5) * 2.2, R = 2.0 + 0.8 * h3;
-          best = Math.max(best, fieldBloom((u - cx) / R, (c - cy) / R, h1 * 6.3) * R);
-        }
-        // opaque cream ink, its laydown a little uneven, thinning where the paper is torn
-        const mw = c01(0.5 + best / soft) * (0.84 + 0.14 * vn(a * 0.9 + o, c * 0.9)) * sst(-0.1, 0.5, te) * (1 - 0.25 * above);
-        if (mw > 0) { pr += (WGOF[0] * w - pr) * mw; pg += (WGOF[1] * w - pg) * mw; pb += (WGOF[2] * w - pb) * mw; pa += (cov - pa) * 0.85 * mw; }
+        // the cut slit edge is compressed by the blade and holds a little more dye: a faint darker hairline
+        const wd = w * (1 - 0.2 * sst(0.7, 0.1, hw - Math.abs(c)));
+        pr = TP.B[0] * wd; pg = TP.B[1] * wd; pb = TP.B[2] * wd;
+        // the print: pale ink, tone on tone, its laydown a little uneven and thinning where the paper is torn; softened when
+        // seen through a piece above
+        const mw = 0.75 * fieldPrint(kd, a + hs(sd, 5) * 40, c, o, 0.2 + 1.1 * above) * (0.8 + 0.25 * vn(a * 0.9 + o, c * 0.9)) * sst(-0.1, 0.5, te) * (1 - 0.3 * above);
+        if (mw > 0) { pr += (TP.PC[0] * w - pr) * mw; pg += (TP.PC[1] * w - pg) * mw; pb += (TP.PC[2] * w - pb) * mw; }
       } else {
         // the torn fringe: loose fibres pulled out past the tear, paler than the sheet and unprinted
         const wisp = Math.pow(1 - Math.abs(2 * vn(c * 2.2 + o, a * 0.45) - 1), 5);
         pa = cov * wisp * 0.85 * sst(-2.2, -0.2, te);
         if (pa < 0.01) continue;
-        pr = WAI[0] * 1.1; pg = WAI[1] * 1.1; pb = WAI[2] * 1.1;
+        pr = TP.B[0] * 1.1; pg = TP.B[1] * 1.1; pb = TP.B[2] * 1.1;
       }
-      r = pr * pa + r * (1 - pa) * WPT[0]; g = pg * pa + g * (1 - pa) * WPT[1]; b = pb * pa + b * (1 - pa) * WPT[2]; A = pa + A * (1 - pa);
+      r = pr * pa + r * (1 - pa) * TP.T[0]; g = pg * pa + g * (1 - pa) * TP.T[1]; b = pb * pa + b * (1 - pa) * TP.T[2]; A = pa + A * (1 - pa);
       if (te >= 0) lay++;
     }
     if (A <= 0.003) return;
@@ -13134,16 +13130,16 @@ defSkins((() => {
 
   // =====================================================================================================
   const ITEMS = {
-    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 14.7, sha: 0.64, pen: 0.6, aoa: 0.75, nrm: true, pvo: [0, 3.5] },
+    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 14.7, sha: 0.56, pen: 0.7, aoa: 0.75, nrm: true, pvo: [0, 3.5] },
     brick: { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 },
     hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.4, hmax: 9.4, vary: 4 },
     rope: { mat: matRope, shade: ropeLight, mode: 'round', rho: 7, reach: 7.4, hmax: 9.8, sha: 0.52, pen: 1.4, aoa: 0.58, rechain: 1 },
-    ice: { mat: matIce, prep: icePrep, mode: 'round', rho: 4, reach: 9.8, hmax: 8.6, sha: 0.62, aoa: 1.25 },
-    gold: { mat: matGold, mode: 'mitre', reach: 7.0, hmax: 9.2, metal: goldMetal, sha: 0.62, rechain: true },
-    laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 4.9, reach: 3.9, hmax: 15.6, part: false, sha: 0.65, pen: 0.4 },
-    lava: { mat: matLava, mode: 'round', rho: 7, reach: 11.2, hmax: 3.4, emissive: true, glow: 8, layers: lavaLayers, anim: lavaAnim },
+    ice: { mat: matIce, prep: icePrep, mode: 'round', rho: 4, reach: 9.8, hmax: 2.6, sha: 0.65, aoa: 1.0 },
+    gold: { mat: matGold, mode: 'mitre', reach: 6.6, hmax: 4.9, metal: goldMetal, sha: 0.62, rechain: true },
+    laser: { mat: matThread, shade: laserLight, mode: 'mitre', posts: 1, postR: 4.9, reach: 3.9, hmax: 15.6, part: false, sha: 0.65, pen: 0.4 },
+    lava: { mat: matLava, mode: 'round', rho: 7, reach: 6.4, hmax: 2.9, emissive: true, glow: 8, layers: lavaLayers, anim: lavaAnim },
     velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 6.0, reach: 4.4, hmax: 13.2, sha: 0.6 },
-    field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 1.6, part: false, sha: 0.75 },
+    field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 1.6, part: false, sha: 0.75, vary: 5 },
   };
 
   // ---------- one run: normalised (a run and its reverse are the same), cached by shape and by what meets its ends ----------
