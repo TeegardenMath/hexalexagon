@@ -344,8 +344,8 @@ defSkins((() => {
   //      meets; the true footprint goes into the height field, so the window throws the long comb of picket shadows on the tiles.
   const PAINT = lin('#f6f3eb');
   const PK_CT = 1.0, PK_WX = PK_CT * 0.5, PK_WY = PK_CT * -0.866;   // up, on screen, is up and to the right
-  const PK_PW = 7.6, PK_SP = 10.8, PK_PT = 0.8, PK_HS = 9.6, PK_RISE = 3.6, PK_RT = 1.4, PK_R0 = [1.8, 7.6], PK_R1 = [2.9, 8.7];
-  const PK_PH = 2.6, PK_PZ = 12.8, PK_CH = 3.1, PK_CZ = 13.4, PK_CA = 14.6, PK_ZM = 14.7, PK_SL = 2 * PK_RISE / PK_PW;
+  const PK_PW = 9.4, PK_SP = 14.4, PK_PT = 0.8, PK_HS = 9.6, PK_RISE = 3.0, PK_RT = 1.4, PK_R0 = [1.8, 7.6], PK_R1 = [2.9, 8.7];
+  const PK_PH = 2.6, PK_PZ = 12.8, PK_CH = 3.1, PK_CZ = 13.4, PK_CA = 14.6, PK_ZM = 14.7, PK_OBH = 1.6, PK_FZ = 8.7;
   let pkG = null, pkS = [], pkP = [];
   function picketGeom(G) {   // the run's own edges, the first edge of each run that meets an end, and a post at every corner
     pkG = G; pkS = []; pkP = G.pts.slice(0, G.closed ? G.n : G.n + 1);
@@ -356,13 +356,14 @@ defSkins((() => {
       // slant shows its rails side, so the two rails run on unbroken past the pickets (each section is nailed to its own posts)
       const rs = Math.abs(wa) < 0.1 ? -cs : cs;
       const P0 = Math.min(0, -rs * PK_PT), P1 = Math.max(0, -rs * PK_PT), Ra = [Math.min(rs * PK_RT, rs * 2 * PK_RT), Math.min(0, rs * PK_RT)], Rb = [Math.max(rs * PK_RT, rs * 2 * PK_RT), Math.max(0, rs * PK_RT)];
-      pkS.push({ ax, ay, ux, uy, nx, ny, L, wa, wd, cs, clr, np, sp, P0, P1, Ra, Rb, d0: Math.min(P0, Ra[0], Ra[1]), d1: Math.max(P1, Rb[0], Rb[1]), id: (7 * Math.round(mod(Math.atan2(uy, ux), Math.PI) * 10)) % 97 });   // the same for a section whichever run draws it
+      const ob = Math.abs(wa) >= 0.1, hs = ob ? PK_HS + PK_OBH : PK_HS, rise = ob ? 0 : PK_RISE, pw = PK_PW;
+      pkS.push({ ax, ay, ux, uy, nx, ny, L, wa, wd, cs, clr, np, sp, P0, P1, Ra, Rb, hs, rise, pw, sl: 2 * rise / pw, nb: ob ? 3 : 2, d0: Math.min(P0, Ra[0], Ra[1]), d1: Math.max(P1, Rb[0], Rb[1]), id: (7 * Math.round(mod(Math.atan2(uy, ux), Math.PI) * 10)) % 97 });   // the same for a section whichever run draws it
     };
     for (let i = 0; i < G.n; i++) add(G.SX[i], G.SY[i], G.UX[i], G.UY[i], G.SL[i]);
     for (const E of G.ends || []) for (const D of E.dirs) add(E.vx, E.vy, D[0], D[1], 50);
   }
-  const pkA = (S, j) => S.clr + j * S.sp + (S.sp - PK_PW) / 2;
-  const pkF = (aj, a, z) => PK_HS + PK_RISE * (1 - Math.abs(2 * (a - aj) / PK_PW - 1)) - z;   // ≥ 0 under a picket's pointed top
+  const pkA = (S, j) => S.clr + j * S.sp + (S.sp - S.pw) / 2;
+  const pkF = (S, aj, a, z) => S.hs + S.rise * (1 - Math.abs(2 * (a - aj) / S.pw - 1)) - z;   // ≥ 0 under a picket's pointed top
   // the hit: height, normal, kind (1 picket face, 2 picket top, 3 rail, 4 post), which one, where on it
   let pkZ = 0, pkNX = 0, pkNY = 0, pkNZ = 1, pkT = 0, pkJ = 0, pkU = 0, pkV = 0, pkHs = null, pkLo = 0, pkHi = 0;
   function pkSlab(ds, wd, a, b) { if (wd > 0) { pkLo = (ds - b) / wd; pkHi = (ds - a) / wd; } else { pkLo = (ds - a) / wd; pkHi = (ds - b) / wd; } }
@@ -393,34 +394,35 @@ defSkins((() => {
         for (let j = j0; j <= j1; j++) {
           const aj = pkA(S, j);
           let zl = lo, zh = hi, side = 0;
-          if (wa === 0) { if (as < aj || as > aj + PK_PW) continue; }
-          else { const za = (as - aj) / wa, zb = (as - aj - PK_PW) / wa; if (Math.min(za, zb) > zl) zl = Math.min(za, zb); if (Math.max(za, zb) < zh) { zh = Math.max(za, zb); side = wa > 0 ? -1 : 1; } }
+          if (wa === 0) { if (as < aj || as > aj + S.pw) continue; }
+          else { const za = (as - aj) / wa, zb = (as - aj - S.pw) / wa; if (Math.min(za, zb) > zl) zl = Math.min(za, zb); if (Math.max(za, zb) < zh) { zh = Math.max(za, zb); side = wa > 0 ? -1 : 1; } }
           if (zh <= zl || zh <= pkZ) continue;
           let z = -1, kind = 1;
-          const fh = pkF(aj, as - zh * wa, zh);
+          const fh = pkF(S, aj, as - zh * wa, zh);
           if (fh >= 0) z = zh;
           else {   // over the top at the front: the ray comes down onto one of the two cuts of the point
-            const zc = wa === 0 ? -1e9 : (as - aj - PK_PW / 2) / wa, m = zc > zl && zc < zh ? zc : zl, fm = pkF(aj, as - m * wa, m);
+            const zc = wa === 0 ? -1e9 : (as - aj - S.pw / 2) / wa, m = zc > zl && zc < zh ? zc : zl, fm = pkF(S, aj, as - m * wa, m);
             if (fm >= 0) z = m + (zh - m) * fm / (fm - fh);
-            else if (m > zl) { const fl = pkF(aj, as - zl * wa, zl); if (fl >= 0) z = zl + (m - zl) * fl / (fl - fm); }
+            else if (m > zl) { const fl = pkF(S, aj, as - zl * wa, zl); if (fl >= 0) z = zl + (m - zl) * fl / (fl - fm); }
             kind = 2;
           }
           if (z <= pkZ) continue;
           pkZ = z; pkT = kind; pkJ = j; pkHs = S; pkU = as - z * wa - aj; pkV = z;
-          if (kind === 2) { const s = (pkU < PK_PW / 2 ? 1 : -1) * PK_SL, l = Math.sqrt(s * s + 1); pkNX = -s * S.ux / l; pkNY = -s * S.uy / l; pkNZ = 1 / l; }
+          if (kind === 2) { const s = (pkU < S.pw / 2 ? 1 : -1) * S.sl, l = Math.sqrt(s * s + 1); pkNX = -s * S.ux / l; pkNY = -s * S.uy / l; pkNZ = 1 / l; }
           else if (side && z === zh && zh < hi) { pkNX = side * S.ux; pkNY = side * S.uy; pkNZ = 0; }
           else { pkNX = S.cs * S.nx; pkNY = S.cs * S.ny; pkNZ = 0; }
         }
       }
       // two rails in front of them, running into the posts
-      for (let r = 0; r < 2; r++) {
-        pkSlab(ds, S.wd, S.Ra[r], S.Rb[r]);
-        const z0 = PK_R0[r], z1 = PK_R1[r], top = pkHi > z1;
+      // and, on a section seen at a slant, the boards packed behind them so close that they read as one clean panel
+      for (let r = 0; r < S.nb; r++) {
+        if (r < 2) pkSlab(ds, S.wd, S.Ra[r], S.Rb[r]); else pkSlab(ds, S.wd, S.P0, S.P1);
+        const z0 = r < 2 ? PK_R0[r] : 0, z1 = r < 2 ? PK_R1[r] : PK_FZ, top = pkHi > z1;
         lo = Math.max(pkLo, z0); hi = Math.min(pkHi, z1);
         if (wa !== 0) { const za = as / wa, zb = (as - S.L) / wa; lo = Math.max(lo, Math.min(za, zb)); hi = Math.min(hi, Math.max(za, zb)); }
         else if (as < 0 || as > S.L) continue;
         if (hi > lo && hi > pkZ) {
-          pkZ = hi; pkT = 3; pkJ = r; pkHs = S; pkU = as - hi * wa; pkV = hi;
+          pkZ = hi; pkT = r < 2 ? 3 : 5; pkJ = r; pkHs = S; pkU = as - hi * wa; pkV = hi;
           if (top && hi === z1) { pkNX = 0; pkNY = 0; pkNZ = 1; } else { pkNX = S.cs * S.nx; pkNY = S.cs * S.ny; pkNZ = 0; }
         }
       }
@@ -461,7 +463,8 @@ defSkins((() => {
     for (const S of pkS) {
       const wx = q.x - S.ax, wy = q.y - S.ay, a = wx * S.ux + wy * S.uy, d = wx * S.nx + wy * S.ny;
       if (d < S.d0 || d > S.d1 || a < 0 || a > S.L) continue;
-      if (d >= S.P0 && d <= S.P1) { const j = Math.floor((a - S.clr) / S.sp), aj = pkA(S, j); if (j >= 0 && j < S.np && a >= aj && a <= aj + PK_PW) { const t = pkF(aj, a, 0); if (t > h) { h = t; lo = 0; } } }
+      if (d >= S.P0 && d <= S.P1) { const j = Math.floor((a - S.clr) / S.sp), aj = pkA(S, j); if (j >= 0 && j < S.np && a >= aj && a <= aj + S.pw) { const t = pkF(S, aj, a, 0); if (t > h) { h = t; lo = 0; } } }
+      if (S.nb > 2 && d >= S.P0 && d <= S.P1 && PK_FZ > h) { h = PK_FZ; lo = 0; }
       for (let r = 0; r < 2; r++) if (d >= S.Ra[r] && d <= S.Rb[r] && PK_R1[r] > h) { h = PK_R1[r]; lo = PK_R0[r]; }
     }
     q.h = h; q.lo = lo;
@@ -480,12 +483,12 @@ defSkins((() => {
       if (!hit) continue;
       let fx = pkNX, fy = pkNY, fz = pkNZ, g = 1, kk = 0.1;
       // white paint over pine: the grain shows through as faint streaks and low ridges along each board; the edges are eased
-      if (pkT === 1 || pkT === 3) {
+      if (pkT === 1 || pkT === 3 || pkT === 5) {
         const S = pkHs, id = S.id + pkJ * 13.7;
-        const gr = pkT === 1 ? fbm(pkU * 2.6 + id, pkV * 0.16 + id * 0.3, 3) : fbm(pkU * 0.16 + id, (pkV - PK_R0[pkJ]) * 2.6 + id, 3), gs = gr - 0.5;
-        g = 0.93 + 0.1 * gr - (pkT === 1 && pkV < 1.2 ? 0.12 * (1 - pkV / 1.2) : 0);   // a little earth splashed up the foot of each picket
+        const gr = pkT !== 3 ? fbm(pkU * 2.6 + id, pkV * 0.16 + id * 0.3, 3) : fbm(pkU * 0.16 + id, (pkV - PK_R0[pkJ]) * 2.6 + id, 3), gs = gr - 0.5;
+        g = 0.93 + 0.1 * gr - (pkT !== 3 && pkV < 1.2 ? 0.12 * (1 - pkV / 1.2) : 0);   // a little earth splashed up the foot of each picket
         if (fz === 0 && pkT === 1 && Math.abs(fx * S.ux + fy * S.uy) < 0.5) {
-          const eu = Math.min(pkU, PK_PW - pkU), et = pkF(0, pkU, pkV), ex = eu < 0.35 ? (pkU < PK_PW / 2 ? -1 : 1) * (1 - eu / 0.35) : 0, t = ex * 0.8 + gs * 0.35;
+          const eu = Math.min(pkU, S.pw - pkU), et = pkF(S, 0, pkU, pkV), ex = eu < 0.35 ? (pkU < S.pw / 2 ? -1 : 1) * (1 - eu / 0.35) : 0, t = ex * 0.8 + gs * 0.35;
           fx += S.ux * t; fy += S.uy * t; fz = et < 0.35 ? 0.9 * (1 - et / 0.35) : 0;
         } else if (fz === 0 && pkT === 3) {
           const et = PK_R1[pkJ] - pkV, eb = pkV - PK_R0[pkJ];
@@ -1551,7 +1554,7 @@ defSkins((() => {
 
   // =====================================================================================================
   const ITEMS = {
-    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 14.7, sha: 0.64, pen: 0.6, aoa: 0.75, nrm: true, pvo: [0, 3.5] },
+    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 14.7, sha: 0.56, pen: 0.7, aoa: 0.75, nrm: true, pvo: [0, 3.5] },
     brick: { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 },
     hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.4, hmax: 9.4, vary: 4 },
     rope: { mat: matRope, shade: ropeLight, mode: 'round', rho: 7, reach: 7.4, hmax: 9.8, sha: 0.52, pen: 1.4, aoa: 0.58, rechain: 1 },
