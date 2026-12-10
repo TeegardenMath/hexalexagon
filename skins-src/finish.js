@@ -284,6 +284,56 @@ defSkins((() => {
       else { shadow(m, 1.2, true, 0.32, 2.6, 0.42); shadow(m, 0.35, false, 0.8, 0.7, 0.4, 'pillow' + st); }
     },
   };
+  // the used-up slot. A cushion weighs next to nothing: no dent. Its contact patch kept the dust off, so a faint, soft
+  // cleaner footprint remains, a hair of dust at its edge, and the cotton shed a little: a pilled tuft or two of short
+  // curled fibre, the odd loose curly fibre, near where its bottom rubbed. Six variants, one picked per slot
+  GONEV.pillow = 6;
+  GONEF.pillow = (lt, gv) => {
+    const K = 2, w = Math.round(BW * K), h = Math.round(BH * K), n = w * h, out = new ImageData(w, h), px = out.data;
+    const r = rng(4211 + gv * 977), nF = vnoise(4219 + gv * 31), LD = new Float32Array(n);
+    // fibres: short curling strokes splatted into a density map
+    const splat = (x, y, rad, a) => {
+      const cx = (x - X0) * K, cy = (y - Y0) * K, R = rad * K * 2.2, s2 = 1 / (rad * K) ** 2;
+      for (let yy = Math.max(0, Math.floor(cy - R)), y1 = Math.min(h - 1, Math.ceil(cy + R)); yy <= y1; yy++) for (let xx = Math.max(0, Math.floor(cx - R)), x1 = Math.min(w - 1, Math.ceil(cx + R)); xx <= x1; xx++) {
+        const dx = xx + 0.5 - cx, dy = yy + 0.5 - cy, i = yy * w + xx; LD[i] = Math.min(1.4, LD[i] + a * Math.exp(-(dx * dx + dy * dy) * s2));
+      }
+    };
+    const fibre = (x, y, ang, len, curl, rad, a) => { let c = curl; for (let t = 0; t < len; t += 0.16) { splat(x, y, rad, a); x += Math.cos(ang) * 0.16; y += Math.sin(ang) * 0.16; ang += c * 0.16; c += (r() - 0.5) * 0.9; } };
+    // where things land: near the rim of the contact patch, on a random side
+    const spot = (lo, hi) => { for (let q = 0; q < 30; q++) { const a = r() * 6.2832, rr = 12 + r() * 32, x = Math.cos(a) * rr, y = Math.sin(a) * rr, dd = -sdR(x, y, AP - 4, 10); if (dd > lo && dd < hi) return [x, y]; } return [0, 28]; };
+    const side = r() * 6.2832, tufts = [1, 2, 0, 3, 1, 2][gv];
+    for (let q = 0; q < tufts; q++) {
+      let [x, y] = spot(0.5, 7);
+      if (q && r() < 0.6) { x = x * 0.7 + Math.cos(side) * 9; y = y * 0.7 + Math.sin(side) * 9; }   // fluff gathers toward the side it was dragged
+      const sz = 1 + r() * 1.1, m = 7 + ((r() * 5) | 0);
+      splat(x, y, sz * 0.5, 0.75); splat(x + (r() - 0.5) * sz * 0.6, y + (r() - 0.5) * sz * 0.6, sz * 0.3, 0.5);                                                       // the pilled knot
+      for (let f = 0; f < m; f++) { const a = r() * 6.2832, o = r() * sz * 0.5; fibre(x + Math.cos(a) * o, y + Math.sin(a) * o, a + (r() - 0.5) * 2.4, sz * (0.9 + r() * 1.4), (r() < 0.5 ? -1 : 1) * (0.8 + r() * 2), 0.14, 0.34); }
+    }
+    if (gv % 3 !== 2) { const [x, y] = spot(-1, 9); fibre(x, y, r() * 6.2832, 6 + r() * 7, (r() - 0.5) * 0.9, 0.12, 0.5); }   // one loose curly fibre
+    // the fluff's shadow: its density thrown down-right and softened
+    const SH = new Float32Array(n), ox = Math.round(-LH[0] * 0.7 * K), oy = Math.round(-LH[1] * 0.7 * K);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const sx = x - ox, sy = y - oy; if (sx >= 0 && sy >= 0 && sx < w && sy < h) SH[y * w + x] = LD[sy * w + sx]; }
+    blur(SH, w, h, 1, 2);
+    const fpA = (lt ? 0.035 : 0.05) * (0.7 + 0.3 * r()), rimA = (lt ? 0.05 : 0.04) * (0.6 + 0.6 * r()), lint = lt ? [236, 233, 228] : [214, 209, 200];
+    for (let py = 0, i = 0, j = 0; py < h; py++) for (let qx = 0; qx < w; qx++, i++, j += 4) {
+      const x = X0 + (qx + 0.5) / K, y = Y0 + (py + 0.5) / K, dc = -sdR(x, y, AP - 4, 10);
+      // the footprint: cleaner inside (darker on a dark tray, lighter on paper), a soft patchy line of dust at its edge
+      const foot = ss(-3, 4, dc) * fpA * (0.5 + 0.9 * (nF(x / 7, y / 7) - 0.5)), rim = Math.exp(-(((dc + 0.6) / 1.6) ** 2)) * rimA * ss(0.35, 0.75, nF(x / 3 + 40, y / 3));
+      let R = 0, G = 0, B = 0, A = 0;
+      const lay = (c, a) => { if (a <= 0.002) return; a = Math.min(1, a); R = c[0] * a + R * (1 - a); G = c[1] * a + G * (1 - a); B = c[2] * a + B * (1 - a); A = a + A * (1 - a); };
+      lay(lt ? [255, 255, 255] : [0, 0, 0], foot);
+      lay(lt ? [120, 112, 100] : [190, 186, 176], rim);
+      lay([0, 0, 0], Math.min(1, SH[i]) * (lt ? 0.2 : 0.4));
+      const ld = LD[i];
+      if (ld > 0.01) {   // the fluff, lit from the upper left: brighter where it rises toward the window
+        const gx = LD[qx < w - 1 ? i + 1 : i] - LD[qx > 0 ? i - 1 : i], gy = LD[py < h - 1 ? i + w : i] - LD[py > 0 ? i - w : i], lit = clamp(1 + 0.45 * (gx * -LH[0] + gy * -LH[1]), 0.7, 1.25);
+        lay(lint.map((c) => Math.min(255, c * lit)), Math.min(1, ld) * (lt ? 0.75 : 0.8));
+      }
+      if (A <= 0.002) continue;
+      px[j] = R / A; px[j + 1] = G / A; px[j + 2] = B / A; px[j + 3] = A * 255;
+    }
+    return bmpURL(out);
+  };
 
   // ---- Bevelled: a cast phenolic tile (Catalin, the old "Bakelite" of game pieces), solid colour right through, its
   // top edge machined into a 36-degree chamfer all round and then polished. Each facet turns to the light at its own
