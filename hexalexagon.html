@@ -11687,7 +11687,9 @@ defSkins((() => {
     if (n <= CAP) return B;
     CAP = Math.ceil(n * 1.25);
     const F = () => new Float32Array(CAP);
-    B = { HH: F(), LO: F(), AL: F(), CR: F(), CG: F(), CB: F(), KS: F(), SH: F(), ER: F(), EG: F(), EB: F(), OP: F(), DD: F(), GH: F(), BL: F(), T1: F(), MT: new Uint8Array(CAP), OWN: new Uint8Array(CAP) };
+    B = { HH: F(), LO: F(), AL: F(), CR: F(), CG: F(), CB: F(), KS: F(), SH: F(), ER: F(), EG: F(), EB: F(), OP: F(), DD: F(), GH: F(), BL: F(), T1: F(), UU: F(), VV: F(),   // lava: UU, VV hold a material's q.u, q.v for items with layers
+      MT: new Uint8Array(CAP), OWN: new Uint8Array(CAP),
+      NX: F(), NY: F(), NZ: F(), VX: F(), VY: F(), VZ: F(), AM: F() };   // picket: the normal and lit point a material gives when its item sets nrm
     return B;
   }
   function boxBlur(src, dst, tmp, W, Hh, r) {   // two box passes each way: close to a gaussian
@@ -11701,8 +11703,9 @@ defSkins((() => {
   // the per-pixel record a material reads and writes
   const Q = { x: 0, y: 0, s: 0, d: 0, a: 0, L: 50, seg: 0, n: 1, e: -1e9, end: -1, jend: false, stub: false, seam: 1e9, tot: 0,
     pd: 1e9, px: 0, py: 0, A: new Float64Array(64), C: new Float64Array(64), SL: null, seed: 0, k: K,
-    h: 0, lo: 0, al: 0, r: 0, g: 0, b: 0, ks: 0, sh: 10, mt: 0, er: 0, eg: 0, eb: 0, op: 1, post: false };
-  function reset() { Q.h = 0; Q.lo = 0; Q.al = 0; Q.r = Q.g = Q.b = 0; Q.ks = 0; Q.sh = 10; Q.mt = 0; Q.er = Q.eg = Q.eb = 0; Q.op = 1; Q.post = false; }
+    h: 0, lo: 0, al: 0, r: 0, g: 0, b: 0, ks: 0, sh: 10, mt: 0, er: 0, eg: 0, eb: 0, op: 1, post: false,
+    G: null, nx: 0, ny: 0, nz: 1, vx: 0, vy: 0, vz: 0, am: 1 };   // picket: G is the run's geometry; the rest are read only when the item sets nrm
+  function reset() { Q.h = 0; Q.lo = 0; Q.al = 0; Q.r = Q.g = Q.b = 0; Q.ks = 0; Q.sh = 10; Q.mt = 0; Q.er = Q.eg = Q.eb = 0; Q.op = 1; Q.post = false; Q.nx = Q.ny = Q.vx = Q.vy = Q.vz = 0; Q.nz = Q.am = 1; }
 
   // =====================================================================================================
   //  THE RENDERER: one run (pts relative, [[x,y]…]) with what meets each end (ctx[0], ctx[1]: lists of unit directions)
@@ -11743,6 +11746,7 @@ defSkins((() => {
       ends.push({ vx: pts[vi][0], vy: pts[vi][1], ux, uy, dirs, j: dirs.length > 0 });
     }
     const jR = it.reach + it.hmax / TANE + 4;
+    if (it.prep) it.prep({ pts, n, closed, ends, lines, arcs, seed: seedKey });   // ice: opt-in, once per run before its pixels (frost grows here)
     const posts = it.posts ? pts.slice(0, closed ? n : n + 1) : [];
     // the image's extent, in board units
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -11750,10 +11754,13 @@ defSkins((() => {
     const reach = Math.max(it.reach, it.postR || 0), sl = it.hmax / TANE + 1.2, gr = (it.glow || 0) + 2.4;
     x0 -= reach + gr; y0 -= reach + gr; x1 += reach + Math.max(gr, sl * -DX + 1); y1 += reach + Math.max(gr, sl * -DY + 1);
     const W = Math.ceil((x1 - x0) * k), Hh = Math.ceil((y1 - y0) * k), N = W * Hh, b = bufs(N);
-    const { HH, LO, AL, CR, CG, CB, KS, SH, ER, EG, EB, OP, DD, GH, BL, T1, MT, OWN } = b;
+    const { HH, LO, AL, CR, CG, CB, KS, SH, ER, EG, EB, OP, DD, GH, BL, T1, MT, OWN, NX, NY, NZ, VX, VY, VZ, AM } = b;
     HH.fill(0, 0, N); LO.fill(0, 0, N); AL.fill(0, 0, N); OWN.fill(0, 0, N); OP.fill(0, 0, N);
     if (it.emissive) { ER.fill(0, 0, N); EG.fill(0, 0, N); EB.fill(0, 0, N); }
     Q.n = n; Q.tot = tot; Q.SL = SL; Q.seed = seedKey; Q.k = k;
+    Q.EN = ends;   // hedge: the run's ends (vertex, direction, whether a junction), read-only, for materials that key texture to a junction
+    Q.ends = ends;   // rope: what meets each end (read-only), for a material that draws something at a junction
+    Q.G = { pts, n, SX, SY, UX, UY, SL, closed, ends };   // picket: the whole run and what meets its ends, for a material that looks along a slanted ray
     // blocks of 6×6 pixels: skipped when out of reach; the ground is ray-marched only where a shadow can fall
     const BS = 6, BW = Math.ceil(W / BS), BH = Math.ceil(Hh / BS), BLK = new Uint8Array(BW * BH), bR = BS / k * 0.71;
     const reachB = Math.max(it.reach, it.postR || 0);
@@ -11835,6 +11842,8 @@ defSkins((() => {
         HH[p] = Q.h; LO[p] = Q.lo; AL[p] = Q.al; OP[p] = Q.op;
         CR[p] = Q.r; CG[p] = Q.g; CB[p] = Q.b; KS[p] = Q.ks; SH[p] = Q.sh; MT[p] = Q.mt; DD[p] = d;
         if (it.emissive) { ER[p] = Q.er; EG[p] = Q.eg; EB[p] = Q.eb; }
+        if (it.layers) { b.UU[p] = Q.u; b.VV[p] = Q.v; }   // lava: two spare per-pixel values for the item's own layers
+        if (it.nrm) { NX[p] = Q.nx; NY[p] = Q.ny; NZ[p] = Q.nz; VX[p] = Q.vx; VY[p] = Q.vy; VZ[p] = Q.vz; AM[p] = Q.am; }   // picket
       }
     }
     const tA = performance.now();
@@ -11843,7 +11852,7 @@ defSkins((() => {
     boxBlur(GH, BL, T1, W, Hh, Math.max(1, Math.round(1.6 * k)));
     // ---- pass 2: light ----
     const out = new Uint8ClampedArray(N * 4), dt = 0.42, sdx = DX * k * dt, sdy = DY * k * dt;
-    const hmax = it.hmax, PEN = it.pen || 1, SHI = it.sha || SHA;
+    const hmax = it.hmax, PEN = it.pen || 1, SHI = it.sha || SHA, AOI = it.aoa || AOA;   // rope, picket: aoa, an opt-in ground occlusion strength
     let hit = -1;
     const march = (i, j, h0) => {
       let vis = 1, fi = i, fj = j, z = h0, t = 0; hit = -1;
@@ -11870,21 +11879,33 @@ defSkins((() => {
       const al = AL[p];
       let R = 0, G = 0, Bc = 0;
       if (al > 0) {
-        const hc = HH[p], hl = i > 0 && AL[p - 1] > 0 ? HH[p - 1] : hc, hr = i < W - 1 && AL[p + 1] > 0 ? HH[p + 1] : hc;
-        const hu = j > 0 && AL[p - W] > 0 ? HH[p - W] : hc, hd = j < Hh - 1 && AL[p + W] > 0 ? HH[p + W] : hc;
-        let nx = -(hr - hl) * k * 0.5, ny = -(hd - hu) * k * 0.5, nz = 1; const nl = Math.sqrt(nx * nx + ny * ny + 1); nx /= nl; ny /= nl; nz /= nl;
-        const vis = march(i, j, hc + 0.06), ao = 1 - 0.55 * c01((BL[p] - hc) / 3.2);
+        let nx, ny, nz, vis, ao;
+        if (it.nrm) {   // picket: the material gave the normal, and the point it lights (an offset on the ground, a height), already lifted off the surface
+          nx = NX[p]; ny = NY[p]; nz = NZ[p];
+          const z = VZ[p], si = i + VX[p] * k, sj = j + VY[p] * k, q2 = clamp(Math.round(sj), 0, Hh - 1) * W + clamp(Math.round(si), 0, W - 1);
+          vis = march(si, sj, z); ao = (1 - 0.55 * c01((BL[q2] - z) / 3.2)) * AM[p];
+        } else {
+          const hc = HH[p], hl = i > 0 && AL[p - 1] > 0 ? HH[p - 1] : hc, hr = i < W - 1 && AL[p + 1] > 0 ? HH[p + 1] : hc;
+          const hu = j > 0 && AL[p - W] > 0 ? HH[p - W] : hc, hd = j < Hh - 1 && AL[p + W] > 0 ? HH[p + W] : hc;
+          nx = -(hr - hl) * k * 0.5; ny = -(hd - hu) * k * 0.5; nz = 1; const nl = Math.sqrt(nx * nx + ny * ny + 1); nx /= nl; ny /= nl; nz /= nl;
+          vis = march(i, j, hc + 0.06); ao = 1 - 0.55 * c01((BL[p] - hc) / 3.2);
+        }
         const ndl = Math.max(0, nx * LX + ny * LY + nz * LZ), mt = MT[p];
         const cr = CR[p], cg = CG[p], cb = CB[p];
-        if (mt === 1) {   // metal: the room reflected, tinted by the metal
+        if (mt === 1 && it.metal) { const m = it.metal(nx, ny, nz, cr, cg, cb, SH[p], KS[p], vis, ao); R = m[0]; G = m[1]; Bc = m[2]; }   // gold: opt-in, an item may shade its own metal
+        else if (mt === 1) {   // metal: the room reflected, tinted by the metal
           const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1, e = env(rx, ry, rz, SH[p], vis) * (0.55 + 0.45 * ao), f = Math.pow(1 - nz, 5);
           R = (cr + (1 - cr) * f) * e; G = (cg + (1 - cg) * f) * e; Bc = (cb + (1 - cb) * f) * e;
           R += cr * 0.08 * ndl * vis; G += cg * 0.08 * ndl * vis; Bc += cb * 0.08 * ndl * vis;
         } else if (mt === 2) {   // velvet: the pile catches light at grazing angles, so the rims glow and the middle is dark
-          const sheen = Math.pow(1 - nz, 1.6) * KS[p], lit = AMB * ao + LD * Math.pow(ndl, 1.4) * vis * 0.8, sl2 = 0.35 + 0.85 * Math.sqrt(ndl) * vis;
-          R = cr * lit * 0.7 + sheen * (cr * 3.2 + 0.07) * sl2;
-          G = cg * lit * 0.7 + sheen * (cg * 3.2 + 0.016) * sl2;
-          Bc = cb * lit * 0.7 + sheen * (cb * 3.2 + 0.03) * sl2;
+          // velvet: (only velvet uses mt 2) the pile stands along the normal: face-on, light falls between the fibres and comes back
+          // deep and saturated; toward the silhouette you see the fibres' sides, which shine pale rose, most toward the window,
+          // a little past the terminator (fibres scatter forward) and faintly from the room on the far side
+          const sn2 = 1 - nz * nz, sheen = KS[p] * Math.pow(sn2, 1.3), wl = c01((nx * LX + ny * LY + nz * LZ + 0.3) / 1.3) * vis;
+          const lit = AMB * ao + LD * ndl * vis, sl2 = 0.4 * ao + 1.1 * wl;
+          R = cr * lit * 0.7 + sheen * (cr * 1.8 + 0.22) * sl2;
+          G = cg * lit * 0.7 + sheen * (cg * 1.8 + 0.11) * sl2;
+          Bc = cb * lit * 0.7 + sheen * (cb * 1.8 + 0.12) * sl2;
         } else if (mt === 3) {   // ice: frost and bubbles scatter; clear ice shows what is under it; the rim reflects and refracts
           const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1, f = 0.03 + 0.97 * Math.pow(1 - nz, 4), rim = sst(0.22, 0.8, 1 - nz);
           const lit = AMB * ao + LD * ndl * vis, e = env(rx, ry, rz, SH[p], vis);
@@ -11903,7 +11924,7 @@ defSkins((() => {
       // the ground under and round it: shadow and occlusion (and, for ice, light focused through it)
       let ga = 0, gr2 = 0, gg = 0, gb = 0;
       if (A1 < 0.995) {
-        hit = -1; const visG = own === 1 ? march(i, j, 0.02) : 1, sa = SHI * (1 - visG), oa = AOA * c01(BL[p] / 3.4);
+        hit = -1; const visG = own === 1 ? march(i, j, 0.02) : 1, sa = SHI * (1 - visG), oa = AOI * c01(BL[p] / 3.4);
         ga = 1 - (1 - sa) * (1 - oa);
         if (it.caustic && hit >= 0 && MT[hit] === 3) {
           const c = Math.exp(-(DD[hit] * DD[hit]) / 1.4) * it.caustic * (1 - OP[hit] * 0.3);
@@ -11923,24 +11944,10 @@ defSkins((() => {
       }
     }
     const tB = performance.now();
-    const res = { url: bmpURL(out, W, Hh), x: x0, y: y0, w: W / k, h: Hh / k };
+    // lava: extra image layers an item bakes from the run's buffers (lava: its heat on the tiles, and its flowing ripples); it may adjust out first
+    const layers = it.layers ? it.layers(b, W, Hh, k, out, it) : null;
+    const res = { url: bmpURL(out, W, Hh), x: x0, y: y0, w: W / k, h: Hh / k, layers };
     PROF.mat += tA - T0; PROF.light += tB - tA; PROF.px += N; PROF.enc += performance.now() - tB;
-    // ---- the glow that lava throws on everything round it, as its own layer ----
-    if (it.emissive) {
-      const ga = new Uint8ClampedArray(N * 4);
-      for (let p = 0; p < N; p++) GH[p] = OWN[p] & 1 ? ER[p] : 0;
-      boxBlur(GH, BL, T1, W, Hh, Math.round(it.glow * k * 0.5));
-      for (let p = 0; p < N; p++) GH[p] = OWN[p] & 1 ? EG[p] : 0;
-      const BG = new Float32Array(N); boxBlur(GH, BG, T1, W, Hh, Math.round(it.glow * k * 0.5));
-      for (let p = 0; p < N; p++) {
-        if (OWN[p] === 2) continue;
-        const hide = 1 - 0.9 * AL[p] * c01(1 - ER[p] * 3), r = BL[p] * 3.4 * hide + ER[p] * 0.5, g = BG[p] * 3.4 * hide + EG[p] * 0.5, m = Math.max(r, g);
-        if (m < 0.004) continue;
-        const a = c01(m * 1.1), o = p * 4;
-        ga[o] = 255; ga[o + 1] = 255 * c01(g / m * 0.9 + 0.02); ga[o + 2] = 255 * c01(g / m * 0.25); ga[o + 3] = a * 255;
-      }
-      res.glow = bmpURL(ga, W, Hh);
-    }
     return res;
   }
 
@@ -11950,41 +11957,171 @@ defSkins((() => {
   const aa = (sd, k) => c01(0.5 + sd * k);   // coverage from a signed distance (positive inside)
   const bodyR = (q) => (q.e > 0 && !q.jend ? hyp(q.e, q.d) : Math.abs(q.d));
 
-  // ---- Picket Fence: white-painted pickets nailed alternately either side of the rails (a shadowbox fence), square posts with pyramid caps
-  const PAINT = lin('#f3f1ea'), WOOD = lin('#8c7a63');
-  function picketPost(q) {   // a square post, its pyramid cap axis-aligned on screen, so every run that reaches it draws it the same
-    const ax = Math.abs(q.px), ay = Math.abs(q.py), m = Math.max(ax, ay), hc = 3.6;
-    if (m > hc + 0.4) return false;
-    const cov = aa(hc - m, q.k), h = 9.3 + 1.15 * (1 - m / hc) - 0.35 * sst(hc - 0.35, hc, m);
-    if (cov <= 0 || h < q.h) return false;
-    const w = 0.95 + 0.06 * (vn(q.px * 0.7 + 40, q.py * 9) - 0.5) - 0.12 * sst(0.62, 0.8, fbm(q.px * 1.3 + 9, q.py * 1.3, 2)) * sst(hc - 1, hc, m);
-    q.h = h; q.al = Math.max(q.al, cov); q.r = PAINT[0] * w; q.g = PAINT[1] * w; q.b = PAINT[2] * w * 0.98; q.ks = 0.12; q.sh = 24; q.post = true;
-    return true;
+  // ---- Picket Fence: a white-painted picket fence seen from above and a little in front (from the lower left), the way a tilted
+  //      camera sees a model on a table: pointed pickets behind two rails, square posts with pyramid caps at every corner.
+  //      Each pixel looks down a slanted ray (a point at height z shows on screen moved z·CT along V) and finds the first board it
+  //      meets; the true footprint goes into the height field, so the window throws the long comb of picket shadows on the tiles.
+  const PAINT = lin('#f6f3eb');
+  const PK_CT = 1.0, PK_WX = PK_CT * 0.5, PK_WY = PK_CT * -0.866;   // up, on screen, is up and to the right
+  const PK_PW = 4.8, PK_SP = 6.9, PK_PT = 0.6, PK_HS = 10.2, PK_RISE = 2.6, PK_RT = 1.2, PK_R0 = [2.0, 7.6], PK_R1 = [4.2, 9.8];
+  const PK_PH = 2.6, PK_PZ = 12.8, PK_CH = 3.1, PK_CZ = 13.4, PK_CA = 14.6, PK_ZM = 14.7, PK_SL = 2 * PK_RISE / PK_PW;
+  let pkG = null, pkS = [], pkP = [];
+  function picketGeom(G) {   // the run's own edges, the first edge of each run that meets an end, and a post at every corner
+    pkG = G; pkS = []; pkP = G.pts.slice(0, G.closed ? G.n : G.n + 1);
+    const add = (ax, ay, ux, uy, L) => {
+      const nx = -uy, ny = ux, wa = Math.abs(PK_WX * ux + PK_WY * uy) < 1e-4 ? 0 : PK_WX * ux + PK_WY * uy, wd = PK_WX * nx + PK_WY * ny, cs = wd < 0 ? 1 : -1;   // cs: the camera's side
+      const clr = PK_PH + 0.75, np = Math.max(1, Math.round((L - 2 * clr) / PK_SP)), sp = (L - 2 * clr) / np;
+      // across the run: a section seen face on shows its good side, the pickets, with the rails behind; a section seen at a
+      // slant shows its rails side, so the two rails run on unbroken past the pickets (each section is nailed to its own posts)
+      const rs = Math.abs(wa) < 0.1 ? -cs : cs;
+      const P0 = Math.min(0, -rs * PK_PT), P1 = Math.max(0, -rs * PK_PT), Ra = [Math.min(rs * PK_RT, rs * 2 * PK_RT), Math.min(0, rs * PK_RT)], Rb = [Math.max(rs * PK_RT, rs * 2 * PK_RT), Math.max(0, rs * PK_RT)];
+      pkS.push({ ax, ay, ux, uy, nx, ny, L, wa, wd, cs, clr, np, sp, P0, P1, Ra, Rb, d0: Math.min(P0, Ra[0], Ra[1]), d1: Math.max(P1, Rb[0], Rb[1]), id: (7 * Math.round(mod(Math.atan2(uy, ux), Math.PI) * 10)) % 97 });   // the same for a section whichever run draws it
+    };
+    for (let i = 0; i < G.n; i++) add(G.SX[i], G.SY[i], G.UX[i], G.UY[i], G.SL[i]);
+    for (const E of G.ends || []) for (const D of E.dirs) add(E.vx, E.vy, D[0], D[1], 50);
   }
-  function matPicket(q) {
-    const d = q.d, a = q.a, L = q.L;
-    if (Math.abs(d) < 4.6 && a > -0.5 && a < L + 0.5) {
-      // two rails, one above the other: one strip from above
-      const rw = 1.7, rc = aa(rw - Math.abs(d), q.k);
-      if (rc > 0) { const g = 0.93 + 0.05 * vn(q.s * 0.35, d * 5) + 0.03 * vn(q.s * 3, d * 12); q.h = 5.9 + 0.25 * Math.sqrt(c01(1 - (d / rw) ** 2)); q.al = rc; q.r = PAINT[0] * g; q.g = PAINT[1] * g; q.b = PAINT[2] * g; q.ks = 0.08; q.sh = 20; }
-      // pickets, spaced evenly between the posts, alternating sides
-      const clr = 3.3, av = L - 2 * clr, nP = Math.max(1, Math.round(av / 5.6)), sp = av / nP, u = a - clr, jj = Math.floor(u / sp);
-      if (jj >= 0 && jj < nP) {
-        const pw = 3.6, lu = u - jj * sp - (sp - pw) / 2, side = ((jj + (q.seg & 1)) & 1) ? 1 : -1, dc = side * (rw + 1.33), th = 1.33;
-        const cu = aa(Math.min(lu, pw - lu), q.k), cv = aa(th - Math.abs(d - dc), q.k), cov = cu * cv;
-        if (cov > 0) {
-          const ridge = 1 - Math.abs(lu - pw / 2) / (pw / 2), h = 7.0 + 2.1 * c01(ridge) - 0.12 * ((d - dc) / th) ** 2;
-          if (h > q.h || q.al < 1) {
-            const id = q.seg * 31 + jj, wear = sst(0.6, 0.78, fbm(q.x * 1.1 + id * 3.1, q.y * 1.1, 2)) * sst(0.55, 0.15, ridge) * 0.85;
-            const g = 0.92 + 0.07 * vn(lu * 0.6 + id * 7, d * 9) + 0.04 * (hs(id, 3) - 0.5);
-            const col = [PAINT[0] * g, PAINT[1] * g, PAINT[2] * g * 0.985];
-            q.h = Math.max(q.h, h); q.al = Math.max(q.al, cov);
-            q.r = col[0] + (WOOD[0] - col[0]) * wear; q.g = col[1] + (WOOD[1] - col[1]) * wear; q.b = col[2] + (WOOD[2] - col[2]) * wear; q.ks = 0.1 * (1 - wear); q.sh = 22;
+  const pkA = (S, j) => S.clr + j * S.sp + (S.sp - PK_PW) / 2;
+  const pkF = (aj, a, z) => PK_HS + PK_RISE * (1 - Math.abs(2 * (a - aj) / PK_PW - 1)) - z;   // ≥ 0 under a picket's pointed top
+  // the hit: height, normal, kind (1 picket face, 2 picket top, 3 rail, 4 post), which one, where on it
+  let pkZ = 0, pkNX = 0, pkNY = 0, pkNZ = 1, pkT = 0, pkJ = 0, pkU = 0, pkV = 0, pkHs = null, pkLo = 0, pkHi = 0;
+  function pkSlab(ds, wd, a, b) { if (wd > 0) { pkLo = (ds - b) / wd; pkHi = (ds - a) / wd; } else { pkLo = (ds - a) / wd; pkHi = (ds - b) / wd; } }
+  const pkCS = [], pkCP = [];   // what a pixel's rays can meet, found once per pixel
+  function pkNear(x, y, m) {
+    pkCS.length = 0; pkCP.length = 0;
+    for (const S of pkS) {
+      const wx = x - S.ax, wy = y - S.ay, as = wx * S.ux + wy * S.uy, ds = wx * S.nx + wy * S.ny, dA = ds - PK_ZM * S.wd, aA = as - PK_ZM * S.wa;
+      if (Math.max(ds, dA) + m < S.d0 || Math.min(ds, dA) - m > S.d1 || Math.max(as, aA) + m < -0.5 || Math.min(as, aA) - m > S.L + 0.5) continue;
+      pkCS.push(S);
+    }
+    for (const P of pkP) {
+      const rx = x - P[0], ry = y - P[1];
+      if (rx + m < -PK_CH || rx - m > PK_CH + PK_ZM * PK_WX || ry - m > PK_CH || ry + m < -PK_CH + PK_ZM * PK_WY) continue;
+      pkCP.push(P);
+    }
+    return pkCS.length + pkCP.length;
+  }
+  function pkHit(sx, sy) {
+    pkZ = -1;
+    for (let c = 0; c < pkCS.length; c++) {
+      const S = pkCS[c], wx = sx - S.ax, wy = sy - S.ay, as = wx * S.ux + wy * S.uy, ds = wx * S.nx + wy * S.ny, wa = S.wa;
+      // pickets: thin boards behind the rails, their tops cut to a point
+      pkSlab(ds, S.wd, S.P0, S.P1);
+      let lo = Math.max(pkLo, 0), hi = Math.min(pkHi, PK_ZM);
+      if (hi > lo && hi > pkZ) {
+        const a1 = as - lo * wa, a2 = as - hi * wa, j0 = Math.max(0, Math.floor((Math.min(a1, a2) - S.clr) / S.sp)), j1 = Math.min(S.np - 1, Math.floor((Math.max(a1, a2) - S.clr) / S.sp));
+        for (let j = j0; j <= j1; j++) {
+          const aj = pkA(S, j);
+          let zl = lo, zh = hi, side = 0;
+          if (wa === 0) { if (as < aj || as > aj + PK_PW) continue; }
+          else { const za = (as - aj) / wa, zb = (as - aj - PK_PW) / wa; if (Math.min(za, zb) > zl) zl = Math.min(za, zb); if (Math.max(za, zb) < zh) { zh = Math.max(za, zb); side = wa > 0 ? -1 : 1; } }
+          if (zh <= zl || zh <= pkZ) continue;
+          let z = -1, kind = 1;
+          const fh = pkF(aj, as - zh * wa, zh);
+          if (fh >= 0) z = zh;
+          else {   // over the top at the front: the ray comes down onto one of the two cuts of the point
+            const zc = wa === 0 ? -1e9 : (as - aj - PK_PW / 2) / wa, m = zc > zl && zc < zh ? zc : zl, fm = pkF(aj, as - m * wa, m);
+            if (fm >= 0) z = m + (zh - m) * fm / (fm - fh);
+            else if (m > zl) { const fl = pkF(aj, as - zl * wa, zl); if (fl >= 0) z = zl + (m - zl) * fl / (fl - fm); }
+            kind = 2;
           }
+          if (z <= pkZ) continue;
+          pkZ = z; pkT = kind; pkJ = j; pkHs = S; pkU = as - z * wa - aj; pkV = z;
+          if (kind === 2) { const s = (pkU < PK_PW / 2 ? 1 : -1) * PK_SL, l = Math.sqrt(s * s + 1); pkNX = -s * S.ux / l; pkNY = -s * S.uy / l; pkNZ = 1 / l; }
+          else if (side && z === zh && zh < hi) { pkNX = side * S.ux; pkNY = side * S.uy; pkNZ = 0; }
+          else { pkNX = S.cs * S.nx; pkNY = S.cs * S.ny; pkNZ = 0; }
+        }
+      }
+      // two rails in front of them, running into the posts
+      for (let r = 0; r < 2; r++) {
+        pkSlab(ds, S.wd, S.Ra[r], S.Rb[r]);
+        const z0 = PK_R0[r], z1 = PK_R1[r], top = pkHi > z1;
+        lo = Math.max(pkLo, z0); hi = Math.min(pkHi, z1);
+        if (wa !== 0) { const za = as / wa, zb = (as - S.L) / wa; lo = Math.max(lo, Math.min(za, zb)); hi = Math.min(hi, Math.max(za, zb)); }
+        else if (as < 0 || as > S.L) continue;
+        if (hi > lo && hi > pkZ) {
+          pkZ = hi; pkT = 3; pkJ = r; pkHs = S; pkU = as - hi * wa; pkV = hi;
+          if (top && hi === z1) { pkNX = 0; pkNY = 0; pkNZ = 1; } else { pkNX = S.cs * S.nx; pkNY = S.cs * S.ny; pkNZ = 0; }
         }
       }
     }
-    if (q.pd < 4) picketPost(q);
+    // square posts, axis-aligned on screen so every run that reaches one draws it the same, with a cap board and a pyramid
+    for (let c = 0; c < pkCP.length; c++) {
+      const rx = sx - pkCP[c][0], ry = sy - pkCP[c][1];
+      for (let part = 0; part < 3; part++) {
+        const h = part ? PK_CH : PK_PH, z0 = part === 0 ? 0 : part === 1 ? PK_PZ : PK_CZ, z1 = part === 0 ? PK_PZ : part === 1 ? PK_CZ : PK_CA;
+        const xb = (rx + h) / PK_WX, yb = (ry - h) / PK_WY, lo = Math.max(z0, (rx - h) / PK_WX, (ry + h) / PK_WY), hi = Math.min(z1, xb, yb);
+        if (hi <= lo || hi <= pkZ) continue;
+        let z = hi, nx = hi === xb ? -1 : 0, ny = hi === yb ? 1 : 0, nz = nx || ny ? 0 : 1;
+        if (part === 2) {   // the pyramid: step down the ray to its first point under the roof, then halve the step
+          let a = hi, b = -1; const st = (hi - lo) / 8;
+          for (let s = 0; s <= 8; s++) { const zz = hi - s * st; if (pkRoof(rx, ry, zz) >= 0) { b = zz; break; } a = zz; }
+          if (b < 0) continue;
+          if (b !== hi) {
+            for (let it = 0; it < 6; it++) { const mm = (a + b) / 2; if (pkRoof(rx, ry, mm) >= 0) b = mm; else a = mm; }
+            z = b; const ex = rx - z * PK_WX, ey = ry - z * PK_WY, s = (PK_CA - PK_CZ) / PK_CH, l = Math.sqrt(s * s + 1);
+            if (Math.abs(ex) > Math.abs(ey)) { nx = Math.sign(ex) * s / l; ny = 0; } else { nx = 0; ny = Math.sign(ey) * s / l; } nz = 1 / l;
+          }
+        }
+        if (z > pkZ) { pkZ = z; pkT = 4; pkJ = part; pkHs = null; pkNX = nx; pkNY = ny; pkNZ = nz; pkU = rx - z * PK_WX; pkV = ry - z * PK_WY; }
+      }
+    }
+    return pkZ >= 0;
+  }
+  const pkRoof = (rx, ry, z) => PK_CA - (PK_CA - PK_CZ) * Math.max(Math.abs(rx - z * PK_WX), Math.abs(ry - z * PK_WY)) / PK_CH - z;
+  // the footprint, for shadows: what stands on this point of the ground, from what height to what height
+  function pkFoot(q) {
+    let h = 0, lo = 0;
+    for (const P of pkP) {
+      const m = Math.max(Math.abs(q.x - P[0]), Math.abs(q.y - P[1]));
+      if (m <= PK_PH) { h = PK_CA - (PK_CA - PK_CZ) * m / PK_CH; lo = 0; break; }
+      if (m <= PK_CH) { h = PK_CA - (PK_CA - PK_CZ) * m / PK_CH; lo = PK_PZ; }
+    }
+    if (h > 0) { q.h = h; q.lo = lo; return; }
+    for (const S of pkS) {
+      const wx = q.x - S.ax, wy = q.y - S.ay, a = wx * S.ux + wy * S.uy, d = wx * S.nx + wy * S.ny;
+      if (d < S.d0 || d > S.d1 || a < 0 || a > S.L) continue;
+      if (d >= S.P0 && d <= S.P1) { const j = Math.floor((a - S.clr) / S.sp), aj = pkA(S, j); if (j >= 0 && j < S.np && a >= aj && a <= aj + PK_PW) { const t = pkF(aj, a, 0); if (t > h) { h = t; lo = 0; } } }
+      for (let r = 0; r < 2; r++) if (d >= S.Ra[r] && d <= S.Rb[r] && PK_R1[r] > h) { h = PK_R1[r]; lo = PK_R0[r]; }
+    }
+    q.h = h; q.lo = lo;
+  }
+  const PK_SS = [-0.125, -0.375, 0.125, 0.375, 0.375, -0.125, -0.375, 0.125];   // four rays per pixel on a rotated grid, opposite corners first
+  function matPicket(q) {
+    if (q.G !== pkG) picketGeom(q.G);
+    pkFoot(q);
+    if (!pkNear(q.x, q.y, 0.6 / q.k)) return;
+    let n = 0, cr = 0, nx = 0, ny = 0, nz = 0, vx = 0, vy = 0, vz = 0, am = 0, ks = 0;
+    let tot = 4, h0 = null;
+    for (let o = 0; o < 8; o += 2) {
+      if (o === 4 && h0 && h0[0] === (pkZ >= 0) && (!h0[0] || (h0[1] === pkT && h0[2] === pkJ && h0[3] === pkHs))) { tot = 2; break; }   // both corners agree: the pixel is all one surface
+      const hit = pkHit(q.x + PK_SS[o] / q.k, q.y + PK_SS[o + 1] / q.k);
+      if (o === 0) h0 = [hit, pkT, pkJ, pkHs];
+      if (!hit) continue;
+      let fx = pkNX, fy = pkNY, fz = pkNZ, g = 1, kk = 0.1;
+      // white paint over pine: the grain shows through as faint streaks and low ridges along each board; the edges are eased
+      if (pkT === 1 || pkT === 3) {
+        const S = pkHs, id = S.id + pkJ * 13.7;
+        const gr = pkT === 1 ? fbm(pkU * 2.6 + id, pkV * 0.16 + id * 0.3, 3) : fbm(pkU * 0.16 + id, (pkV - PK_R0[pkJ]) * 2.6 + id, 3), gs = gr - 0.5;
+        g = 0.93 + 0.1 * gr - (pkT === 1 && pkV < 1.2 ? 0.12 * (1 - pkV / 1.2) : 0);   // a little earth splashed up the foot of each picket
+        if (fz === 0 && pkT === 1 && Math.abs(fx * S.ux + fy * S.uy) < 0.5) {
+          const eu = Math.min(pkU, PK_PW - pkU), et = pkF(0, pkU, pkV), ex = eu < 0.35 ? (pkU < PK_PW / 2 ? -1 : 1) * (1 - eu / 0.35) : 0, t = ex * 0.8 + gs * 0.35;
+          fx += S.ux * t; fy += S.uy * t; fz = et < 0.35 ? 0.9 * (1 - et / 0.35) : 0;
+        } else if (fz === 0 && pkT === 3) {
+          const et = PK_R1[pkJ] - pkV, eb = pkV - PK_R0[pkJ];
+          fz = (et < 0.3 ? 0.9 * (1 - et / 0.3) : eb < 0.3 ? -0.6 * (1 - eb / 0.3) : 0) + gs * 0.2;
+        }
+      } else if (pkT === 2) { g = 0.96 + 0.06 * vn(pkU * 5 + pkJ * 7, pkV * 5); kk = 0.06; }   // the cut end grain, sealed by the paint
+      else g = 0.95 + 0.07 * fbm(pkU * 0.9 + pkJ * 5, pkV * 3.1, 2);
+      const l = Math.sqrt(fx * fx + fy * fy + fz * fz) || 1; fx /= l; fy /= l; fz /= l;
+      n++; cr += g; nx += fx; ny += fy; nz += fz; ks += kk;
+      vx += -pkZ * PK_WX + fx * 0.45; vy += -pkZ * PK_WY + fy * 0.45; vz += pkZ + fz * 0.45 + 0.06;
+      am += fz < 0.5 ? 1.9 : 1;   // a board standing up also takes the light bounced off the bright board in front of it
+    }
+    if (!n) return;
+    const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, w = cr / n;
+    q.al = n / tot; q.post = true;
+    q.r = PAINT[0] * w; q.g = PAINT[1] * w; q.b = PAINT[2] * w;
+    q.nx = nx / nl; q.ny = ny / nl; q.nz = nz / nl; q.vx = vx / n; q.vy = vy / n; q.vz = vz / n; q.am = am / n; q.ks = ks / n; q.sh = 26;
   }
 
   // ---- Brick: the top course of a one-brick wall in Flemish bond (header, two stretchers side by side, header…), lime mortar
@@ -12022,272 +12159,883 @@ defSkins((() => {
     if (edge < 0.6) q.h -= (0.6 - edge) * 1.2;
   }
 
-  // ---- Hedge: clipped box hedge, small glossy leaves in two layers over a dark interior
-  const LEAF = ['#3c6d29', '#477c31', '#538a37', '#2f5d22', '#5f9439', '#6e9f3c', '#426f2b'].map(lin), DEEP = lin('#14240e'), NEWG = lin('#8db54a');
+  // ---- Hedge: a clipped privet/box hedge from above. Shears cut a flat crown with rounded shoulders; under it the leaves
+  // bunch into sprig clumps whose crowns the shears flattened, with deep crevices between them where the light dies.
+  // Every leaf is a small tilted glossy plane: a few glint, and those tipped away from the window pass light and glow.
+  // Near a three-way junction the clumps are laid out from the junction's own vertex, so all three runs agree across seams.
+  const HEDGE_LEAF = ['#66842d', '#729032', '#819a37', '#5f7f34', '#8ca23e', '#6d8c3e', '#95a942', '#788f34'].map(lin);
+  const HEDGE_OLD = lin('#2b4321'), HEDGE_DEEP = lin('#111b0e'), HEDGE_NEW = lin('#a9c454'), HEDGE_TR = lin('#c9d84c');
+  const HEDGE_HW = 6.5, HEDGE_HT = 7.0, HEDGE_CC = 2.9, HEDGE_LC = 0.88, HEDGE_HUB = 8.5;
+  const hedgeEnv = (r) => { const u = r / HEDGE_HW; return u >= 1 ? 0 : HEDGE_HT * Math.sqrt(1 - u * u * u); };
+  const HEDGE_C = { v: -9, b: 0, lift: 0, id: 0, hub: false, d2: 0 };
+  function hedgeClumps(fx, fy, ox, oy, hub, Vx, Vy, r, best) {   // clumps on a jittered grid in frame (fx, fy); ox, oy: frame origin in run coords
+    const cc = HEDGE_CC, ix = Math.floor(fx / cc), iy = Math.floor(fy / cc);
+    // warped, so the crevices between clumps wander instead of ringing each clump
+    const wx = fx + 1.5 * (vn(fx * 0.55 + 31, fy * 0.55) - 0.5), wy = fy + 1.5 * (vn(fx * 0.55, fy * 0.55 + 57) - 0.5);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const cx = ix + di, cy = iy + dj, h1 = hs(cx * 3 + 11, cy * 5 + 7), h2 = hs(cx * 7 + 13, cy * 11 + 3), h3 = hs(cx * 13 + 5, cy * 3 + 91), h4 = hs(cx * 5 + 77, cy * 7 + 41);
+      const px = (cx + 0.15 + 0.7 * h1) * cc, py = (cy + 0.15 + 0.7 * h2) * cc;
+      // a clump belongs to the hub frame if its centre is within the hub, else to the run's own frame
+      const vd = hyp(px + ox - Vx, py + oy - Vy);
+      if (hub ? vd > HEDGE_HUB : vd < HEDGE_HUB) continue;
+      if (h1 * h2 < 0.03) continue;                                  // a missing clump: a hole into the dark interior
+      const rad = cc * (0.68 + 0.28 * h3), d2 = ((wx - px) ** 2 + (wy - py) ** 2) / (rad * rad);
+      if (d2 > 2.2) continue;
+      const lift = h4 < 0.14 ? -1.0 + h4 : h4 > 0.45 ? 0.25 + 0.5 * (h4 - 0.45) : (h4 - 0.3) * 1.2;   // recessed, overgrown (sheared flat), or in between
+      const b = (h3 - 0.4) * 1.1;                                     // regrowth bulging the sides: the silhouette's lumps
+      const v = Math.min(0.1 + 0.15 * h1, lift - 3.6 * d2 * d2) + hedgeEnv(Math.max(0, r - b)) - hedgeEnv(r);
+      if (v > best.v) { best.v = v; best.b = b; best.lift = lift; best.id = (cx * 73 + cy * 151 + (hub ? 5 : 0)) | 0; best.hub = hub; best.d2 = d2; }
+    }
+  }
   function matHedge(q) {
-    const hw = 6.0, r = bodyR(q), x = q.x, y = q.y, hT = 7.2;
-    if (r > hw + 1.2) return;
-    const canopy = (rr) => (rr < hw ? hT * Math.pow(c01(1 - (rr / hw) ** 4), 0.5) : 0);
-    const hb = canopy(Math.min(r, hw * 0.985)) + 0.45 * (fbm(x * 0.35, y * 0.35, 2) - 0.5);
-    let best = -1, br = 0, bg = 0, bbb = 0, bks = 0;
-    for (let layer = 0; layer < 2; layer++) {
-      const c = layer ? 1.2 : 1.35, ox = layer ? 0.5 : 0, gx = x / c + ox, gy = y / c + ox * 0.7, ix = Math.floor(gx - 0.5), iy = Math.floor(gy - 0.5);
-      for (let dj = 0; dj <= 1; dj++) for (let di = 0; di <= 1; di++) {
-        const cx = ix + di, cy = iy + dj, h1 = hs(cx * 3 + layer * 101, cy * 5 + 7), h2 = hs(cx * 7 + 13, cy * 11 + layer * 37), h3 = hs(cx * 13 + 5, cy * 3 + 91 + layer);
-        const lx0 = (cx + 0.28 + 0.44 * h1 - gx) * c, ly0 = (cy + 0.28 + 0.44 * h2 - gy) * c, th = h3 * Math.PI, cs = Math.cos(th), sn = Math.sin(th);
-        const lx = lx0 * cs + ly0 * sn, ly = -lx0 * sn + ly0 * cs, len = 0.95 + 0.4 * h1, wid = 0.5 + 0.2 * h2;
-        const qq = (lx / len) ** 2 + (ly / wid) ** 2;
-        if (qq >= 1) continue;
-        if (r > hw - 0.2 + 1.1 * h3 - (layer ? 0.5 : 0)) continue;   // a ragged silhouette, leaf by leaf
-        const tilt = (h2 - 0.5) * 0.9, h = hb - layer * 0.75 + 0.42 * Math.sqrt(1 - qq) + tilt * lx * 0.5 + (h1 - 0.5) * 0.5;
-        if (h > best) {
-          best = h; const pick = LEAF[((h1 * 7.3 + h2 * 3.1) * LEAF.length | 0) % LEAF.length], tip = c01(Math.abs(lx) / len) * 0.25, nw = h3 > 0.86 ? 0.55 : 0;
-          const g = (0.9 + 0.2 * h3) * (layer ? 0.72 : 1) * (1 - 0.18 * qq);
-          br = (pick[0] + (NEWG[0] - pick[0]) * Math.max(nw, tip * 0.4)) * g; bg = (pick[1] + (NEWG[1] - pick[1]) * Math.max(nw, tip * 0.4)) * g; bbb = (pick[2] + (NEWG[2] - pick[2]) * Math.max(nw, tip * 0.4)) * g;
-          bks = layer ? 0.1 : 0.28;
-          if (qq > 0.8) { const m = (qq - 0.8) * 2.5 * 0.35; br *= 1 - m; bg *= 1 - m; bbb *= 1 - m; }
+    const hw = HEDGE_HW, x = q.x, y = q.y, ad = Math.abs(q.d);
+    // clipped square at a free end, its corners rounded (a superellipse), not a hemispherical cap
+    const r = q.e > 0 && !q.jend ? Math.pow(q.e ** 4 + ad ** 4, 0.25) : ad;
+    if (r > hw + 1.9) return;
+    // the run's own frame (shifted by its seed) and, near a junction, the junction's frame
+    const sx = (q.seed % 997) * 0.731, sy = ((q.seed / 997) | 0) % 991 * 0.519;
+    let Vx = 1e9, Vy = 1e9, vd = 1e9;
+    if (q.EN) for (const E of q.EN) if (E.j) { const dd = hyp(x - E.vx, y - E.vy); if (dd < vd) { vd = dd; Vx = E.vx; Vy = E.vy; } }
+    const C = HEDGE_C; C.v = -9; C.b = 0; C.lift = 0; C.id = 0; C.hub = false; C.d2 = 1;
+    if (vd > HEDGE_HUB - 3.5) hedgeClumps(x + sx, y + sy, -sx, -sy, false, Vx, Vy, r, C);
+    if (vd < HEDGE_HUB + 3.5) hedgeClumps(x - Vx, y - Vy, Vx, Vy, true, Vx, Vy, r, C);
+    const env = hedgeEnv(r), envB = hedgeEnv(Math.max(0, r - C.b));
+    let base = env + C.v;                                                       // the clump surface
+    const floor = r < hw - 0.4 ? Math.max(0.4, env - 3.4) : 0;                  // the dark interior under the clumps
+    // leaves: in the same frame as the leaf pattern around them
+    const hubL = vd < HEDGE_HUB, lx0 = hubL ? x - Vx : x + sx, ly0 = hubL ? y - Vy : y + sy, lc = HEDGE_LC;
+    const ix = Math.floor(lx0 / lc), iy = Math.floor(ly0 / lc);
+    let top = -1e9, lh = 0, ltx = 0, lty = 0, lid = 0, lq = 1, sprig = false;
+    const edgeBand = r > hw + C.b - 0.6;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const cx = ix + di, cy = iy + dj, h1 = hs(cx * 17 + 3, cy * 19 + 29), h2 = hs(cx * 23 + 61, cy * 7 + 13), h3 = hs(cx * 29 + 7, cy * 31 + 101), h4 = hs(cx * 37 + 43, cy * 11 + 59);
+      const ex = lx0 - (cx + 0.1 + 0.8 * h1) * lc, ey = ly0 - (cy + 0.1 + 0.8 * h2) * lc, th = h3 * Math.PI, cs = Math.cos(th), sn = Math.sin(th);
+      const u = ex * cs + ey * sn, w = -ex * sn + ey * cs, len = 0.6 + 0.16 * h4, wid = 0.34 + 0.08 * h1;
+      const qq = (u / len) ** 2 + (w / wid) ** 2;
+      if (qq >= 1) continue;
+      const isSprig = h4 > 0.93 && h2 > 0.55;
+      if (edgeBand && !isSprig && base <= 0) continue;
+      const tx = (h2 - 0.5) * 1.3, ty = (hs(cx * 41 + 5, cy * 43 + 17) - 0.5) * 1.3;
+      const z = 0.12 * h4 + 0.1 * (1 - qq) + tx * ex + ty * ey;               // a tilted, slightly cupped plane, stacked over its neighbours
+      if (z > top) { top = z; ltx = tx; lty = ty; lid = (cx * 131 + cy * 17) | 0; lq = qq; sprig = isSprig && (base <= 0.3 || edgeBand); lh = h4; }
+    }
+    let h, cover = 1, gap = false;
+    if (top > -1e8) h = base + top;
+    else { h = base - 0.35; gap = true; }                                     // between leaves: the layer below
+    if (sprig && r < hw + 0.7 + 0.9 * lh) { h = Math.max(h, 1.5 + 1.6 * lh + top); cover = c01((1 - lq) * 4); }   // a new shoot, past the clip line
+    else cover = c01(0.5 + (hw + C.b - r) * q.k) * c01(base * 3);
+    if (h < floor) { h = floor; gap = true; }
+    if (cover <= 0 || h <= 0) {
+      if (floor > 0) { q.h = floor; q.al = 1; q.r = HEDGE_DEEP[0]; q.g = HEDGE_DEEP[1]; q.b = HEDGE_DEEP[2]; }
+      return;
+    }
+    // colour: the leaf's own, darkened and aged with depth below the crown (light dies through the canopy)
+    const depth = Math.max(0, (sprig ? h : envB + 0.2) - h) + (gap ? 0.6 : 0);
+    const pk = HEDGE_LEAF[((hs(lid, 7) * 9.1 + hs(C.id, 3) * 2.3) * 8 | 0) % 8], gl = 0.82 + 0.3 * hs(lid, 23) + 0.12 * (fbm(x * 0.21 + 5, y * 0.21, 2) - 0.5);
+    const age = c01(depth / 2.6), ext = Math.exp(-depth * 0.5);
+    let cr = (pk[0] + (HEDGE_OLD[0] - pk[0]) * age) * gl, cg = (pk[1] + (HEDGE_OLD[1] - pk[1]) * age) * gl, cb = (pk[2] + (HEDGE_OLD[2] - pk[2]) * age) * gl;
+    // whole stretches differ a little: some plants yellower and more vigorous, some darker and bluer
+    const pt = fbm(x * 0.07 + sx * 0.1 + 3, y * 0.07 + 11, 2) - 0.5; cr *= 1 + 0.5 * pt; cg *= 1 + 0.18 * pt; cb *= 1 - 0.3 * pt;
+    // new growth since the last clip: soft lime leaves on overgrown clumps and on shoots
+    const nw = sprig ? 0.3 : c01((C.lift - 0.15) / 0.4) * (lh > 0.5 ? 0.55 : 0.12) * (1 - age);
+    cr += (HEDGE_NEW[0] - cr) * nw; cg += (HEDGE_NEW[1] - cg) * nw; cb += (HEDGE_NEW[2] - cb) * nw;
+    // translucency: a leaf tipped away from the window is lit through from behind and glows yellow-green instead of greying
+    const nl = Math.sqrt(ltx * ltx + lty * lty + 1), ndl = (ltx * LX + lty * LY + LZ) / nl, tr = c01((LZ - ndl) / 0.3) * Math.exp(-depth * 1.2) * (gap ? 0 : 1);
+    cr += (HEDGE_TR[0] * 0.75 - cr) * tr * 0.5; cg += (HEDGE_TR[1] * 0.75 - cg) * tr * 0.5; cb += (HEDGE_TR[2] * 0.75 - cb) * tr * 0.5;
+    const dk = ext * (gap ? 0.7 : 1);
+    q.h = h; q.al = cover; q.r = cr * dk; q.g = cg * dk; q.b = cb * dk;
+    q.ks = gap ? 0 : (0.3 + 0.5 * hs(lid, 41)) * ext * (1 - 0.6 * nw); q.sh = 48;
+  }
+
+  // ---- Rope: three-strand manila, right-hand (Z) laid. Each strand is a helical tube; the top surface is the highest of the
+  // three (with deep V grooves where they meet), each strand combed by its yarns, which lie near the rope's axis on the
+  // crown because they are twisted the other way, and the yarns streaked by fibres. Stiff fibre ends stand off it.
+  // Free ends are whipped in tarred twine and cut to a short brush; where three runs meet, their strands make a crown knot.
+  const MANILA = lin('#c9a467'), MANILA2 = lin('#a88a5a'), STRAW = lin('#eedbaa'), TWINE = lin('#3e2a1a'), CUTF = lin('#dcc48e');
+  const RP_R = 4.4, RP_C = 2.36, RP_B = 2.2, RP_LAY = 25, RP_YW = 1.2, RP_CORE = 3.0, RP_ENV = 4.6;
+  const RP_A = RP_B / Math.cos(Math.atan(TAU * RP_C / RP_LAY));
+  const RK = { cc: 2.7, rho: 3.0, rt: 2.25, z: 5.7, A: 1.7 };   // the knot: three strand loops round the junction
+  const RS = { k: 0, pt: 0, h2: -1, ext: 0 }, RSN = new Float64Array(3), RCS = new Float64Array(3), RA = new Float64Array(3), RB = new Float64Array(3);
+  // the three strands at s: where each is round the axis, laid a little unevenly, each a little thicker or thinner along its length
+  function ropeStrands(s, seedA) {
+    for (let k = 0; k < 3; k++) {
+      const th = TAU * (s / RP_LAY + k / 3 + 0.035 * (vn(s * 0.06 + seedA * 3 + k * 17.3, k * 5.1) - 0.5)), t = 1 + 0.07 * (vn(s * 0.11 + k * 9.7, 3.3 + seedA) - 0.5);
+      RSN[k] = Math.sin(th); RCS[k] = Math.cos(th); RA[k] = RP_A * t; RB[k] = RP_B * t;
+    }
+  }
+  function ropeBody(d) {   // height of the laid rope's top surface at d across (strands from ropeStrands); fills RS
+    let best = -1, h2 = -1, ext = RP_CORE;
+    const sg = d < 0 ? -1 : 1;
+    for (let k = 0; k < 3; k++) {
+      const sn = RSN[k], cs = RCS[k], a2 = RA[k] * RA[k], b2 = RB[k] * RB[k], u = d - RP_C * sn;
+      ext = Math.max(ext, sg * RP_C * sn + Math.sqrt(a2 * cs * cs + b2 * sn * sn));   // the silhouette on this side, scalloped by the strands
+      if (Math.abs(u) > RA[k] + 0.01) continue;
+      const A = sn * sn / a2 + cs * cs / b2, Bh = sn * cs * (1 / b2 - 1 / a2), C = u * u * (cs * cs / a2 + sn * sn / b2) - 1, disc = Bh * Bh * u * u - A * C;
+      if (disc < 0) continue;
+      const w = (-Bh * u + Math.sqrt(disc)) / A, z = RP_R + RP_C * cs + w;
+      if (z > best) { h2 = best; best = z; RS.k = k; RS.pt = (u * cs - w * sn) / RA[k]; } else if (z > h2) h2 = z;
+    }
+    RS.h2 = h2; RS.ext = ext;
+    if (Math.abs(d) < RP_CORE) { const zc = RP_R + Math.sqrt(RP_CORE * RP_CORE - d * d); if (zc > best) { best = zc; RS.k = 3; RS.pt = 0; } }
+    return best;
+  }
+  const RP_TONE = [1, 0.91, 1.05, 0.88];   // each strand's own tone: the yarns were not all from one bale
+  function ropeShade(q, s, d, h, k, pt, seedA) {   // albedo of a strand at (s, d): yarns, fibres, cavities. Returns the height relief
+    const env = RP_R + Math.sqrt(Math.max(0, RP_ENV * RP_ENV - d * d)), depth = env - h, cav = sst(0.2, 1.9, depth);
+    const crown = c01(1 - Math.abs(pt) * 1.05);
+    const yp = (d + 0.2 * s) / RP_YW + k * 0.37 + seedA, yi = Math.floor(yp), fy = yp - yi, yb = Math.sqrt(c01(1 - (2 * fy - 1) ** 2));
+    const yj = hs((yi + 300) & 255, (k * 41 + 7) & 255), fa = s * 0.92 + d * 0.39, fb = -s * 0.39 + d * 0.92;
+    const fib = vn(fa * 0.42 + k * 13.7, fb * 3.4), fib2 = vn(fa * 1.4 + 5.3, fb * 7.5 + k * 3);
+    const fz = sst(0.66, 0.86, vn(fa * 0.75 + k * 7.1, fb * 8.5 + 3.3)) * (1 - cav) * (0.4 + 0.6 * crown);   // loose fibres lying on the crown, catching the light
+    const mix = c01(yj * 1.3 - 0.15) * 0.75;
+    const g = (0.68 + 0.36 * fib + 0.14 * fib2) * (0.88 + 0.2 * yb) * (1 - 0.62 * cav) * (0.95 + 0.1 * crown) * (0.94 + 0.12 * yj) * RP_TONE[k];
+    let r = (MANILA[0] + (MANILA2[0] - MANILA[0]) * mix) * g, gg = (MANILA[1] + (MANILA2[1] - MANILA[1]) * mix) * g, b = (MANILA[2] + (MANILA2[2] - MANILA[2]) * mix) * g * 0.96;
+    const f = fz * 0.4; r += (STRAW[0] - r) * f; gg += (STRAW[1] - gg) * f; b += (STRAW[2] - b) * f;
+    q.r = r; q.g = gg; q.b = b; q.ks = 0.04 * (1 - cav) * (0.5 + 0.8 * fib2) + 0.05 * fz; q.sh = 9;
+    return (0.28 * yb - 0.14) * (0.35 + 0.65 * crown) * (1 - cav * 0.6) + 0.08 * (fib - 0.5) + 0.05 * fz;
+  }
+  // stiff fibre ends standing off the rope: short, slightly curved, pale; they catch the window light over the grooves and the
+  // ground. A table of 256 cells along the rope, two hairs each: [on, s0, d0, ux, uy, L, curve, z0, droop]
+  const RH_CS = 0.85, RH_N = 9;
+  let RHT = null;
+  function ropeHairs() {
+    if (RHT) return RHT;
+    RHT = new Float32Array(512 * RH_N);
+    for (let c = 0; c < 256; c++) for (let m = 0; m < 2; m++) {
+      const iy = m * 113 + 19, h1 = hs(c, iy), h2 = hs(c, iy + 1), h3 = hs(c + 1, iy), h4 = hs(c + 2, iy + 3), o = (c * 2 + m) * RH_N;
+      if (h1 > 0.72) continue;
+      const d0 = (h2 * 2 - 1) * (RP_ENV - 0.2), out = d0 < 0 ? -1 : 1, ph = (h4 - 0.5) * 2.0 + (Math.abs(d0) > 2.6 ? out * Math.PI / 2 : (h1 > 0.36 ? Math.PI / 2 : -Math.PI / 2));
+      RHT[o] = 1; RHT[o + 1] = h3 * RH_CS; RHT[o + 2] = d0; RHT[o + 3] = Math.cos(ph); RHT[o + 4] = Math.sin(ph);
+      RHT[o + 5] = 0.8 + 2.0 * (h1 / 0.72) ** 2 * (0.55 + 0.45 * h2); RHT[o + 6] = (h3 - 0.5) * 0.25;
+      RHT[o + 7] = RP_R + Math.sqrt(Math.max(0, RP_ENV * RP_ENV - d0 * d0)) + 0.35; RHT[o + 8] = 0.9 * (1 - h2);
+    }
+    return RHT;
+  }
+  function ropeHair(q, s, d, hb) {
+    if (Math.abs(d) > RP_ENV + 2.8) return;
+    const T = ropeHairs(), i0 = Math.floor(s / RH_CS), out = Math.abs(d) > RP_ENV, wk = 0.5 / q.k;
+    let bc = 0, bz = 0, bt = 0;
+    for (let ci = i0 - 3; ci <= i0 + 3; ci++) for (let m = 0; m < 2; m++) {
+      const o = (((ci & 255) << 1) | m) * RH_N;
+      if (!T[o]) continue;
+      const px = s - ci * RH_CS - T[o + 1], py = d - T[o + 2], ux = T[o + 3], uy = T[o + 4], L = T[o + 5], al = px * ux + py * uy;
+      if (al < 0 || al > L) continue;
+      const ac = Math.abs(-px * uy + py * ux - T[o + 6] * al * al), t = al / L, w = 0.13 * (1 - 0.5 * t);
+      if (ac > w + wk) continue;
+      const cov = c01((w + wk - ac) * q.k) * Math.min(1, 2 * w * q.k + 0.2);
+      const z = T[o + 7] + 0.15 * t - (out ? T[o + 8] * t : 0);
+      if (cov <= 0.02 || z < hb + 0.05) continue;
+      if (cov > bc) { bc = cov; bz = z; bt = t; }
+    }
+    if (bc <= 0) return;
+    const a = bc * 0.85 * (1 - 0.3 * bt), lit = 1.08 - 0.25 * bt;
+    if (q.al > 0) {   // over the rope: a bright fibre crossing it
+      q.r += (STRAW[0] * lit - q.r) * a; q.g += (STRAW[1] * lit - q.g) * a; q.b += (STRAW[2] * lit - q.b) * a; q.ks += 0.06 * a; q.h += 0.06 * a;
+    } else {          // over the ground: a whisker held up off it, with its own faint shadow
+      q.h = bz; q.lo = bz - 0.25; q.al = a; q.r = STRAW[0] * lit; q.g = STRAW[1] * lit; q.b = STRAW[2] * lit; q.ks = 0.05; q.sh = 12; q.op = 0.45;
+    }
+  }
+  // the crown knot where three runs meet: three strand loops, each round the gap between two ropes, tilted so each passes over
+  // the next. Built from coordinates relative to the junction only, so the three runs (each drawing its own sector) agree.
+  function ropeKnot(q, E) {
+    const wx = q.x - E.vx, wy = q.y - E.vy, rv = hyp(wx, wy);
+    if (rv > RK.cc + RK.rho + RK.rt + 0.6) return null;
+    let best = -1, bdr = 0, bph = 0, bi = 0, cov = 0;
+    const D = [[E.ux, E.uy]].concat(E.dirs);
+    for (let i = 0; i < D.length; i++) {
+      const bx = -D[i][0], by = -D[i][1], vx = wx - RK.cc * bx, vy = wy - RK.cc * by, r = hyp(vx, vy), dr = r - RK.rho;
+      if (Math.abs(dr) > RK.rt + 0.5) continue;
+      const ph = Math.atan2(vx * by - vy * bx, vx * bx + vy * by), z = RK.z + RK.A * Math.sin(ph) + Math.sqrt(c01(1 - (dr / RK.rt) ** 2)) * RK.rt;
+      if (z > best) { best = z; bdr = dr; bph = ph; bi = i; cov = aa(RK.rt - Math.abs(dr), q.k); }
+    }
+    return { rv, h: best, dr: bdr, ph: bph, i: bi, cov, wx, wy };
+  }
+  function matRope(q) {
+    const d = q.d, s = q.s, ad = Math.abs(d), e = q.e, free = q.end >= 0 && !q.jend, seedA = (q.seed % 61) * 0.13;
+    // the knot, if a junction is near
+    let K = null;
+    if (q.ends) for (const E of q.ends) if (E.j) { const kk = ropeKnot(q, E); if (kk) { K = kk; break; } }
+    if (!(free && e > 2.2) && ad < RP_ENV + 3) {
+      if (free && e > -4.3) {   // whipping, then the cut brush
+        const wS = -4.1, wE = -0.9;
+        if (e < wE) {
+          const Rw = RP_R - 0.05 + 0.12 * sst(wS, wS + 0.3, e) * sst(wE, wE - 0.3, e);
+          if (ad < Rw + 0.3) {
+            const tw = fr((e - wS) / 0.5), band = Math.sqrt(c01(1 - (2 * tw - 1) ** 2)), sl = Math.sqrt(c01(1 - (d / Rw) ** 2));
+            q.h = RP_R + Rw * sl + 0.16 * band - 0.6 * (1 - Math.min(sst(wS - 0.05, wS + 0.25, e), sst(wE + 0.05, wE - 0.25, e)));
+            q.al = aa(Rw - ad, q.k); const g = (0.55 + 0.5 * band) * (0.9 + 0.2 * vn(d * 3 + 7, e * 2));
+            q.r = TWINE[0] * g; q.g = TWINE[1] * g; q.b = TWINE[2] * g; q.ks = 0.22 * band; q.sh = 28;
+          } else ropeHair(q, s, d, 0);
+        } else {
+          const end = 0.7 + 0.9 * vn(d * 1.6 + seedA * 7, 3.1) + 0.35 * vn(d * 5.3, 9.2), Rb = RP_R + 0.25 * c01(e - wE);
+          if (e < end + 0.4 && ad < Rb + 0.4) {
+            const st = vn(d * 4.2 + 3, e * 0.5), st2 = vn(d * 9.5 + 11, e * 0.9), sl = Math.sqrt(c01(1 - (d / Rb) ** 2));
+            q.h = RP_R + Rb * sl * (0.9 - 0.18 * c01((e - wE) / 2)) + 0.25 * st;
+            q.al = aa(Rb - ad, q.k) * aa(end - e, q.k * 0.8);
+            const g = (0.6 + 0.35 * st + 0.2 * st2) * (0.75 + 0.25 * sl);
+            q.r = CUTF[0] * g; q.g = CUTF[1] * g; q.b = CUTF[2] * g; q.ks = 0.03; q.sh = 8;
+          }
         }
+      } else {
+        if (ad < RP_ENV + 0.5) {
+          ropeStrands(s, seedA);
+          let h = ropeBody(d);
+          if (ad < RS.ext + 0.4) {
+            if (h < 0) h = RP_R;
+            h += ropeShade(q, s, d, h, RS.k, RS.pt, seedA);
+            if (RS.h2 > 0 && h - RS.h2 < 0.35) { const m = 1 - (h - RS.h2) / 0.35; q.r *= 1 - 0.4 * m; q.g *= 1 - 0.4 * m; q.b *= 1 - 0.4 * m; }   // the crease where two strands press together
+            q.h = K ? h * (0.5 + 0.5 * sst(2.5, 6.6, K.rv)) : h; q.al = aa(RS.ext - ad, q.k);
+          }
+        }
+        ropeHair(q, s, d, q.al > 0 ? q.h : 0);
       }
     }
-    if (best > 0) { q.h = best; q.al = aa(0.6, q.k) * c01((hw + 1.1 - r) * 3); q.r = br; q.g = bg; q.b = bbb; q.ks = bks; q.sh = 42; }
-    else if (r < hw - 0.3) { q.h = Math.max(0.5, hb - 1.6); q.al = 1; q.r = DEEP[0]; q.g = DEEP[1]; q.b = DEEP[2]; q.ks = 0; }
+    if (K && K.h > 0) {   // the knot sits over the rope ends
+      const along = K.ph * (RK.rho + K.dr * 0.3), sd = K.i * 3.3;
+      const yp = (along * 0.62 - K.dr * 0.78) / 0.95 + sd, yi = Math.floor(yp), fy = yp - yi, yb = Math.sqrt(c01(1 - (2 * fy - 1) ** 2));
+      const fib = vn(along * 1.1 + sd * 5, K.dr * 3.2 + along * 0.4), fib2 = vn(K.wx * 3.3 + 1.7, K.wy * 3.3);
+      const side = Math.abs(K.dr) / RK.rt, kh = K.h + (0.2 * yb - 0.1) * (1 - side) + 0.06 * (fib - 0.5);
+      if (q.al <= 0 || kh > q.h) {
+        const yj = hs((yi + 77) & 255, (K.i * 29 + 3) & 255), mix = c01(yj * 1.3 - 0.15) * 0.75;
+        const g = (0.76 + 0.26 * fib + 0.1 * fib2) * (0.9 + 0.14 * yb) * (0.94 + 0.12 * yj) * (1 - 0.35 * sst(0.6, 1, side));
+        const cr = (MANILA[0] + (MANILA2[0] - MANILA[0]) * mix) * g, cg = (MANILA[1] + (MANILA2[1] - MANILA[1]) * mix) * g, cb = (MANILA[2] + (MANILA2[2] - MANILA[2]) * mix) * g * 0.96;
+        const c = K.cov, o = q.al > 0 ? q.al : 0;
+        if (o > 0) { q.r += (cr - q.r) * c; q.g += (cg - q.g) * c; q.b += (cb - q.b) * c; } else { q.r = cr; q.g = cg; q.b = cb; }
+        q.h = kh; q.lo = 0; q.al = Math.max(o, c); q.ks = 0.05 * (0.6 + 0.8 * fib2); q.sh = 9; q.op = 1;
+        if (c > 0.999) q.post = true;   // the inside is drawn by all three runs, so the sector seams never show; the edge by its own run only
+      }
+    }
+    if (K && K.rv < 2.2 && q.al < 1) { q.h = Math.max(q.h, 2.6); q.al = 1; q.r = MANILA2[0] * 0.3; q.g = MANILA2[1] * 0.3; q.b = MANILA2[2] * 0.3; q.ks = 0; q.post = true; }   // deep in the knot's heart
   }
 
-  // ---- Rope: three-strand manila, right-hand (Z) laid, whipped at the ends
-  const MANILA = lin('#cfa86d'), TWINE = lin('#5a3f22');
-  function matRope(q) {
-    const R = 3.4, d = q.d, ad = Math.abs(d);
-    const cut = 0.9, e = q.e;
-    if (e > cut + 0.9) return;
-    // stray fibres stand off the surface
-    if (ad > R) {
-      if (ad > R + 0.9) return;
-      const hair = vn(q.s * 0.9 + 3, ad * 1.3) * vn(q.s * 7.1, ad * 0.6);
-      if (hair < 0.42 || e > cut) return;
-      const al = c01((hair - 0.42) * 3) * c01((R + 0.9 - ad) * 1.2) * 0.75;
-      q.h = 0.8; q.al = al; q.r = MANILA[0] * 1.05; q.g = MANILA[1] * 1.02; q.b = MANILA[2] * 0.95; q.ks = 0; q.op = 0.3; return;
+  // ---- Ice: frost grown out of the seam. The deep joint holds a bead of clear ice (dark: you look through it into the gap);
+  // a ridge of white hoarfrost rime sits along its middle, bristling with needles; frost ferns (stems branching at 60°) have
+  // grown out across both tiles from the bead's rims, thinning outward, each stopping where it met a neighbour; then a
+  // dusting of single grains. The frost is grown once per run (icePrep, via the renderer's opt-in prep hook), then drawn.
+  const ICE_RIME = lin('#e8eff6'), ICE_FERN = lin('#d0dcea'), ICE_GLAZE = lin('#0e2134');
+  const ICE_RC = 2.5, ICE_RG = 4.3, ICE_MAX = 9.5, ICE_CS = 1.2;
+  let iceG = null;   // the frost grown for the run being baked: crystals (tapered segments) and rime clumps, binned in a grid
+  const iceKey = (ix, iy) => (ix + 1000) * 4096 + iy + 1000;
+  // the ridge's and the bead's half-widths wander along the run, and settle to one width near a junction (jw → 1)
+  const iceRc = (s, sd, jw) => ICE_RC + (1 - jw) * 0.9 * (vn(s * 0.11 + sd, 1.5) - 0.5);
+  const iceRg = (s, sd, jw) => iceRc(s, sd, jw) + 1.8 + (1 - jw) * 0.4 * (vn(s * 0.23 + sd, 7.5) - 0.5);
+  function icePrep(R) {
+    const { closed, ends, lines, arcs, seed } = R;
+    let st = (seed * 2654435761 + 12345) >>> 0;
+    const rnd = () => { st = (st + 0x6D2B79F5) >>> 0; let t = st; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    // the seam's centre line (filleted), its distance and its sectors
+    const skel = (x, y) => {
+      let m = 1e9;
+      for (const l of lines) { const wx = x - l.ax, wy = y - l.ay, t = clamp(wx * l.ux + wy * l.uy, 0, l.L); m = Math.min(m, hyp(wx - l.ux * t, wy - l.uy * t)); }
+      for (const a of arcs) { const wx = x - a.cx, wy = y - a.cy, an = Math.atan2(a.sg * (a.rx * wy - a.ry * wx), a.rx * wx + a.ry * wy); if (an >= 0 && an <= a.sw) m = Math.min(m, Math.abs(hyp(wx, wy) - a.rho)); }
+      return m;
+    };
+    const owns = (x, y) => {
+      for (const E of ends) {
+        if (!E.j) continue;
+        const wx = x - E.vx, wy = y - E.vy; if (wx * wx + wy * wy > 300) continue;
+        const own = wx * E.ux + wy * E.uy;
+        for (const D of E.dirs) if ((own - (wx * D[0] + wy * D[1])) / hyp(E.ux - D[0], E.uy - D[1]) < 0.3) return false;
+      }
+      return true;
+    };
+    const S = [], grid = new Map(), sd0 = seed % 89, tot = lines.length ? lines[lines.length - 1].s0 + lines[lines.length - 1].L : 0;
+    const jwAt = (s) => closed ? 0 : Math.max(ends[0] && ends[0].j ? sst(6, 1.5, s) : 0, ends[1] && ends[1].j ? sst(6, 1.5, tot - s) : 0);
+    const RC = (s) => iceRc(s, sd0, jwAt(s)), RG = (s) => (s < 0 ? ICE_RG : iceRg(s, sd0, jwAt(s)));
+    const add = (sg) => {
+      const r = Math.max(sg.w0, sg.w1) + 0.25, i0 = Math.floor((Math.min(sg.ax, sg.bx) - r) / ICE_CS), i1 = Math.floor((Math.max(sg.ax, sg.bx) + r) / ICE_CS);
+      const j0 = Math.floor((Math.min(sg.ay, sg.by) - r) / ICE_CS), j1 = Math.floor((Math.max(sg.ay, sg.by) + r) / ICE_CS), id = S.length;
+      S.push(sg);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const kk = iceKey(i, j); let c = grid.get(kk); if (!c) grid.set(kk, (c = [])); c.push(id); }
+    };
+    const segD = (sg, x, y) => { const vx = sg.bx - sg.ax, vy = sg.by - sg.ay, l2 = vx * vx + vy * vy || 1e-9, t = c01(((x - sg.ax) * vx + (y - sg.ay) * vy) / l2); return hyp(x - sg.ax - vx * t, y - sg.ay - vy * t) - (sg.w0 + (sg.w1 - sg.w0) * t); };
+    const blocked = (x, y, w, br, par, fern) => {   // a fern is stopped only by ferns: the low mat round its root doesn't stop it
+      const r = w + 0.14, i0 = Math.floor((x - r) / ICE_CS), i1 = Math.floor((x + r) / ICE_CS), j0 = Math.floor((y - r) / ICE_CS), j1 = Math.floor((y + r) / ICE_CS);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const c = grid.get(iceKey(i, j)); if (!c) continue;
+        for (const id of c) { const sg = S[id]; if (sg.br === br || sg.br === par || sg.par === br || (par >= 0 && sg.par === par) || sg.kind >= 2 || (fern && !sg.fern)) continue; if (segD(sg, x, y) < r) return true; }
+      }
+      return false;
+    };
+    // nucleation along both rims of the clear bead
+    const sites = [];
+    const site = (px, py, nx, ny, s) => { for (const sd of [-1, 1]) sites.push({ px, py, nx: nx * sd, ny: ny * sd, s }); };
+    const ds = 0.72;
+    for (const l of lines) for (let t = rnd() * ds; t < l.L; t += ds * (0.75 + 0.5 * rnd())) site(l.ax + l.ux * t, l.ay + l.uy * t, -l.uy, l.ux, l.s0 + t);
+    for (const a of arcs) for (let an = 0; an < a.sw; an += ds / a.rho) { const c = Math.cos(a.sg * an), sn = Math.sin(a.sg * an), dx = a.rx * c - a.ry * sn, dy = a.rx * sn + a.ry * c; site(a.cx + dx * a.rho, a.cy + dy * a.rho, dx, dy, a.s0 + an * a.rho); }
+    for (const E of closed ? [] : ends) if (!E.j) for (let f = -2; f <= 2; f++) { const an = f * 0.62 + (rnd() - 0.5) * 0.3, c = Math.cos(an), sn = Math.sin(an), dx = -(E.ux * c - E.uy * sn), dy = -(E.ux * sn + E.uy * c); sites.push({ px: E.vx, py: E.vy, nx: dx, ny: dy, s: -1 }); }
+    // the frost: every tip advances together, round by round. A few long ferns (a stem with side branches at ±60°, shorter
+    // toward its tip) among many short crystals near the joint; growth slows away from the cold joint, and a tip stops
+    // where it would touch another crystal (they compete for the vapour)
+    let tips = [], nb = 0;
+    const roots = [], room = (x, y) => roots.every((p) => (p[0] - x) ** 2 + (p[1] - y) ** 2 > 5);   // ferns nucleate a little apart
+    for (const z of sites) {
+      const patch = 0.35 + 1.0 * vn(z.s * 0.09 + seed % 97, 3.7 + (z.nx > 0 ? 9 : 0)), u = rnd();
+      const a0 = Math.atan2(z.ny, z.nx) + (rnd() - 0.5) * 1.9, r0 = RG(z.s) - 0.15 + 0.25 * rnd(), x = z.px + z.nx * r0, y = z.py + z.ny * r0;
+      if (!owns(x, y)) continue;
+      const lum = 0.84 + 0.2 * rnd(), curl = (rnd() - 0.5) * 0.09, tl = [(rnd() - 0.5) * 1.6, (rnd() - 0.5) * 1.6];   // each crystal is one plane, tilted
+      if (u < 0.4 * patch && room(x, y)) roots.push([x, y]), tips.push({ x, y, an: Math.atan2(z.ny, z.nx) + (rnd() - 0.5) * 1.1, len: (3 + 5.6 * rnd()) * (0.75 + 0.3 * patch), done: 0, w: 0.5 + 0.16 * rnd(), gen: 0, fern: 1, br: nb++, par: -1, lum, curl, tl });
+      else if (u < 0.95) tips.push({ x, y, an: a0, len: 0.6 + 2.4 * Math.pow(rnd(), 1.2) * patch, done: 0, w: 0.3 + 0.1 * rnd(), gen: 0, fern: 0, br: nb++, par: -1, lum, tl });
     }
-    const al = d / R, ht = Math.sqrt(1 - al * al) * R, ang = Math.asin(clamp(al, -1, 1)), lay = 19.5;
-    const u = 3 * (q.s / lay + ang / TAU), f = fr(u), sid = Math.floor(u), bump = Math.sqrt(c01(1 - (2 * f - 1) ** 2));
-    let h = ht * 0.82 + 1.0 * bump * Math.sqrt(c01(1 - al * al)) + 0.2;
-    // yarns twisted the other way inside each strand, and the fibres along them
-    const yv = q.s * 1.9 - ang * 4.2, yarn = 0.5 + 0.5 * Math.sin(yv * TAU * 0.5 + sid * 1.7);
-    const fib = vn((q.s * 0.55 + ang * 1.6) * 1.0 + sid * 9.1, (q.s * 2.1 - ang * 6) * 2.2);
-    h += 0.16 * yarn + 0.12 * (fib - 0.5);
-    let g = (0.58 + 0.42 * bump) * (0.86 + 0.18 * fib + 0.07 * yarn) * (0.93 + 0.12 * (hs(sid & 255, 7) - 0.5));
-    let col = MANILA, ks = 0.035;
-    // whipping: tarred twine wound tight near the end
-    const wE = cut - 1.0;
-    if (e > wE - 3.0 && e < wE) { const wv = mod(q.s * 2.4, 1), band = Math.sqrt(c01(1 - (2 * wv - 1) ** 2)); h = ht + 0.25 + 0.18 * band; col = TWINE; g = 0.75 + 0.35 * band; ks = 0.12; }
-    else if (e >= wE) {   // the cut end: strands opening into a short brush
-      const frx = vn(d * 3.1 + 5, q.s * 0.7) - (e - wE) / (cut - wE + 0.9) * 0.9;
-      if (frx < 0.05) return;
-      h = ht * 0.75 + 0.2 * fib; g *= 0.95 + 0.15 * fib;
-      q.al = c01(frx * 4);
+    const step = 0.4;
+    const advance = (T, next) => {   // one step of one tip; false once it has stopped
+      if (T.done >= T.len) return false;
+      T.an += (rnd() - 0.5) * 0.1 + (T.curl || 0);
+      const nx = T.x + Math.cos(T.an) * step, ny = T.y + Math.sin(T.an) * step, dk = skel(nx, ny);
+      const w0 = T.w * (1 - 0.6 * T.done / T.len), w1 = T.w * (1 - 0.6 * Math.min(1, (T.done + step) / T.len));
+      if (dk > ICE_MAX - w1 || dk < 3.3 || !owns(nx, ny) || ((T.gen || T.done > 0.5 + 0.5 * !T.fern) && blocked(nx, ny, w1, T.br, T.par, T.fern))) return false;   // roots crowd into a mat
+      add({ kind: 0, ax: T.x, ay: T.y, bx: nx, by: ny, w0, w1, br: T.br, par: T.par, fern: T.fern, tx: T.tl[0] + (rnd() - 0.5) * 0.14, ty: T.tl[1] + (rnd() - 0.5) * 0.14, lum: T.lum });
+      T.x = nx; T.y = ny; T.done += step * (1 + 0.1 * Math.max(0, dk - ICE_RG));   // supersaturation falls away from the joint
+      const pb = T.fern ? [0.48, 0.26, 0][T.gen] : [0.45, 0.2, 0][T.gen];
+      if (T.done > (T.fern && !T.gen ? 1.1 : 0.35) && rnd() < pb) {
+        const rem = T.len - T.done;
+        for (const sg of rnd() < 0.6 ? [-1, 1] : [rnd() < 0.5 ? -1 : 1]) {
+          const L = (T.gen ? rem * 0.45 : Math.min(3.2, rem * 0.65)) * (0.55 + 0.45 * rnd());
+          if (L > 0.45) next.push({ x: T.x, y: T.y, an: T.an + sg * Math.PI / 3, len: L, done: 0, w: T.w * (T.gen ? 0.72 : 0.62), gen: T.gen + 1, fern: T.fern, br: nb++, par: T.br, lum: T.lum, tl: T.tl });
+        }
+      }
+      return true;
+    };
+    for (let round = 0; round < 40 && tips.length; round++) {
+      const next = [];
+      for (let i = tips.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0, t = tips[i]; tips[i] = tips[j]; tips[j] = t; }
+      // a fern's stem sticks out furthest into the vapour, so it grows fastest (the tip instability that makes dendrites)
+      for (const T of tips) if (advance(T, next) && (!(T.fern && !T.gen) || advance(T, next))) next.push(T);
+      tips = next;
     }
-    q.h = h; q.al = q.al || aa(R - ad, q.k); q.r = col[0] * g; q.g = col[1] * g; q.b = col[2] * g; q.ks = ks; q.sh = 14;
+    // hoarfrost needles on the ridge's flanks, leaning out over the clear bead
+    for (const l of lines) for (let t = rnd() * 0.5; t < l.L; t += 0.35 + 0.5 * rnd()) {
+      const sd = rnd() < 0.5 ? -1 : 1, nx = -l.uy * sd, ny = l.ux * sd, an = Math.atan2(ny, nx) + (rnd() - 0.5) * 1.5, L = 0.4 + 1.3 * Math.pow(rnd(), 1.8);
+      const rc = RC(l.s0 + t), x0 = l.ax + l.ux * t + nx * (rc - 0.15), y0 = l.ay + l.uy * t + ny * (rc - 0.15);
+      if (!owns(x0, y0)) continue;
+      add({ kind: 2, ax: x0, ay: y0, bx: x0 + Math.cos(an) * L, by: y0 + Math.sin(an) * L, w0: 0.15 + 0.06 * rnd(), w1: 0.04, br: -2, par: -2, tx: (rnd() - 0.5) * 1.6, ty: (rnd() - 0.5) * 1.6, lum: 0.95 + 0.08 * rnd() });
+    }
+    // the rime ridge: clumps heaped along the middle of the bead, so its edge is lumpy but never breaks
+    const clump = (px, py, nx, ny, s) => {
+      const rc = RC(s), d = (rnd() * 2 - 1) * (rc - 0.45), rad = 0.3 + 0.38 * rnd(), x0 = px + nx * d, y0 = py + ny * d;
+      if (owns(x0, y0)) add({ kind: 3, ax: x0, ay: y0, bx: x0, by: y0, w0: rad, w1: rad, h: 0.35 + 0.45 * (1 - (d / rc) ** 2) + 0.25 * rnd(), br: -3, par: -3 });
+    };
+    for (const l of lines) for (let t = 0; t <= l.L; t += 0.16) clump(l.ax + l.ux * t, l.ay + l.uy * t, -l.uy, l.ux, l.s0 + t);
+    for (const a of arcs) for (let an = 0; an < a.sw; an += 0.16 / a.rho) { const c = Math.cos(a.sg * an), sn = Math.sin(a.sg * an), dx = a.rx * c - a.ry * sn, dy = a.rx * sn + a.ry * c; clump(a.cx + dx * a.rho, a.cy + dy * a.rho, dx, dy, a.s0 + an * a.rho); }
+    iceG = { S, grid };
   }
-
-  // ---- Ice: a bar of clear ice, rounded by melting, with a cloudy core of trapped air, bubbles, frost and a crack or two
-  const ICE = lin('#e4f4ff');
+  // a crystal facet's glint: its normal against the half-vector between the window and the eye (a sharp lobe: few facets line up)
+  const iceGlint = (tx, ty) => { const l = Math.sqrt(tx * tx + ty * ty + 1), c = (-tx * HV[0] - ty * HV[1] + HV[2]) / l; return c > 0.9 ? Math.pow(c, 45) : 0; };
   function matIce(q) {
-    const hw = 4.5, r = bodyR(q), x = q.x, y = q.y;
-    const hwv = hw + 0.35 * (fbm(q.s * 0.12 + 4, 0.5, 2) - 0.5);
-    if (r > hwv + 0.4) return;
-    const pr = c01(1 - (r / hwv) ** 2.4);
-    let h = 4.3 * Math.pow(pr, 0.42) + 0.34 * (fbm(x * 0.3, y * 0.3, 3) - 0.5) * pr + 0.05 * vn(x * 2.2, y * 2.2) * pr;
-    // what scatters inside: a feathery cloudy core of trapped air, a few bubbles, frost on the skin
-    const endF = q.e > -1.5 && !q.jend ? c01(-q.e * 0.4) : 1;
-    const core = Math.exp(-(q.d * q.d) / 1.8) * sst(0.3, 0.75, fbm(x * 0.22, y * 0.22, 3)) * (0.7 + 0.3 * vn(x * 1.6, y * 1.6)) * endF;
-    let bub = 0;
-    { const c = 1.3, gx = x / c, gy = y / c, ix = Math.floor(gx), iy = Math.floor(gy);
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        const cx = ix + di, cy = iy + dj, h1 = hs(cx * 5 + 3, cy * 7 + 1);
-        if (h1 > 0.17) continue;
-        const bx = (cx + hs(cx, cy + 50) - gx) * c, by = (cy + hs(cx + 50, cy) - gy) * c, rb = 0.09 + 0.2 * hs(cx + 9, cy + 9), dd = hyp(bx, by);
-        if (dd < rb + 0.06) { const ring = sst(rb * 0.55, rb, dd) * (1 - sst(rb, rb + 0.06, dd)), lit = c01(0.5 - (bx * DX + by * DY) / rb); bub = Math.max(bub, ring * (0.45 + 0.55 * lit), dd < rb * 0.5 ? 0.08 : 0); }
-      } }
-    bub *= c01(1.1 - r / hwv);
-    const frost = sst(0.56, 0.74, fbm(x * 0.3 + 7, y * 0.3, 3)) * (0.45 + 0.55 * sst(0.4, 0.7, vn(x * 6.5, y * 6.5))) * (0.45 + 0.55 * (1 - pr));
-    let crack = 0;
-    { const cp = 15, ci = Math.floor(q.s / cp), cs = (hs(ci, 77) - 0.5) * 1.6, cpos = ci * cp + cp * (0.25 + 0.5 * hs(ci, 78));
-      if (hs(ci, 79) < 0.6) { const dist = Math.abs(q.s - cpos - q.d * cs); crack = c01(1 - dist / 0.13) * c01(1 - Math.abs(q.d) / (hw * (0.45 + 0.4 * hs(ci, 80)))); } }
-    const sc = Math.min(1, core * 0.6 + bub + frost * 0.85 + crack * 0.75);
-    q.h = h - crack * 0.1; q.al = c01(0.28 + 0.12 * pr + sc * 0.66) * aa(hwv - r, q.k);
-    q.r = 0.48 + 0.44 * sc; q.g = 0.78 + 0.17 * sc; q.b = 0.95 + 0.05 * sc;
-    q.mt = 3; q.ks = 1.0 - frost * 0.7; q.sh = 240 - frost * 200; q.op = 0.5 + 0.45 * sc;
+    const G = iceG, r = bodyR(q), x = q.x, y = q.y;
+    if (r > ICE_MAX + 1.2 || !G) return;
+    // the bead keeps one width near junctions, so the three runs meet cleanly
+    const jw = q.jend ? sst(-6, -1.5, q.e) : 0;
+    const sd0 = q.seed % 89, rc = iceRc(q.s, sd0, jw), rg = iceRg(q.s, sd0, jw) + (1 - jw) * 0.12 * (vn(x * 1.3, y * 1.3) - 0.5);
+    const cell = G.grid.get(iceKey(Math.floor(x / ICE_CS), Math.floor(y / ICE_CS)));
+    let A = 0, R = 0, Gc = 0, Bc = 0, h = 0, ks = 0.04, sh = 10, op = 0;
+    const over = (a, cr, cg, cb, hh, k2, s2, o2) => { if (a <= 0) return; R = cr * a + R * (1 - a); Gc = cg * a + Gc * (1 - a); Bc = cb * a + Bc * (1 - a); A = a + A * (1 - a); h += Math.max(0, hh) * a; if (a > 0.4) { ks = k2; sh = s2; } op = Math.max(op, o2 * a); };
+    // haze and single grains on the tiles, thinning with distance from the joint
+    if (r > rg - 0.5) {
+      const out = r - rg, haze = 0.3 * Math.exp(-out / 1.5) * (0.6 + 0.6 * fbm(x * 0.35, y * 0.35, 2));
+      const dens = 0.5 * Math.exp(-out / 2.6), gr = vn(x * 2.7 + 31, y * 2.7), grain = sst(1 - dens * 0.3, 1 - dens * 0.3 + 0.05, gr);
+      over(c01(haze), ICE_FERN[0], ICE_FERN[1], ICE_FERN[2], 0.05, 0.02, 8, 0.2);
+      if (grain > 0) over(grain * 0.8, ICE_FERN[0], ICE_FERN[1], ICE_FERN[2], 0.2 + 0.3 * grain, 0.05, 8, 0.4);
+    }
+    // the clear bead in the joint: dark (you see into the gap), glossy, with a rounded meniscus
+    const cg = aa(rg - r, q.k);
+    // (its rim thins over the tiles' rounded arrises, so there the tile shows through; it mirrors the big window softly)
+    if (cg > 0) { const m = c01((rg - r) / 1.1), hg = 0.55 * Math.sqrt(m * (2 - m)), lt = 1 + 2.2 * (1 - m) ** 2; over(cg * (0.95 - 0.3 * (1 - m) ** 2), ICE_GLAZE[0] * lt, ICE_GLAZE[1] * lt, ICE_GLAZE[2] * lt, hg, 0.4, 30, 0.15); }
+    // the ferns, short crystals and needles grown in icePrep: translucent where thin; a facet that lines up glints
+    let best = -1e9, bs = null, bt = 0;
+    for (const id of cell || []) {
+      const sg = G.S[id]; if (sg.kind === 3) continue;
+      const vx = sg.bx - sg.ax, vy = sg.by - sg.ay, l2 = vx * vx + vy * vy || 1e-9, t = c01(((x - sg.ax) * vx + (y - sg.ay) * vy) / l2);
+      const sd = (sg.w0 + (sg.w1 - sg.w0) * t) - hyp(x - sg.ax - vx * t, y - sg.ay - vy * t);
+      if (sd > best) { best = sd; bs = sg; bt = t; }
+    }
+    if (bs) {
+      const cv = aa(best, q.k * 1.3);
+      if (cv > 0) {
+        const w = bs.w0 + (bs.w1 - bs.w0) * bt, thick = c01(w / 0.34), a = cv * (bs.kind === 2 ? 0.9 : 0.55 + 0.4 * thick);
+        const L = bs.lum + iceGlint(bs.tx, bs.ty) * 4;
+        over(a, ICE_FERN[0] * L, ICE_FERN[1] * L, ICE_FERN[2] * L, bs.kind === 2 ? 1.0 : 0.3 + 0.5 * thick, 0.06, 14, 0.5);
+      }
+    }
+    // the ridge of packed rime: a core and the clumps heaped on it
+    let hb = 0, cov = 0;
+    if (r < rc + 1.3) {
+      cov = aa(rc - 0.5 - r, q.k); hb = cov > 0 ? 0.7 * Math.sqrt(c01(1 - (r / (rc - 0.3)) ** 2)) : 0;
+      for (const id of cell || []) {
+        const c = G.S[id]; if (c.kind !== 3) continue;
+        const dd = hyp(x - c.ax, y - c.ay); if (dd > c.w0 + 0.3) continue;
+        cov = Math.max(cov, aa(c.w0 - dd, q.k));
+        if (dd < c.w0) hb = Math.max(hb, c.h + c.w0 * 0.6 * Math.sqrt(1 - (dd / c.w0) ** 2));
+      }
+    }
+    if (cov > 0) {
+      // matte white, made of tiny crystal facets at random tilts, so a few catch the window
+      const fc = 0.5, gx = x / fc, gy = y / fc, ix = Math.floor(gx), iy = Math.floor(gy);
+      let bd = 1e9, fi = 0, fj = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const cx = ix + di, cy = iy + dj, dd = (cx + hs(cx * 3 + 7, cy * 5 + 1) - gx) ** 2 + (cy + hs(cx * 5 + 2, cy * 3 + 9) - gy) ** 2; if (dd < bd) { bd = dd; fi = cx; fj = cy; } }
+      const fh = hs(fi * 7 + 3, fj * 11 + 5), g = 0.86 + 0.14 * fh + iceGlint((hs(fi * 13 + 1, fj * 17 + 4) - 0.5) * 1.7, (hs(fi * 19 + 6, fj * 7 + 2) - 0.5) * 1.7) * 5 * c01(1 - Math.sqrt(bd) * fc / 0.3);   // the facet: a small flat face at the cell's heart
+      over(cov, ICE_RIME[0] * g, ICE_RIME[1] * g, ICE_RIME[2] * g, hb + 0.06 * fh, 0.05, 12, 0.9);
+    }
+    if (A <= 0.002) return;
+    q.al = A; q.r = R / A; q.g = Gc / A; q.b = Bc / A; q.h = Math.max(0.02, h); q.ks = ks; q.sh = sh; q.op = Math.max(0.05, op);
   }
 
-  // ---- Gold Bar: cast ingots laid end to end, satin tops with a stamped cartouche, mirror-bright sloped sides
-  const GOLD = [1.0, 0.6, 0.13];
-  function matGold(q) {
-    if (q.stub) { q.h = 3.8 * aa(4.2 - Math.abs(q.d), q.k); q.al = 0; return; }
-    const d = q.d, ad = Math.abs(d), L = q.L;
-    const c0 = q.seg === 0 ? (Q_ends0J ? 2.8 : 0.6) : 2.7, c1 = q.seg === q.n - 1 ? (Q_ends1J ? 2.8 : 0.6) : 2.7;
-    const av = L - c0 - c1, nb = av > 36 ? 3 : av > 20 ? 2 : 1, gap = 0.9, bl = (av - gap * (nb - 1)) / nb, u = q.a - c0, jj = Math.floor(u / (bl + gap)), lu = u - jj * (bl + gap);
-    if (jj < 0 || jj >= nb || lu > bl + 0.3 || lu < -0.3) return;
-    const bw = 4.1, eb = Math.min(lu, bl - lu, bw - ad);
-    if (eb < -0.3) return;
-    const ins = 1.45, Ht = 3.9, rr = 0.35;
-    // a frustum, its top edges softened
-    let h = eb <= 0 ? 0 : eb < ins - rr ? Ht * eb / ins : eb < ins + rr ? Ht * (ins - rr) / ins + (Ht * rr / ins) * (1 - ((ins + rr - eb) / (2 * rr)) ** 2) * 1 : Ht;
-    const top = eb > ins + rr, tu = lu - ins, tl = bl - 2 * ins, tv = d;
-    let rough = 380;
-    if (top) {
-      const id = (q.seg * 7 + jj + (q.seed % 17)) | 0;
-      h += 0.16 * (fbm(q.x * 0.9 + id, q.y * 0.9, 3) - 0.5) + 0.05 * (vn(q.x * 4, q.y * 4) - 0.5) - 0.22 * (1 - (2 * tu / tl - 1) ** 2) * (1 - (tv / (bw - ins)) ** 2);
-      // the stamped cartouche: a rounded oblong pressed in, with a few struck marks inside
-      const cu = Math.abs(tu - tl / 2) - tl * 0.28, cv = Math.abs(tv) - (bw - ins) * 0.5, cdist = Math.max(cu, cv);
-      if (cdist < 0) { h -= 0.14 * c01(-cdist * 4); const mk = vn(tu * 2.6 + id * 3, tv * 4.5); if (cdist < -0.25 && mk > 0.62) h += 0.08; }
-      rough = 30;
+  // ---- Gold Bar: kilo cast ingots laid end to end, touching at the foot. Each is a frustum, stamped top smaller than the foot,
+  // every edge rounded. Gold is a mirror that tints what it mirrors: the window-side fillets carry a pale glint, the far side
+  // and every foot mirror the shaded table and the crease beneath (deep brown), and the wavy cast top breaks the ceiling into
+  // soft patches. Bars meet in V grooves, mitred at bends and junctions, so the run never breaks.
+  const GOLDW = 6.0, GOLDT = [1.0, 0.64, 0.12];   // base half-width; the tint (saturated by interreflection in the cast ripples)
+  const GOLDX = 0.4, GOLDS = 0.9, GOLDR = 1.6, GOLDA = 63 * Math.PI / 180, GOLDI = GOLDX + GOLDS + GOLDR * Math.sin(GOLDA);
+  const GOLDP = (() => {   // the side profile: height against distance in from the foot, 0.02 steps (steep foot, 63° side, fillet)
+    const n = 220, P = new Float32Array(n + 1), a0 = 84 * Math.PI / 180; let h = 0;
+    for (let i = 1; i <= n; i++) {
+      const x = (i - 0.5) * 0.02;
+      const ang = x < GOLDX ? a0 + (GOLDA - a0) * sst(0, GOLDX, x) : x < GOLDX + GOLDS ? GOLDA : Math.asin(c01(Math.sin(GOLDA) - (x - GOLDX - GOLDS) / GOLDR));
+      h += Math.tan(ang) * 0.02; P[i] = h;
     }
-    q.h = h; q.al = aa(eb + 0.05, q.k); q.r = GOLD[0]; q.g = GOLD[1]; q.b = GOLD[2]; q.mt = 1; q.sh = rough;
+    return P;
+  })();
+  const GOLDH = GOLDP[220];
+  const goldProf = (x) => { if (x <= 0) return 0; const f = x / 0.02; if (f >= 220) return GOLDH; const i = f | 0; return GOLDP[i] + (GOLDP[i + 1] - GOLDP[i]) * (f - i); };
+  const goldCorner = (e1, e2, r) => (e1 < r && e2 < r ? r - hyp(r - e1, r - e2) : Math.min(e1, e2));   // rounded in plan
+  const GOLDG = [0b111101111001111, 0b000000000000010];   // 3×5 stamp glyphs: 9 and .
+  function matGold(q) {
+    const d = q.d, ad = Math.abs(d), side = GOLDW - ad;
+    if (side < -0.6) return;
+    if (q.stub) { q.h = goldProf(goldCorner(side, q.seam, 0.9)); q.al = 0; return; }   // the neighbour's bar, for its shadow
+    const L = q.L, a = q.a, n = q.n, closed = q.end < 0 && (q.seg === 0 || q.seg === n - 1), OV = 0.9, GAP = 0.3;
+    const mS = q.seg > 0 || closed || Q_ends0J, mE = q.seg < n - 1 || closed || Q_ends1J;
+    const nb = Math.max(1, Math.round(L / 24)), bl = L / nb, jj = clamp(Math.floor(a / bl), 0, nb - 1), lo = jj * bl, hi = lo + bl;
+    const mL = jj === 0 && mS, mR = jj === nb - 1 && mE;
+    const eL = jj === 0 ? (mS ? q.seam : a + OV) : a - lo - GAP / 2, eR = jj === nb - 1 ? (mE ? q.seam : L - a + OV) : hi - a - GAP / 2;
+    const left = eL < eR, ee = left ? eL : eR, rr = (left ? mL : mR) ? 0.9 : 1.7;
+    const eb = goldCorner(side, ee, rr);
+    if (eb < -0.3) return;
+    let h = goldProf(eb), rough = 0.1;
+    const id = (q.seg * 5 + jj + q.seed) % 977;
+    if (eb > GOLDI - 0.8) {
+      // the cast top: a slight waviness and orange peel, sunk a little in the middle where the metal shrank as it cooled
+      const m = sst(GOLDI - 0.8, GOLDI + 0.3, eb), x = q.x, y = q.y;
+      const cu = a - (lo + hi) / 2, cv = d, tw = GOLDW - GOLDI, tl = bl / 2 - GOLDI;
+      let rip = 0.2 * (fbm(x * 0.36 + id, y * 0.36, 2) - 0.5) + 0.015 * (fbm(x * 1.9, y * 1.9 + id, 2) - 0.5) - 0.18 * c01(1 - (cu / tl) ** 2) * c01(1 - (cv / tw) ** 2);
+      rough = 0.1 + 0.14 * m;
+      // the struck cartouche: a rounded oblong pressed flat and a little down, "999.9" raised inside it
+      const ch = Math.min(5.2, tl - 1.6), cw = tw - 0.55, rc = 0.8;
+      const qx = Math.abs(cu) - ch + rc, qy = Math.abs(cv) - cw + rc, sd = hyp(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rc;
+      if (ch > 1.5 && sd < 0.45) {
+        const t = sst(0.45, -0.1, sd);
+        rip *= 1 - 0.8 * t; h -= 0.16 * t; rough = rough + (0.05 - rough) * t;
+        if (sd < -0.35) {
+          const gh = Math.min(2.2, cw * 1.25), cs = gh / 5, gwid = cs * 3, pitch = gwid + cs * 1.1, tot = pitch * 5 - cs * 1.1;
+          const ux = cu + tot / 2, ci = Math.floor(ux / pitch), lx = ux - ci * pitch, ly = cv + gh / 2;
+          if (ci >= 0 && ci < 5 && lx < gwid && ly >= 0 && ly < gh) {
+            const col = Math.floor(lx / cs), row = Math.floor(ly / cs), g = GOLDG[ci === 3 ? 1 : 0];
+            if ((g >> (14 - row * 3 - col)) & 1) { const ex = Math.min(lx - col * cs, (col + 1) * cs - lx, ly - row * cs, (row + 1) * cs - ly); h += 0.1 * sst(-0.05, 0.12, ex); }
+          }
+        }
+      }
+      h += rip * m;
+    }
+    q.h = h; q.al = aa(eb + 0.08, q.k); q.r = GOLDT[0]; q.g = GOLDT[1]; q.b = GOLDT[2]; q.mt = 1; q.sh = rough;
+  }
+  // gold's own metal shading: the room it mirrors (a broad window up-left, a ceiling brighter toward it, the sunlit table on
+  // the window side, the table in the bar's own shadow on the far side, and the dark crease right under the foot), tinted
+  // by gold, more deeply the dimmer the reflection (light that has bounced gold to gold), paling to yellow-white in the glint
+  const GOLDM = [0, 0, 0];
+  function goldMetal(nx, ny, nz, cr, cg, cb, rough, ks, vis, ao) {
+    const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1, cA = rx * LX + ry * LY + rz * LZ, wo = 0.52 + rough;
+    const win = 5.5 * (1 - sst(0.28, wo, Math.acos(clamp(cA, -1, 1)))) * (0.52 / wo) ** 2 * vis;   // the window: a broad soft-edged pane
+    const room = (0.36 + 1.0 * Math.max(0, cA) ** 3) * (0.72 + 0.28 * c01(rz));
+    const rh = hyp(rx, ry) || 1e-3, az = (rx * DX + ry * DY) / rh;
+    const ground = 0.27 * (0.22 + 0.78 * sst(-0.4, 0.7, az)) * (1 - 0.88 * sst(0.5, 0.92, -rz));
+    const t = sst(-0.1, 0.06, rz);
+    let e = (ground * (1 - t) + room * t) * (0.5 + 0.5 * ao) + win;
+    const p = 1 + 1.1 * (1 - sst(0.04, 1.0, e)), f = Math.pow(1 - nz, 5);
+    const tr = Math.pow(cr, p), tg = Math.pow(cg, p), tb = Math.pow(cb, p);
+    GOLDM[0] = (tr + (1 - tr) * f) * e; GOLDM[1] = (tg + (1 - tg) * f) * e; GOLDM[2] = (tb + (1 - tb) * f) * e;
+    return GOLDM;
   }
   let Q_ends0J = false, Q_ends1J = false;
 
-  // ---- Red Thread: two-ply red cotton pulled taut between pearl-headed pins standing in the board
-  const RED = lin('#c41f2e'), PEARL = lin('#efe8d8'), STEEL = [0.56, 0.57, 0.58];
-  function pin(q) {
-    const r = hyp(q.px, q.py), R = 2.6, zc = 8.2;
-    if (r < R + 0.3) {
-      const hh = Math.sqrt(c01(1 - (r / R) ** 2)) * R, cov = aa(R - r, q.k);
-      if (zc + hh > q.h || q.al < 1) {
-        q.h = Math.max(q.h, zc + hh); q.lo = r < 0.4 ? 0 : zc - hh; q.al = Math.max(q.al, cov); const g = 0.97 + 0.04 * vn(q.px * 3 + 9, q.py * 3);
-        q.r = PEARL[0] * g; q.g = PEARL[1] * g; q.b = PEARL[2] * g; q.ks = 0.75; q.sh = 110; q.mt = 0; q.post = true; q.op = 1;
+  // ---- Red Thread: the detective's evidence board. Heavy red perle cotton, two plies twisted together, pulled taut a
+  // little above the board and wound once round the needle of a glossy map pin at every corner and end.
+  const RED = lin('#b8142c'), LASER_PIN = lin('#c01420');   // crimson perle cotton; cherry-red moulded pin heads
+  const LASER_RC = 3.45, LASER_RP = 2.1, LASER_ZT = 5.0, LASER_P = 10.5, LASER_RT = 2.8, LASER_RH = 4.8, LASER_ZC = 9.6;
+  // one point of a two-ply cord: s along it, d across it; writes the top ply into q, returns false where there is none
+  function laserCord(q, s, d, zt, ph) {
+    const amp = LASER_RC - LASER_RP, rp = LASER_RP;
+    let hi = -1, lo = 1e9, dc = 0, pi = 0, h2 = -1;
+    for (let i = 0; i < 2; i++) {
+      const f = ph + i * Math.PI, cx = amp * Math.cos(f), cz = amp * 0.75 * Math.sin(f), dd = d - cx;
+      if (dd * dd >= rp * rp) continue;
+      const w = Math.sqrt(rp * rp - dd * dd), top = zt + cz + w;
+      lo = Math.min(lo, zt + cz - w);
+      if (top > hi) { h2 = hi; hi = top; dc = dd; pi = i; } else h2 = Math.max(h2, top);
+    }
+    if (hi < 0) return false;
+    // the fibres: each ply is spun the other way, so its fibres lie across the lobe at a slant; streaky, not ruled
+    const u = dc / rp, fv = s * 0.95 + dc * 0.7 + pi * 13.1, fl = vn(fv * 2.4, s * 0.16 + pi * 5), fibre = Math.pow(1 - Math.abs(2 * fl - 1), 3);
+    const fuzz = vn(s * 3.1 + 40, dc * 3.1 + pi * 9);
+    const groove = h2 > 0 ? Math.exp(-((hi - h2) ** 2) / 0.18) : 0;   // the crevice where the two plies meet
+    const g = (0.84 + 0.26 * fibre + 0.08 * fuzz) * (1 - 0.24 * groove) * (0.94 + 0.06 * Math.sqrt(c01(1 - u * u)));
+    q.h = hi + 0.1 * fibre + 0.04 * (fuzz - 0.5); q.lo = lo; q.al = aa(rp - Math.abs(dc), q.k * 1.4) || q.al;
+    q.r = RED[0] * g; q.g = RED[1] * g; q.b = RED[2] * g; q.ks = (0.22 + 0.3 * fibre) * (1 - groove * 0.7); q.sh = 16; q.mt = 0; q.op = 1;
+    return true;
+  }
+  // At a three-way junction all three runs draw the same pin. Only one of them lets it cast its shadow, so the shadow is not
+  // laid down three times over: the run that leaves the pin heading between 60° and 180° (exactly one of three hex edges).
+  function laserCasts(q) {
+    if (!q.jend || q.end < 0) return true;
+    const last = q.end === 1, sg = last ? q.n - 1 : 0, a = last ? q.A[sg] - q.SL[sg] : q.A[sg], d = q.C[sg], r2 = q.px * q.px + q.py * q.py;
+    if (r2 < 1e-8 || Math.abs(a * a + d * d - r2) > 0.05 * r2 + 0.01) return true;
+    const sg2 = last ? -1 : 1, ux = sg2 * (a * q.px + d * q.py) / r2, uy = sg2 * (a * q.py - d * q.px) / r2, ang = mod(Math.atan2(uy, ux) * 57.29578, 360);
+    return ang >= 60 && ang < 180;
+  }
+  function pin(q) {   // the map pin, and the turn of thread round its needle: a function of the offset from the pin only, so every run draws it the same
+    const r = hyp(q.px, q.py), op = laserCasts(q) ? 1 : 0;
+    if (r < LASER_RT + LASER_RC && r > 0.3) {   // the wrap: the cord bent once round the needle
+      const m = Math.round(TAU * LASER_RT / LASER_P), th = Math.atan2(q.py, q.px), s = th * LASER_RT, d = (r - LASER_RT) * 1.4;   // pulled tight round the needle, the turn is squeezed thinner
+      const save = [q.h, q.lo, q.al, q.r, q.g, q.b, q.ks, q.sh, q.op];
+      if (!(laserCord(q, s, d, LASER_ZT - 0.2, th * m) && q.h > save[0])) [q.h, q.lo, q.al, q.r, q.g, q.b, q.ks, q.sh, q.op] = save;
+      else { q.post = true; q.op = op; }
+    }
+    if (r < LASER_RH + 0.3) {   // the glossy plastic ball
+      const hh = Math.sqrt(c01(1 - (r / LASER_RH) ** 2)) * LASER_RH, cov = aa(LASER_RH - r, q.k);
+      if (LASER_ZC + hh > q.h || q.al < 1) {
+        q.h = Math.max(q.h, LASER_ZC + hh); q.lo = r < 0.45 ? 0 : LASER_ZC - hh; q.al = Math.max(q.al, cov);   // lo 0 at the middle: the needle, seen only in the shadow
+        q.r = LASER_PIN[0]; q.g = LASER_PIN[1]; q.b = LASER_PIN[2]; q.ks = 0.9; q.sh = 140; q.mt = 0; q.post = true; q.op = op;
       }
     }
   }
   function matThread(q) {
-    const R = 1.8, zt = 3.8, d = q.d, ad = Math.abs(d), along = q.a, L = q.L;
-    if (along > -0.2 && along < L + 0.2 && ad < R + 0.7) {
-      if (ad < R) {
-        const hh = Math.sqrt(1 - (d / R) ** 2) * R * 0.8, ang = Math.asin(clamp(d / R, -1, 1)), u = q.s / 1.15 + ang / Math.PI, f = fr(u), ply = Math.sqrt(c01(1 - (2 * f - 1) ** 2));
-        const fib = vn(q.s * 2.2 + ang * 3, ang * 4 + q.s * 0.3);
-        q.h = zt + hh * 0.85 + 0.22 * ply; q.lo = zt - hh; q.al = aa(R - ad, q.k);
-        const g = (0.7 + 0.42 * ply) * (0.92 + 0.2 * fib); q.r = RED[0] * g; q.g = RED[1] * g; q.b = RED[2] * g; q.ks = 0.12; q.sh = 18;
-      } else {
+    const d = q.d, ad = Math.abs(d);
+    if (q.a > -0.2 && q.a < q.L + 0.2 && ad < LASER_RC + 0.7) {
+      if (!laserCord(q, q.s, d, LASER_ZT, TAU * q.s / LASER_P) && ad > LASER_RC - 0.4) {   // a few stray fibres catching the light
         const hair = vn(q.s * 1.7, ad * 2) * vn(q.s * 9.1 + 4, d);
-        if (hair > 0.46) { q.h = zt + 0.3; q.lo = zt - 0.3; q.al = c01((hair - 0.46) * 3) * 0.6 * c01((R + 0.7 - ad) * 2); q.r = RED[0] * 1.05; q.g = RED[1]; q.b = RED[2]; q.op = 0.25; }
+        if (hair > 0.6) { q.h = LASER_ZT + 0.3; q.lo = LASER_ZT - 0.3; q.al = c01((hair - 0.6) * 3) * 0.5 * c01((LASER_RC + 0.7 - ad) * 2); q.r = RED[0] * 1.1; q.g = RED[1] * 1.2; q.b = RED[2] * 1.2; q.op = 0.2; }
       }
     }
-    if (q.pd < 3) pin(q);
+    if (q.pd < LASER_RT + LASER_RC + 0.3) pin(q);
   }
 
-  // ---- Lava: a ropy basalt crust, glassy black, split by cracks that glow from orange-white down to red
-  function blackbody(t) {   // t 0 (dull red) … 1 (yellow-white), linear light
-    if (t < 0.33) { const u = t / 0.33; return [0.25 + 0.6 * u, 0.01 + 0.07 * u, 0.0]; }
-    if (t < 0.7) { const u = (t - 0.33) / 0.37; return [0.85 + 0.3 * u, 0.08 + 0.32 * u, 0.0 + 0.03 * u]; }
-    const u = (t - 0.7) / 0.3; return [1.15 + 0.3 * u, 0.4 + 0.5 * u, 0.03 + 0.3 * u];
+  // ---- Lava: a small channelised pāhoehoe flow seen from above. Black glassy levees, wrinkled into ropes and cracked
+  // into plates whose cracks glow dull red; between them an open channel of melt, hottest (yellow) down the middle and
+  // cooling to orange-red at the banks, with rafts of thin dark skin floating on it. Colour follows temperature (Planck).
+  // The melt's light ripples downstream: three baked layers whose opacities swing 120° apart sum exactly to a travelling
+  // wave (Σ (½+½cos(ωt−2πi/3))(1+cos(φ−2πi/3)) = 3/2 + 3/4·cos(φ−ωt)); φ runs with arc length, so it flows round every bend.
+  const LAVA_T0 = 850, LAVA_T1 = 1500, LAVA_LAM = 6, LAVA_RIP = 0.8;
+  let LAVA_LUT = null;
+  function lavaLUT() {   // kelvin → linear RGB: Planck (Wien) at 610/550/465 nm for the hue; radiance compressed (γ 0.3), as a film's exposure would
+    if (LAVA_LUT) return LAVA_LUT;
+    const c2 = 0.014388, L = [610e-9, 550e-9, 465e-9], Tr = 1400, ex = 2.3;
+    LAVA_LUT = new Float32Array(257 * 3);
+    for (let i = 0; i <= 256; i++) {
+      const T = LAVA_T0 + (LAVA_T1 - LAVA_T0) * i / 256, raw = L.map((l) => Math.pow(L[0] / l, 5) * Math.exp(c2 / (L[0] * Tr) - c2 / (l * T))), sc = ex * Math.pow(raw[0], 0.3) / raw[0];
+      for (let c = 0; c < 3; c++) LAVA_LUT[i * 3 + c] = raw[c] * sc;
+    }
+    return LAVA_LUT;
+  }
+  const LV_E = [0, 0, 0];
+  function lavaGlow(T, w) {   // add w × the light of a surface at T kelvin to LV_E (fading out below LAVA_T0)
+    if (w <= 0 || T <= LAVA_T0 - 120) return;
+    const L = lavaLUT(), f = c01((T - LAVA_T0) / (LAVA_T1 - LAVA_T0)) * 256, i = Math.min(255, f | 0), u = f - i, k = w * c01((T - LAVA_T0 + 120) / 120);
+    for (let c = 0; c < 3; c++) LV_E[c] += k * (L[i * 3 + c] * (1 - u) + L[i * 3 + 3 + c] * u);
+  }
+  const LV_CRUST = [0.02, 0.021, 0.025], LV_OX = [0.06, 0.018, 0.007], LV_RAFT = [0.04, 0.018, 0.013];
+  const LV_C = { w: 0, id: 0, id2: 0, nu: 0, nv: 0 };
+  function lavaCells(gu, gv, PU, PV) {   // jittered-grid Voronoi in flow coordinates (cells PU along × PV across): distance to the nearest border, both ids
+    const iu = Math.floor(gu), iv = Math.floor(gv);
+    let f1 = 1e9, f2 = 1e9, id = 0, id2 = 0, nu = 0, nv = 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const cu = iu + di, cv = iv + dj, ou = (cu + 0.15 + 0.7 * hs(cu * 3 + 1, cv * 7 + 2) - gu) * PU, ov = (cv + 0.15 + 0.7 * hs(cu * 11 + 5, cv * 5 + 9) - gv) * PV, dd = ou * ou + ov * ov, cid = (cu * 37 + cv * 91) & 1023;
+      if (dd < f1) { f2 = f1; id2 = id; f1 = dd; id = cid; nu = ou; nv = ov; } else if (dd < f2) { f2 = dd; id2 = cid; }
+    }
+    LV_C.w = 0.5 * (Math.sqrt(f2) - Math.sqrt(f1)); LV_C.id = id; LV_C.id2 = id2; LV_C.nu = nu; LV_C.nv = nv;
+    return LV_C;
   }
   function matLava(q) {
-    const r = bodyR(q), x = q.x, y = q.y, hw = 5.0 + 0.9 * (fbm(q.s * 0.16 + 2, 1.3, 2) - 0.5);
-    if (r > hw + 0.4) return;
-    const prof = Math.sqrt(c01(1 - (r / hw) ** 2)), hb = 3.4 * Math.pow(prof, 0.6);
-    // crust plates: cells of a jittered grid, stretched a little along the flow; the cracks between them glow
-    const c = 2.6, gx = x / c, gy = y / c, ix = Math.floor(gx), iy = Math.floor(gy);
-    let f1 = 9, f2 = 9, id = 0;
-    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-      const cx = ix + di, cy = iy + dj, dx = cx + 0.1 + 0.8 * hs(cx * 3 + 1, cy * 7 + 2) - gx, dy = cy + 0.1 + 0.8 * hs(cx * 11 + 5, cy * 5 + 9) - gy, dd = dx * dx + dy * dy;
-      if (dd < f1) { f2 = f1; f1 = dd; id = (cx * 37 + cy * 91) & 1023; } else if (dd < f2) f2 = dd;
+    const d = q.d, s = q.s, sd = (q.seed % 997) * 0.731, r = bodyR(q);
+    const hw = 5.7 + 0.3 * (fbm(s * 0.09 + sd, 0.7, 2) - 0.5);
+    if (r > hw + 0.5) return;
+    const free = q.e > -1e8 && !q.jend, front = free ? sst(-4, 1, q.e) : 0;     // a free end is the flow front: the channel stops short, under a crusted lobe
+    const ch = 2.55 + 0.5 * (fbm(s * 0.1 + sd, 4.1, 2) - 0.5), rc = free ? hyp(Math.max(0, q.e + 2.2), d) : Math.abs(d);
+    const sp = s + 0.11 * d * d, side = d < 0 ? 1 : 0;                       // flow coordinate: the middle runs ahead, so folds bow downstream
+    const rope = Math.sin(TAU * sp / 1.8 + 1.8 * fbm(q.x * 0.3 + sd, q.y * 0.3, 2));
+    LV_E[0] = LV_E[1] = LV_E[2] = 0;
+    let h, cr, cg, cb, ks, sh = 70;
+    q.u = 0; q.v = 0;
+    if (rc < ch) {
+      // ---- the channel: melt under a thin orange skin, torn yellow where it stretches, with rafts of thicker crust riding on it
+      const x = rc / ch, core = (1 - x * x) ** 1.5, C = lavaCells(sp / 7.5 + sd, d / 2.6 + 0.5, 7.5, 2.6), hid = hs(C.id, 3);
+      const co = sst(0.58, 0.78, fbm(s * 0.075 + sd + 3, 2.2, 2));               // stretches where the skin has thickened and the melt is crusting over
+      const cwC = (0.3 + 0.35 * core) * (1 - 0.5 * co), open = hid < (0.64 + 0.14 * core) * (1 - 0.6 * co);
+      const raft = open ? 0 : sst(-0.15, 0.25, C.w - cwC) * sst(ch - 0.2, ch - 0.9, rc);
+      const skin = fbm(sp * 0.14 + sd, d * 1.1 + 3, 2), tr = fbm(sp * 0.1 + sd + 9, d * 1.3, 2), tear = sst(0.55, 0.85, 1 - Math.abs(2 * tr - 1));   // streaks drawn out along the flow
+      const Tm = 1075 + 230 * core + 140 * tear * (0.4 + 0.6 * core) * (1 - co) - 120 * sst(0.42, 0.75, skin) - 70 * co, melt = 1 - raft;
+      lavaGlow(Tm, melt);
+      lavaGlow(1250 + 100 * core, 0.6 * melt * sst(0.25, 0, C.w - cwC + 0.12) * (open ? 0 : 1));   // the gap round a raft: fresh melt, brighter
+      const amp = sst(0.3, 0.7, fbm(sp * 0.18 + sd + 4, d * 0.4, 2));
+      q.u = TAU * (sp / LAVA_LAM + 0.8 * fbm(q.x * 0.22 + sd, q.y * 0.22, 2)); q.v = LAVA_RIP * melt * (0.25 + 0.75 * amp);
+      const rim = c01(1 - (C.w - cwC) / 0.45);                                    // a raft is thinnest, and glows, at its torn rim
+      lavaGlow(960 + 140 * rim + 60 * core, raft * (0.2 + 0.7 * rim * rim));
+      const g = 0.7 + 0.6 * hs(C.id, 17), tilt = (C.nu * (hid - 0.5) + C.nv * (hs(C.id, 29) - 0.5)) * 0.08;
+      h = 1.0 + 0.06 * core + raft * (0.38 + 0.1 * rope + tilt) - 0.04 * tear;
+      cr = (LV_RAFT[0] * raft + 0.03 * melt) * g; cg = (LV_RAFT[1] * raft + 0.015 * melt) * g; cb = (LV_RAFT[2] * raft + 0.01 * melt) * g;
+      ks = 0.22 * raft + 0.3 * melt; sh = raft > 0.5 ? 34 : 90;
+    } else {
+      // ---- the levees: glassy black crust, ropy near the channel, split across by cracks; dull red in the open ones
+      const u = c01((rc - ch) / Math.max(0.3, rc - ch + hw - r)), crest = 0.34;
+      const hl = u < crest ? 1.0 + 1.65 * Math.sin(Math.PI / 2 * u / crest) : 2.65 * Math.sqrt(c01(1 - ((u - crest) / (1 - crest)) ** 2)) + 0.2;
+      const C = lavaCells(sp / 4.6 + sd + side * 0.5, (d - (side ? -1 : 1) * (ch + 1.5)) / 3.6, 4.6, 3.6), hid = hs(C.id, 3);
+      const brkN = fbm(sp * 0.16 + sd + side * 31, 5.3 + side * 7, 2);
+      const brk = Math.max(sst(0.64, 0.84, brkN) * sst(0.3, 0.8, u), front > 0 ? front * sst(0.45, 0.7, fbm(q.x * 0.35 + sd, q.y * 0.35, 2)) * sst(0.3, 0.75, u) : 0);   // breakouts at the margin and the front's toe
+      const hot = hs(C.id ^ C.id2, 41) < 0.4 || brk > 0.3;                      // some cracks are open to the melt below; the rest have cooled black
+      const cwB = 0.32 + 0.1 * (1 - u) + 0.5 * brk, crack = c01(1 - C.w / cwB);
+      const inner = sst(0.16, 0, u);                                              // the levee's lip, still hot where it meets the melt
+      const tilt = (C.nu * (hid - 0.5) + C.nv * (hs(C.id, 17) - 0.5)) * 0.06;
+      h = hl + 0.16 * rope * sst(0.85, 0.15, u) * sst(0.3, 0.7, fbm(sp * 0.2 + sd, d * 0.5 + 8, 2)) + tilt - 0.6 * crack * crack + 0.08 * (vn(q.x * 1.2, q.y * 1.2) - 0.5);
+      const ox = (hot ? Math.exp(-C.w / 0.4) : 0) * (0.6 + 0.6 * brk), g = 0.75 + 0.5 * hid + 0.3 * vn(q.x * 0.9 + sd, q.y * 0.9);
+      cr = (LV_CRUST[0] + LV_OX[0] * ox) * g; cg = (LV_CRUST[1] + LV_OX[1] * ox) * g; cb = (LV_CRUST[2] + LV_OX[2] * ox) * g;
+      ks = 0.5 * (1 - crack); sh = 40;
+      if (hot) {
+        lavaGlow(990 - 120 * u + 220 * brk, crack * (0.6 + 0.8 * brk));          // the crack: dull red, orange at a breakout
+        lavaGlow(900 + 60 * brk, Math.exp(-C.w / 0.3) * 0.3 * (1 - crack));       // the crust beside it, just glowing
+      }
+      lavaGlow(1120 - 220 * c01((rc - ch) / 0.45), inner * 0.7);
+      if (crack > 0.3) { const m = 1 - crack * 0.8; cr *= m; cg *= m; cb *= m; }
     }
-    const w = (Math.sqrt(f2) - Math.sqrt(f1)) * c, cw = 0.12 + 0.22 * sst(0.3, 0.8, fbm(x * 0.33 + 3, y * 0.33, 2)) + 0.25 * Math.exp(-(q.d * q.d) / 3);
-    const chan = Math.abs(q.d) < 1.2 + 1.0 * fbm(q.s * 0.15 + 5, 1, 2) && hs(id, 7) > 0.42;   // the molten channel down the middle: some cells are open melt, the rest crust rafting on it
-    const tC = Math.max(c01(1 - w / cw), chan ? 0.8 : 0) * (1 - 0.75 * sst(hw - 1.4, hw - 0.5, r)), plate = Math.sqrt(f1) * c;
-    // vesicles, and ropy folds bowed downstream
-    const ves = vn(x * 3.2 + 7, y * 3.2), fold = Math.sin((q.s - 0.07 * q.d * q.d) * 2.1 + 2.2 * fbm(x * 0.25, y * 0.25, 2));
-    let h = hb + 0.16 * c01(1 - plate / 2) + 0.24 * fold * prof - (ves > 0.8 ? 0.25 : 0) + 0.06 * vn(x * 5, y * 5);
-    h += 0.9 * sst(hw - 1.6, hw - 0.45, r) * (1 - sst(hw - 0.45, hw + 0.1, r));   // a chilled levee along the margin, so the edge reads crisp
-    h -= 1.1 * Math.pow(tC, 0.7) * (1 - 0.7 * sst(hw - 1.4, hw - 0.5, r));
-    const g = 0.8 + 0.45 * hs(id, 3) + 0.3 * vn(x * 1.4, y * 1.4), ox = Math.exp(-w / 0.45) * 0.8 * (1 - sst(hw - 1.6, hw - 0.6, r));
-    q.h = h; q.al = aa(hw - r, q.k * 1.6);
-    q.r = (0.022 + 0.04 * ox) * g; q.g = (0.021 + 0.01 * ox) * g; q.b = (0.023 + 0.003 * ox) * g;   // glassy basalt, rusty where it is thin by a crack
-    q.ks = 0.5 * (1 - tC) * (ves > 0.8 ? 0.25 : 1) * (1 - ox * 0.6); q.sh = 55;
-    // heat: white-orange deep in a crack, dull red bleeding into the thin crust beside it and along the margin
-    const brk = sst(0.55, 0.85, fbm(q.s * 0.22 + 11, 3, 2)) * sst(1.3, 0, hw - r);
-    const heat = Math.max(Math.pow(tC, 0.75), Math.exp(-w / 0.16) * 0.28, brk * 0.8);
-    if (heat > 0.02) {
-      const sw = fbm(x * 0.8 + 9, y * 0.8, 3), mol = chan ? (1 - 0.75 * sst(hw - 1.4, hw - 0.5, r)) : 0;   // open melt: orange, skinned darker in swirls, yellow where it wells up
-      let t = c01(Math.max(tC * (0.62 + 0.3 * prof), brk * 0.55) + 0.06), k = heat * (0.7 + 2.0 * Math.max(tC, brk * 0.6));
-      if (mol > 0.05) { t = t * (1 - mol) + mol * (0.38 + 0.42 * sst(0.45, 0.8, sw)); k = k * (1 - mol) + mol * (0.85 + 0.9 * sw); }
-      const bb = blackbody(t); q.er = bb[0] * k; q.eg = bb[1] * k; q.eb = bb[2] * k;
-      if (tC > 0.2) { const m = 1 - tC; q.r *= m; q.g *= m; q.b *= m; q.ks *= m; }
+    q.h = h; q.al = aa(hw - r, q.k * 1.8); q.r = cr; q.g = cg; q.b = cb; q.ks = ks; q.sh = sh;
+    q.er = LV_E[0]; q.eg = LV_E[1]; q.eb = LV_E[2];
+  }
+  // lava: its extra layers, baked with the run. The heat it throws on the tiles round it (a blurred copy of its light), and the
+  // three ripple layers that make the melt's skin flow downstream.
+  function lavaLayers(b, W, Hh, k, out, it) {
+    const { OWN, AL, ER, EG, EB, UU, VV, GH, BL, T1 } = b, N = W * Hh, layers = [], rad = Math.round(it.glow * k * 0.5);
+    const BG = new Float32Array(N);
+    for (let p = 0; p < N; p++) GH[p] = OWN[p] & 1 ? ER[p] : 0;
+    boxBlur(GH, BL, T1, W, Hh, rad);
+    for (let p = 0; p < N; p++) GH[p] = OWN[p] & 1 ? EG[p] : 0;
+    boxBlur(GH, BG, T1, W, Hh, rad);
+    const ga = new Uint8ClampedArray(N * 4);
+    for (let p = 0; p < N; p++) {
+      if (OWN[p] === 2) continue;
+      const hide = 1 - 0.95 * AL[p], r = BL[p] * 6.5 * hide, g = BG[p] * 6.5 * hide;
+      if (r < 0.004) continue;
+      const o = p * 4; ga[o] = 255; ga[o + 1] = 255 * c01(g / r * 0.85 + 0.05); ga[o + 2] = 255 * c01(g / r * 0.2); ga[o + 3] = 255 * c01(r * 1.05);
     }
+    layers.push({ url: bmpURL(ga, W, Hh), blend: 'screen' });
+    // the ripples: the melt's light, swelling and fading by ±M/2 (M = q.v of it) in bands that travel downstream. In sRGB that is
+    // S0 ± A·cos(φ−ωt) about the static look S0. Layer i adds Δi = Q·(1+cos(φ−2πi/3)) by screen, so its colour is Δi/(1−base); with
+    // opacities ½ + ½·m·cos(ωt−2πi/3) the three add 1.5Q + 0.75·m·Q·cos(φ−ωt). So Q = A/0.75, and the base image keeps S0 − 1.5Q.
+    const mv = (p) => OWN[p] & 1 && AL[p] > 0 && VV[p] > 0;
+    let i0 = W, i1 = -1, j0 = Hh, j1 = -1;   // the ripple layers cover only the channel's box
+    for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) if (mv(j * W + i)) { if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
+    if (i1 < 0) return layers;
+    const w2 = i1 - i0 + 1, h2 = j1 - j0 + 1, R = [0, 1, 2].map(() => new Uint8ClampedArray(w2 * h2 * 4)), E3 = [ER, EG, EB], c = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    const untone = (y) => (y < 0.82 ? y : 0.82 - 0.18 * Math.log(Math.max(1e-3, 1 - (y - 0.82) / 0.18)));
+    for (let p = 0; p < N; p++) {
+      if (!mv(p)) continue;
+      const o = p * 4, o2 = (((p / W) | 0) - j0) * w2 * 4 + ((p % W) - i0) * 4, ph = UU[p], a = 255 * AL[p];
+      for (let ch = 0; ch < 3; ch++) {
+        const S0 = out[o + ch] / 255, full = untone(lin1(S0)), M = E3[ch][p] * VV[p];
+        const A = Math.min((toS(full + 0.5 * M) - toS(Math.max(0, full - 0.5 * M))) / 510, S0 / 2, 1.5 * (1 - S0)), Q = A / 0.75, bs = S0 - 1.5 * Q;
+        out[o + ch] = Math.round(bs * 255);
+        for (let i = 0; i < 3; i++) c[i][ch] = bs > 0.996 ? 0 : c01(Q * (1 + Math.cos(ph - TAU * i / 3)) / (1 - bs));
+      }
+      for (let i = 0; i < 3; i++) { const L = R[i]; L[o2] = 255 * c[i][0]; L[o2 + 1] = 255 * c[i][1]; L[o2 + 2] = 255 * c[i][2]; L[o2 + 3] = a; }
+    }
+    for (let i = 0; i < 3; i++) layers.push({ url: bmpURL(R[i], w2, h2), blend: 'screen', wave: i, box: [i0 / k, j0 / k, w2 / k, h2 / k] });
+    return layers;
+  }
+  // lava: how a ripple layer fades: opacity ½ + ½·m·cos(2πt/T − 2πi/3). Under Reduce Motion it flows more slowly and less deeply.
+  function lavaAnim(L, still) {
+    if (L.wave === undefined) return null;
+    const T = still ? 10 : 5, m = still ? 0.45 : 1, op = (j) => (0.5 + 0.5 * m * Math.cos(TAU * j / 12)).toFixed(3), vals = [];
+    for (let j = 0; j <= 12; j++) vals.push(op(j));
+    return { values: vals.join(';'), dur: T + 's', begin: (-(T - T * L.wave / 3)).toFixed(2) + 's', op: op(-4 * L.wave) };
   }
 
-  // ---- Velvet Rope: crimson velvet over a soft core, sagging between polished brass stanchions, brass ends on the hooks
-  const VELV = lin('#a3122c'), BRASS = [0.92, 0.66, 0.27];
-  function stanchion(q) {
-    const r = hyp(q.px, q.py);
-    if (r > 5.6) return;
-    // the base on the floor, a shaft, a ball finial
-    const Rb = 5.0, Rf = 2.3, zf = 8.3;
-    let h = -1, lo = 0, rough = 260, op = 1;
-    if (r < Rf) { const hh = Math.sqrt(1 - (r / Rf) ** 2) * Rf; h = zf + hh; lo = r < 1.0 ? 0 : zf - hh; rough = 420; }
-    else if (r < 1.05) { h = zf - 1; }
-    else if (r < Rb) { h = 1.25 * Math.pow(1 - (r / Rb) ** 2, 0.6) + 0.15; rough = 160; }
-    if (h < 0) return;
-    if (h <= q.h && q.al >= 1) return;
-    if (r >= Rf && q.al > 0 && q.h > h) return;
-    q.h = Math.max(h, r < Rf ? h : q.h); q.lo = lo; q.al = aa((r < Rf ? Rf : Rb) - r, q.k) || q.al; q.r = BRASS[0]; q.g = BRASS[1]; q.b = BRASS[2]; q.mt = 1; q.sh = rough; q.post = r < Rf; q.op = op;
-    if (r >= Rf && r < Rb) { q.lo = 0; }
+  // ---- Velvet Rope: a plush crimson velvet sleeve over a soft twisted core, hanging in a shallow sag between polished brass
+  // stanchions (ball finial, receiver collar, domed base), its ends crimped into brass ferrules whose snap hooks clip into
+  // the collars. From straight above the sag shows in the shading near the ends and in the shadow, which curves in toward
+  // the rope mid-span. At a three-way junction the ground and the ropes are split by sector like any run (part stays on), so
+  // each shadow falls once; the brass round the post is drawn whole and identically by every run that reaches it.
+  const VELV = lin('#7c0a20'), BRASS = [0.9, 0.58, 0.13];
+  // (board units: a wall edge is 50 long)
+  const VR = 4.7, VZA = 8.8, VSAG = 3.6;                      // rope radius; height of its axis at the hooks; sag mid-span
+  const VBR = 3.6, VBZ = 11.0, VCR = 4.2, VCM = 0.85, VCZ = 8.6, VCUP = 7.6, VBASE = 8.0;   // ball; receiver collar (ring radius, tube, height); its cup's underside; base
+  const VHK = 0.85, VF0 = 6.3, VF1 = 10.4, VFR = 5.05;         // hook rod radius; ferrule from VF0 to VF1 along the rope; its radius
+  function velvetTop(q, cov, h, lo) {   // seen from above the highest surface wins; a faint edge never takes over a solid one
+    if (cov <= 0) return false;
+    const a = q.al, win = a <= 0 || (cov > 0.5 && a <= 0.5) || (h > q.h && (cov > 0.5 || a <= 0.5));
+    q.al = Math.max(a, cov);
+    if (win) { q.h = h; q.lo = lo; }
+    return win;
   }
+  function velvetBrass(q, sh, g) { q.r = BRASS[0] * g; q.g = BRASS[1] * g; q.b = BRASS[2] * g; q.mt = 1; q.sh = sh; q.ks = 0; }
+  function stanchion(q) {
+    const r = hyp(q.px, q.py), k = q.k;
+    if (r > VBASE + 0.5) return;
+    // the base: a polished dome on the tiles, steep enough at its foot to mirror the dim room, a bead round its rim, lightly scuffed
+    const u = r / VBASE, bead = 0.65 * Math.sqrt(c01(1 - ((r - VBASE + 0.65) / 0.65) ** 2));
+    const hb = Math.max(0.25 + 2.9 * Math.pow(c01(1 - u * u), 0.85), bead) + 0.03 * (vn(q.px * 1.8 + 50, q.py * 1.8) - 0.5);
+    if (velvetTop(q, aa(VBASE - r, k), hb, 0)) { velvetBrass(q, 60, 0.95 + 0.06 * vn(q.px * 1.3, q.py * 1.3 + 9)); if (r < VCR + VCM + 0.5) velvetDeep(q); }
+    // the receiver collar under the finial: a ring the hooks clip into
+    const dr = r - VCR;
+    if (Math.abs(dr) < VCM + 0.4) { const hh = Math.sqrt(c01(1 - (dr / VCM) ** 2)) * VCM * 0.6; if (velvetTop(q, aa(VCM - Math.abs(dr), k), VCZ + hh, VCUP)) { velvetBrass(q, 90, 1); if (dr > VCM - 0.3) velvetDeep(q); } }
+    // the ball finial, on a cup over the shaft (the shaft and cup only show in the shadow)
+    if (r < VBR + 0.4) { const hh = Math.sqrt(c01(1 - (r / VBR) ** 2)) * VBR * 0.85; if (velvetTop(q, aa(VBR - r, k), VBZ + hh, r < 1.8 ? 0 : VCUP)) { velvetBrass(q, 110, 1); if (r > VBR - 0.4) velvetDeep(q); } }
+  }
+  // where brass turns its face sideways (the finial's and collar's edges, the base in the collar's lee) it mirrors the
+  // brass and shade beside it, not the bright room: a dark brown line, which also outlines each post on yellow tiles
+  function velvetDeep(q) { q.mt = 0; q.r = BRASS[0] * 0.09; q.g = BRASS[1] * 0.08; q.b = BRASS[2] * 0.07; q.ks = 0.25; q.sh = 30; }
+  // the panel swatch's wall is short (about 30 a side, not 50): draw the whole line there at 0.6 size, so it keeps its proportions
   function matVelvet(q) {
-    const R = 2.9, d = q.d, ad = Math.abs(d), along = q.a, L = q.L, pr = 2.2;
-    if (along > pr - 0.5 && along < L - pr + 0.5 && ad < R + 0.3) {
-      const t = along / L, z = 7.2 - 2.6 * 4 * t * (1 - t), hh = Math.sqrt(c01(1 - (d / R) ** 2)) * R, endD = Math.min(along - pr, L - pr - along);
-      if (endD < 3.4) {   // the brass end cap that clips onto the stanchion
-        const Rc = R * 0.92 + (endD < 0.5 ? -0.6 * (0.5 - endD) : 0), hc = Math.sqrt(c01(1 - (d / Rc) ** 2)) * Rc;
-        if (ad < Rc) { q.h = z + hc + (endD > 3.0 ? 0.3 : 0); q.lo = z - hc; q.al = aa(Rc - ad, q.k) * aa(endD + 0.5, q.k); q.r = BRASS[0]; q.g = BRASS[1]; q.b = BRASS[2]; q.mt = 1; q.sh = endD < 0.6 || endD > 2.9 ? 120 : 340; }
-      } else if (ad < R) {
-        const pile = 0.86 + 0.2 * vn(q.s * 0.3 + d * 0.1, d * 1.6) + 0.16 * (vn(q.x * 7, q.y * 7) - 0.5), crush = vn(q.s * 0.45, d * 0.9);
-        q.h = z + hh + 0.05 * pile; q.lo = z - hh; q.al = aa(R - ad, q.k);
-        q.r = VELV[0] * pile; q.g = VELV[1] * pile; q.b = VELV[2] * pile; q.mt = 2; q.ks = 0.4 + 0.5 * crush; q.h += 0.06 * (vn(q.x * 7, q.y * 7) - 0.5);
+    if (q.k < 3) return velvetRun(q);
+    const vs = 0.6, k0 = q.k;
+    q.d /= vs; q.a /= vs; q.L /= vs; q.s /= vs; q.pd /= vs; q.px /= vs; q.py /= vs; q.k = k0 * vs;
+    velvetRun(q);
+    q.k = k0; q.h *= vs; q.lo *= vs;
+  }
+  function velvetRun(q) {
+    const d = q.d, ad = Math.abs(d), k = q.k, L = q.seg >= 0 ? q.L : q.SL[0], a = q.a;
+    if (a > -1 && a < L + 1 && ad < VFR + 0.5) {
+      // the rope hangs from the ferrule noses: a shallow catenary (a parabola is close enough) between them
+      const ea = Math.min(a, L - a), t = c01((a - VF0) / (L - 2 * VF0)), z = VZA - VSAG * 4 * t * (1 - t);
+      // the snap hook: a brass rod from under the finial, over the collar, into the ferrule's nose
+      if (ea > VBR - 0.6 && ea < VF0 + 0.8 && ad < VHK + 0.4) {
+        const hh = Math.sqrt(c01(1 - (d / VHK) ** 2)) * VHK, zh = VCZ + VCM + 0.1;
+        if (velvetTop(q, aa(VHK - ad, k) * aa(ea - VBR + 0.6, k), zh + hh, zh - hh)) velvetBrass(q, 300, 0.96);
+      }
+      // the ferrule: a brass cup crimped on the rope end, domed nose, one turned groove, a lip where the velvet goes in
+      if (ea > VF0 - 0.3 && ea < VF1 + 0.3) {
+        let rad = VFR;
+        const nose = ea - VF0;
+        if (nose < 1.2) rad *= Math.sqrt(c01(1 - ((1.2 - nose) / 1.2) ** 2)) * 0.55 + 0.45 * c01(nose / 1.2 + 0.35);
+        const gv = (ea - VF0 - 1.8) / 0.4; if (Math.abs(gv) < 1) rad -= 0.4 * (1 - gv * gv);
+        if (ea > VF1 - 0.5) rad += 0.18;
+        const cov = aa(rad - ad, k) * aa(VF1 - ea, k) * aa(nose, k);
+        if (cov > 0) { const hh = Math.sqrt(c01(1 - (d / rad) ** 2)) * rad; if (velvetTop(q, cov, z + hh, z - hh)) { velvetBrass(q, Math.abs(gv) < 1 ? 40 : 140, Math.abs(gv) < 1 ? 0.75 : 1); if (nose < 0.4 || ad > rad - 0.3) velvetDeep(q); } }
+      }
+      // the rope: velvet over a stuffed core, pinched where the ferrule grips it and bunched just past, never quite even
+      if (ea > VF1 - 0.5) {
+        const s = q.seg >= 0 ? q.s : a, pin = Math.exp(-(((ea - VF1) / 1.3) ** 2)), bunch = Math.exp(-(((ea - VF1 - 2.4) / 1.6) ** 2));
+        const R = VR * (1 - 0.08 * pin + 0.045 * bunch + 0.05 * (vn(s * 0.07 + 11, q.seed % 37) - 0.5));
+        if (ad < R + 0.4) {
+          const c = clamp(d / R, -1, 1), hh = Math.sqrt(c01(1 - c * c)) * R, ang = Math.asin(c);
+          const crush = fbm(s * 0.11 + 3.1, ang * 1.1 + q.seed % 31, 2), grain = vn(q.x * 1.6, q.y * 1.6) - 0.5;
+          // the twisted core shows through as a faint spiral; the sleeve creases a little along its length
+          const spiral = Math.sin((s / 9 + ang / TAU) * TAU), crease = vn(s * 0.08 + 7, ang * 0.7);
+          const h = z + hh * (1 + 0.06 * spiral - 0.05 * sst(0.62, 0.85, crease)) + 0.03 * grain;
+          if (velvetTop(q, aa(R - ad, k * 0.65), h, z - hh)) {
+            const g = 0.9 + 0.16 * (crush - 0.5) + 0.07 * grain;
+            q.r = VELV[0] * g; q.g = VELV[1] * g; q.b = VELV[2] * g; q.mt = 2; q.ks = 1.0 + 0.4 * (crush - 0.5) + 0.12 * pin; q.sh = 10;
+          }
+        }
       }
     }
-    if (q.pd < 6) stanchion(q);
+    if (q.pd < VBASE + 0.5) stanchion(q);
+    // brass round a post (base, collar, finial, every rope's hook and ferrule) is drawn whole by each run that reaches it
+    if (q.al > 0 && q.mt !== 2 && q.pd < VBASE + 0.6) q.post = true;
   }
 
-  // ---- Washi Tape: translucent kozo-fibre paper tape, one torn strip per edge, overlapping at the corners
-  const AQUA = [118, 200, 214].map((v) => lin1(v / 255));
+  // ---- Washi Tape: kozo-paper masking tape printed with indigo diagonal stripes, one hand-torn piece per edge, overlapping
+  // at the corners. Each piece is a translucent paper layer (cloudy formation, long whiter fibres) with ink on it; pieces
+  // laid later sit on top, and what lies under a piece is seen through it filtered twice and softened by its scatter.
+  const WASHI = lin('#f4eedd'), WINK = lin('#1b2b66'), WPT = WASHI.map((v) => 0.8 * Math.sqrt(v)), WLT = WINK.map((v, i) => Math.log(v / WASHI[i]));
+  const fieldCV = new Float64Array(64), fieldA = new Float64Array(64), fieldC = new Float64Array(64), fieldT = new Float64Array(64);
   function matWashi(q) {
-    let A = 0, r = 0, g = 0, b = 0, lay = 0;
-    for (let i = 0; i < q.n; i++) {
+    const hw = 5.9, n = q.n;
+    let any = 0;
+    // pass 1: where each piece lies, and how much paper is there
+    for (let i = 0; i < n; i++) {
+      fieldCV[i] = 0;
       const sd = (q.seed * 7 + i * 131) >>> 0, j1 = hs(sd, 1), j2 = hs(sd, 2), j3 = hs(sd, 3), j4 = hs(sd, 4);
-      const rot = (j1 - 0.5) * 0.035, cs = Math.cos(rot), sn = Math.sin(rot), a0 = q.A[i], c0 = q.C[i] - (j2 - 0.5) * 0.9;
-      const a = a0 * cs + c0 * sn, c = -a0 * sn + c0 * cs, L = q.SL[i], hw = 6.1, ac = Math.abs(c);
+      const rot = (j1 - 0.5) * 0.03, cs = Math.cos(rot), sn = Math.sin(rot), a0 = q.A[i], c0 = q.C[i] - (j2 - 0.5) * 0.8;
+      const a = a0 * cs + c0 * sn, c = -a0 * sn + c0 * cs, L = q.SL[i], ac = Math.abs(c);
       if (ac > hw + 0.4) continue;
-      const e0 = 4.6 + 1.6 * j3, e1 = 4.6 + 1.6 * j4;
-      // the torn ends: ragged, feathered with fibres
-      const t0 = a + e0 + 1.1 * (fbm(c * 0.45 + sd, 3.3, 3) - 0.5) + 0.5 * Math.abs(c) / hw * (j3 - 0.5), t1 = L + e1 - a + 1.1 * (fbm(c * 0.45 + sd, 7.7, 3) - 0.5) - 0.5 * Math.abs(c) / hw * (j4 - 0.5);
-      const te = Math.min(t0, t1);
-      if (te < -0.9) continue;
-      // kozo fibres: long thin filaments, lying mostly along the paper's machine direction
-      const f1 = Math.pow(1 - Math.abs(2 * vn(a * 0.3 + c * 0.07 + sd, c * 2.3 - a * 0.05) - 1), 11), f2 = Math.pow(1 - Math.abs(2 * vn(a * 0.45 - c * 0.2 + 31, c * 2.9 + a * 0.16 + sd) - 1), 13);
-      const fibre = f1 * 0.85 + f2 * 0.7, thin = fbm(a * 0.33 + sd, c * 0.33, 3);
-      let cov = aa(hw - ac, q.k * 1.5);
-      if (te < 0.6) { const ff = vn(c * 4.5 + sd, a * 0.6) * vn(c * 1.7, a * 2.3 + 4); cov *= te < 0 ? (ff > 0.5 - te * 0.3 ? c01((ff - 0.5) * 3) : 0) : c01(te / 0.6 + (ff - 0.5)); }
-      if (cov <= 0) continue;
-      const al = cov * clamp(0.7 + 0.14 * (thin - 0.5) + 0.22 * fibre, 0, 0.94);
-      const wt = 0.95 + 0.12 * (thin - 0.5), gap = Math.exp(-((ac - 2.6) ** 2) / 0.3) * 0.07;
-      const cr = AQUA[0] * wt * (1 - gap) + fibre * 0.16, cg = AQUA[1] * wt * (1 - gap) + fibre * 0.15, cb = AQUA[2] * wt * (1 - gap) + fibre * 0.13;
-      r = cr * al + r * (1 - al); g = cg * al + g * (1 - al); b = cb * al + b * (1 - al); A = al + A * (1 - al); lay++;
+      // past a bend the end is torn well beyond the corner, as a hand-laid piece is; at a junction or a free end, less far
+      // (the torn tip, fringe included, must stay inside the run's reach)
+      const e0 = (i > 0 ? 6 + 1.8 * j3 : Q_ends0J ? 4.4 + 1.2 * j3 : 3.6 + 1.2 * j3), e1 = (i < n - 1 ? 6 + 1.8 * j4 : Q_ends1J ? 4.4 + 1.2 * j4 : 3.6 + 1.2 * j4), o = sd % 211;
+      // hand-torn ends: a slanting line, ragged at two scales
+      const near0 = a < L / 2, te = near0 ? a + e0 + 0.5 * c * (j3 - 0.5) + 2.6 * (fbm(c * 0.26 + o, 3.3, 3) - 0.5) + 0.7 * (vn(c * 1.6 + o, 8.1) - 0.5)
+        : L + e1 - a + 0.5 * c * (j4 - 0.5) + 2.6 * (fbm(c * 0.26 + o, 7.7, 3) - 0.5) + 0.7 * (vn(c * 1.6 + o, 2.9) - 0.5);
+      if (te < -2.2) continue;
+      fieldA[i] = a; fieldC[i] = c; fieldT[i] = te;
+      fieldCV[i] = aa(hw - ac + 0.07 * (vn(a * 2.3 + o, c) - 0.5), q.k * 1.3);
+      any = 1;
     }
-    if (A <= 0) return;
-    q.al = A; q.r = r / A; q.g = g / A; q.b = b / A; q.h = 0.1 + 0.06 * lay; q.ks = 0.03; q.sh = 8; q.op = 0.25;
+    if (!any) return;
+    // pass 2: composite, bottom piece first
+    let A = 0, r = 0, g = 0, b = 0, lay = 0, lift = 0, crease = 0;
+    for (let i = 0; i < n; i++) {
+      const cov = fieldCV[i];
+      if (cov <= 0) continue;
+      let above = 0; for (let j = i + 1; j < n; j++) above = Math.max(above, fieldCV[j] * c01(fieldT[j] + 0.5));
+      const sd = (q.seed * 7 + i * 131) >>> 0, o = sd % 211, a = fieldA[i], c = fieldC[i], te = fieldT[i], L = q.SL[i];
+      // now and then a torn corner lifts off the tile, and a small tented wrinkle runs in from an edge (not under another piece)
+      let li = 0, ci = 0;
+      if (te > -0.6 && above < 0.3 && hs(sd, 6) < 0.45) {
+        const atEnd = hs(sd, 7) < 0.5, sg = hs(sd, 8) < 0.5 ? -1 : 1, Rl = 4 + 2.5 * hs(sd, 9), dd = te + (hw - sg * c);
+        if ((atEnd ? a > L / 2 : a < L / 2) && dd < Rl) li = 1.3 * Math.pow(1 - dd / Rl, 1.6) * c01(cov);
+      }
+      if (above < 0.3 && hs(sd, 10) < 0.4) {
+        const sg = hs(sd, 11) < 0.5 ? -1 : 1, th = 1.2 + 0.7 * hs(sd, 12), ax = L * (0.2 + 0.6 * hs(sd, 13)), ct = Math.cos(th), st = Math.sin(th);
+        const wa = a - ax, wc = c - sg * hw, along = sg * (-wa * ct - wc * st), dl = -wa * st + wc * ct, len = 4 + 4 * hs(sd, 14);
+        if (along > -0.5 && along < len) ci = 0.2 * Math.exp(-dl * dl / 0.3) * sst(len, len * 0.4, along) * cov;
+      }
+      lift = Math.max(lift, li); crease = Math.max(crease, ci);
+      // off the tile there is air under the paper instead of adhesive, so it scatters more: whiter and less see-through
+      const air = Math.max(sst(0.03, 0.5, li), sst(0.02, 0.12, ci));
+      // the paper: cloudy formation and long kozo fibres lying mostly along the tape
+      const form = fbm(a * 0.22 + o, c * 0.22, 2);
+      const f1 = Math.pow(1 - Math.abs(2 * vn(a * 0.16 + c * 0.05 + o, c * 1.5 - a * 0.035) - 1), 14);
+      const f2 = Math.pow(1 - Math.abs(2 * vn(a * 0.2 - c * 0.1 + 31, c * 1.9 + a * 0.09 + o) - 1), 16);
+      const fib = Math.min(1, f1 + f2 * 0.8), grain = vn(a * 3.1 + o, c * 3.1);
+      let pa, pr, pg, pb, m = 0, dn = 1;
+      if (te >= 0) {
+        pa = cov * clamp(0.86 + 0.14 * (form - 0.5) + 0.12 * fib, 0.7, 0.97) * (0.8 + 0.2 * sst(0, 0.9, te));
+        pa += (cov - pa) * 0.6 * air;
+        const w = 0.95 + 0.06 * (grain - 0.5) + 0.06 * fib - 0.04 * (form - 0.5) + 0.05 * air;
+        pr = WASHI[0] * w; pg = WASHI[1] * w; pb = WASHI[2] * w;
+        // the print: a ruled border along each slit edge and bold diagonal stripes between, the edges bitten by the
+        // fibres and the density mottled; softened when seen through a piece above
+        const P = 8.4, ph = hs(sd, 5) * P, bite = 0.05 * (vn(a * 2.6 + o, c * 2.6) - 0.5), u = (a + c) * 0.7071 + ph + bite;
+        const soft = 0.22 + 1.1 * above, ac = Math.abs(c), bo = hw - 0.35, bi = hw - 1.3;
+        const ms = c01(0.5 + (1.85 - Math.abs(fr(u / P) - 0.5) * P) / soft), mb = c01(0.5 + Math.min(ac - bi, bo - ac) / soft);
+        m = Math.max(ms, mb) * sst(-0.1, 0.5, te); dn = 0.95 + 0.3 * (vn(a * 0.6 + o, c * 0.6 + 5) - 0.5) - 0.1 * fib - 0.1 * grain;
+        m = c01(m) * (1 - 0.25 * above);
+      } else {
+        // the torn fringe: loose fibres pulled out past the tear, no ink on them
+        const wisp = Math.pow(1 - Math.abs(2 * vn(c * 2.2 + o, a * 0.45) - 1), 5);
+        pa = cov * wisp * 0.85 * sst(-2.2, -0.2, te);
+        if (pa < 0.01) continue;
+        pr = WASHI[0] * 1.03; pg = WASHI[1] * 1.03; pb = WASHI[2] * 1.03;
+      }
+      // ink absorbs (Beer-Lambert): its density scales the optical depth; m is the area it covers
+      const la = pa + (1 - pa) * m * 0.9, lr = pr * (1 - m + m * Math.exp(dn * WLT[0])), lg = pg * (1 - m + m * Math.exp(dn * WLT[1])), lb = pb * (1 - m + m * Math.exp(dn * WLT[2]));
+      r = lr * la + r * (1 - la) * WPT[0]; g = lg * la + g * (1 - la) * WPT[1]; b = lb * la + b * (1 - la) * WPT[2]; A = la + A * (1 - la);
+      if (te >= 0) lay++;
+    }
+    if (A <= 0.003) return;
+    q.al = c01(A); q.r = r / A; q.g = g / A; q.b = b / A;
+    q.h = 0.2 + 0.08 * Math.max(0, lay - 1) + lift + crease;
+    if (lift > 0.06) q.lo = q.h - 0.08;
+    q.ks = 0.02; q.sh = 6; q.op = lift > 0.06 ? 0.55 : 0.32;
   }
 
   // =====================================================================================================
   const ITEMS = {
-    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 4.2, reach: 4.6, hmax: 10.5, sha: 0.68, pen: 0.7 },
+    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 14.7, sha: 0.72, pen: 0.45, aoa: 0.75, nrm: true, pvo: [0, 3.5] },
     brick: { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 },
-    hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 7.2, hmax: 8.2 },
-    rope: { mat: matRope, mode: 'round', rho: 6, reach: 4.4, hmax: 4.7, part: false },
-    ice: { mat: matIce, mode: 'round', rho: 6, reach: 5.0, hmax: 4.9, caustic: 1 },
-    gold: { mat: matGold, mode: 'mitre', reach: 4.4, hmax: 4.1 },
-    laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 3.0, reach: 2.6, hmax: 10.9, part: false, sha: 0.78, pen: 0.45 },
-    lava: { mat: matLava, mode: 'round', rho: 7, reach: 5.8, hmax: 4.2, emissive: true, glow: 5 },
-    velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 5.6, reach: 3.3, hmax: 10.7, part: false },
-    field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 0.5, part: false },
+    hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.3, hmax: 8.6 },
+    rope: { mat: matRope, mode: 'round', rho: 7, reach: 7.4, hmax: 9.8, sha: 0.56, aoa: 0.56, rechain: 1 },
+    ice: { mat: matIce, prep: icePrep, mode: 'round', rho: 4, reach: 10.2, hmax: 3.6, sha: 0.55 },
+    gold: { mat: matGold, mode: 'mitre', reach: 6.2, hmax: 4.6, metal: goldMetal, sha: 0.62 },
+    laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 6.8, reach: 4.2, hmax: 14.6, part: false, sha: 0.72, pen: 0.85 },
+    lava: { mat: matLava, mode: 'round', rho: 7, reach: 6.3, hmax: 3.4, emissive: true, glow: 8, layers: lavaLayers, anim: lavaAnim },
+    velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 8.0, reach: 5.6, hmax: 14.4, sha: 0.58 },
+    field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 1.6, part: false, sha: 0.75 },
   };
 
   // ---------- one run: normalised (a run and its reverse are the same), cached by shape and by what meets its ends ----------
@@ -12312,7 +13060,7 @@ defSkins((() => {
       CACHE.set(R.key, C);
       const st = STAT[R.id] || (STAT[R.id] = { n: 0, ms: 0 }); st.n++; st.ms += performance.now() - t0;
     }
-    return { url: C.url, glow: C.glow, x: R.ox + C.x, y: R.oy + C.y, w: C.w, h: C.h };
+    return { url: C.url, layers: C.layers, anim: ITEMS[R.id].anim, x: R.ox + C.x, y: R.oy + C.y, w: C.w, h: C.h };
   }
   const runImage = (id, pts, ctx, k) => bakeKey(runKey(id, pts, ctx, k));
   // the twelve single-edge walls (3 directions, each end free or a junction) are the commonest new walls: bake them in idle time
@@ -12336,19 +13084,48 @@ defSkins((() => {
   function place(g, im, H, fade) {
     const mk = H.mk;
     g.append(mk('image', { href: im.url, x: f2(im.x), y: f2(im.y), width: f2(im.w), height: f2(im.h), preserveAspectRatio: 'none', style: fade ? 'animation:mfade .35s ease-out' : '' }));
-    if (im.glow) {   // lava's glow, breathing slowly (more slowly and less under Reduce Motion)
-      const gi = mk('image', { href: im.glow, x: f2(im.x), y: f2(im.y), width: f2(im.w), height: f2(im.h), preserveAspectRatio: 'none', style: 'mix-blend-mode:screen;pointer-events:none' });
-      const still = H.still(), ph = (Math.abs(im.x * 7 + im.y * 3) % 9).toFixed(1);
-      gi.append(mk('animate', { attributeName: 'opacity', values: still ? '1;.8;1' : '1;.55;1', dur: still ? '16s' : '7s', begin: '-' + ph + 's', repeatCount: 'indefinite', calcMode: 'spline', keyTimes: '0;.5;1', keySplines: '.45 0 .55 1;.45 0 .55 1' }));
-      g.append(gi);
+    if (im.layers) for (const L of im.layers) {   // lava: an item's extra layers, each optionally fading on a loop
+      const A = im.anim && im.anim(L, H.still());
+      const bx = L.box || [0, 0, im.w, im.h];   // a layer may cover only part of the run's image (box: x, y, w, h from its corner)
+      const li = mk('image', { href: L.url, x: f2(im.x + bx[0]), y: f2(im.y + bx[1]), width: f2(bx[2]), height: f2(bx[3]), preserveAspectRatio: 'none', opacity: A ? A.op : 1, style: 'pointer-events:none' + (L.blend ? ';mix-blend-mode:' + L.blend : '') });
+      if (A) li.append(mk('animate', { attributeName: 'opacity', values: A.values, dur: A.dur, begin: A.begin, repeatCount: 'indefinite' }));
+      g.append(li);
     }
+  }
+  // rope: an opt-in (ITEMS.<id>.rechain) for walls that must be one continuous thing. The game chains its runs by rounded
+  // coordinates, and now and then splits a run at an ordinary bend, or runs one straight through a three-way junction. This
+  // re-chains the board's runs with the same tolerance the junctions use here: a run breaks only where three walls meet or
+  // one stops. Each new run is drawn into the <g> of one of the runs it was made from, an old one if it has one (so a run
+  // that grows by a new wall doesn't fade out and back in).
+  function rechain(runs) {
+    const vk = (p) => Math.round(p[0] * 2) + ',' + Math.round(p[1] * 2), segs = [], adj = new Map(), P = new Map();
+    for (const r of runs) for (let i = 0; i + 1 < r.p.length; i++) {
+      const a = vk(r.p[i]), b = vk(r.p[i + 1]);
+      if (a === b) continue;
+      if (!P.has(a)) P.set(a, r.p[i]); if (!P.has(b)) P.set(b, r.p[i + 1]);
+      segs.push({ a, b, r });
+    }
+    segs.forEach((s, i) => { for (const k of [s.a, s.b]) { if (!adj.has(k)) adj.set(k, []); adj.get(k).push(i); } });
+    const used = new Uint8Array(segs.length), out = [];
+    const starts = [...adj.keys()].sort((a, b) => (adj.get(a).length === 2) - (adj.get(b).length === 2));
+    for (const s0 of starts) for (;;) {
+      let k = s0, i = adj.get(k).find((j) => !used[j]);
+      if (i == null) break;
+      const p = [P.get(k)], isNew = (r) => !!(r.g.classList && r.g.classList.contains('new'));
+      let src = segs[i].r;
+      for (;;) { used[i] = 1; const sg = segs[i]; if (isNew(src) && !isNew(sg.r)) src = sg.r; k = sg.a === k ? sg.b : sg.a; p.push(P.get(k)); if (adj.get(k).length !== 2) break; i = adj.get(k).find((j) => !used[j]); if (i == null) break; }
+      out.push({ g: src.g, p, id: src.id, H: src.H });
+    }
+    return out;
   }
   const BUDGET = 45;   // ms of baking per frame; walls beyond it are baked over the next frames and fade in
   let later = [], laterT = 0;
   function flush() {
     sched = false;
     const t0 = performance.now(), runs = pend; pend = [];
-    const live = runs.filter((r) => r.g.isConnected), use = live.length ? live : runs;
+    const live = runs.filter((r) => r.g.isConnected);
+    let use = live.length ? live : runs;
+    if (use.length && ITEMS[use[0].id] && ITEMS[use[0].id].rechain) use = rechain(use);   // rope: opt-in, see rechain()
     const vkey = (x, y) => Math.round(x * 2) + ',' + Math.round(y * 2), vmap = new Map();
     for (const r of use) {
       const p = r.p, n = p.length - 1, closed = hyp(p[0][0] - p[n][0], p[0][1] - p[n][1]) < 0.05;
@@ -12393,9 +13170,10 @@ defSkins((() => {
     return (H) => {
       let u = PV.get(id);
       if (!u) {
-        const t0 = performance.now(), pts = [[-12, 15.5], [6.2, 5], [6.2, -15.5]].map((p) => [p[0] * PS, p[1] * PS]);
+        const t0 = performance.now(), o = ITEMS[id].pvo || [0, 0];   // picket: pvo nudges the swatch's wall, for a wall that stands up out of its run
+        const pts = [[-12, 15.5], [6.2, 5], [6.2, -15.5]].map((p) => [(p[0] + o[0]) * PS, (p[1] + o[1]) * PS]);
         const im0 = runImage(id, pts, [[], []], KP * PS), im = Object.assign({}, im0, { x: im0.x / PS, y: im0.y / PS, w: im0.w / PS, h: im0.h / PS });
-        u = `<svg viewBox="-28 -21 56 42" xmlns="http://www.w3.org/2000/svg"><image href="${im.url}" x="${f2(im.x)}" y="${f2(im.y)}" width="${f2(im.w)}" height="${f2(im.h)}" preserveAspectRatio="none"/>${im.glow ? `<image href="${im.glow}" x="${f2(im.x)}" y="${f2(im.y)}" width="${f2(im.w)}" height="${f2(im.h)}" preserveAspectRatio="none" style="mix-blend-mode:screen"/>` : ''}</svg>`;
+        u = `<svg viewBox="-28 -21 56 42" xmlns="http://www.w3.org/2000/svg"><image href="${im.url}" x="${f2(im.x)}" y="${f2(im.y)}" width="${f2(im.w)}" height="${f2(im.h)}" preserveAspectRatio="none"/>${(im.layers || []).map((L) => { const A = im.anim && im.anim(L, true), bx = (L.box || [0, 0, im0.w, im0.h]).map((v) => v / PS); return `<image href="${L.url}" x="${f2(im.x + bx[0])}" y="${f2(im.y + bx[1])}" width="${f2(bx[2])}" height="${f2(bx[3])}" preserveAspectRatio="none" opacity="${A ? A.op : 1}" style="mix-blend-mode:${L.blend || 'normal'}"/>`; }).join('')}</svg>`;
         PV.set(id, u); (STAT[id] || (STAT[id] = { n: 0, ms: 0 })).preview = performance.now() - t0;
       }
       return u;
