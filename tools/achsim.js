@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Simulates a player over weeks or months of puzzles against the real achievement code (pulled from hexalexagon.html),
-// and reports errors, duplicate ids and what unlocks when. Run it after any achievement change: "errors: 0" is the bar.
+// and reports errors (duplicate ids and names count as errors) and what unlocks when. Run it after any achievement change: "errors: 0" is the bar.
 //   node tools/achsim.js [days=60] [puzzlesPerDay=3] [--locked] [--json] [--seed N]
 //     --locked  also list what never unlocked     --json  write tools/.cache/unlocks-<seed>.json and defs.json
 // The sim plays classic boards only, during waking hours, and never touches Style, Modes or most of the interface,
@@ -61,7 +61,8 @@ for(let d=0; d<days; d++){
   if(d===0) H.AE.ev({type:'panel'});
 }
 const A=H.AE._A(); const D=H.AE._defs;
-const ids={}; D.forEach(d=>ids[d.id]=(ids[d.id]||0)+1); const dup=Object.entries(ids).filter(([k,v])=>v>1); if(dup.length) console.log('DUPLICATE IDS',dup);
+// two achievements may never share an id or a name: each counts as an error, so "errors: 0" catches it
+for (const key of ['id','name']) { const n={}; D.forEach(d=>n[d[key]]=(n[d[key]]||0)+1); for (const [k,v] of Object.entries(n)) if (v>1) H.AE._errs.push(['duplicate '+key, k, v+' times']); }
 const errs=H.AE._errs; const eg={}; errs.forEach(e=>{eg[e.join(' | ')]=(eg[e.join(' | ')]||0)+1;}); console.log('errors:',Object.keys(eg).length, Object.entries(eg).slice(0,20));
 const byDay={}; for(const [id,ts] of Object.entries(A.un)){ const w=Math.floor((ts-start)/(864e5)); (byDay[w]=byDay[w]||[]).push(id); }
 console.log('puzzles played',pi,'unlocked',Object.keys(A.un).length,'of',D.length, 'doc bytes', JSON.stringify(A).length);

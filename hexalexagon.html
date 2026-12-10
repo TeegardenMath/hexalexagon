@@ -13736,14 +13736,15 @@ function checkStyleUnlocks() {
     const done = MEDIA_IDS.filter((m) => medHave(m) === MCATS.length || owns(SBY.medium[m])), had = store.get('hexlex:medDone');
     const fresh = had ? done.filter((m) => !had.includes(m)) : [];
     if (!had || fresh.length) store.set('hexlex:medDone', done);
-    if (fresh.length) AE.notify(fresh.length > 1 ? `${fresh.length} media complete` : `${MEDIA[fresh[0]].name} complete`, 'The whole look is yours. Tap to wear it.', openStyle);
+    // one medium: the tap puts it on (and shows it off); several: the tap opens the panel to choose
+    if (fresh.length) AE.notify(fresh.length > 1 ? `${fresh.length} media complete` : `${MEDIA[fresh[0]].name} complete`, fresh.length > 1 ? 'The whole looks are yours. Tap to pick one to wear.' : 'The whole look is yours. Tap to wear it.', fresh.length > 1 ? openStyle : () => { openStyle(); setLook('medium', fresh[0], 'notify'); demoParty(120); });
   }
   const seen = store.get('hexlex:styleSeen') || [], openNow = allItems().filter((it) => it.ach && isOpenItem(it)).map(ikey);
   const fresh = openNow.filter((x) => !seen.includes(x));
   if (fresh.length) {
     store.set('hexlex:styleSeen', seen.concat(fresh));
     const names = fresh.map((x) => { const [k, id] = x.split(':'); return SBY[k][id].name + ' ' + catName(k); });
-    AE.notify(fresh.length > 1 ? `${fresh.length} secret styles` : 'Secret style unlocked', names.join(' · ') + '. Tap to try it on.', openStyle);
+    AE.notify(fresh.length > 1 ? `${fresh.length} secret styles` : 'Secret style unlocked', names.join(' · ') + (fresh.length > 1 ? '. Tap to see them.' : '. Tap to try it on.'), fresh.length > 1 ? openStyle : () => { const [k, id] = fresh[0].split(':'); openStyle(); setLook(k, id, 'notify'); if (k === 'party' && id !== 'quiet') demoParty(0); });
   }
   renderStyle();
 }
@@ -15380,7 +15381,7 @@ const AE = (() => {
   quest('wr', 'ohmy', 'Oh My!', 'Find LIONS, TIGERS and BEARS (any puzzles)', 'lion lions,tiger tigers,bear bears', 'Lions and tigers and…');
   quest('wr', 'fourseasons', 'Four Seasons', 'Find SPRING, SUMMER, AUTUMN (or FALL) and WINTER', 'spring springs,summer summers,autumn autumns fall,winter winters', 'Vivaldi would approve.');
   quest('wr', 'compass', 'Compass Rose', 'Find NORTH, SOUTH, EAST and WEST', 'north,south,east,west', 'Never Eat Shredded Wheat.');
-  quest('wr', 'senses', 'Sixth Sense', 'Find SIGHT, SOUND, TOUCH, TASTE and SMELL', 'sight sights,sound sounds,touch,taste tastes,smell smells', 'Five ways in.');
+  quest('wr', 'senses', 'Come to Your Senses', 'Find SIGHT, SOUND, TOUCH, TASTE and SMELL', 'sight sights,sound sounds,touch,taste tastes,smell smells', 'Five ways in.');
   quest('wr', 'elemental', 'Elemental', 'Find EARTH, WIND and FIRE', 'earth,wind winds,fire fires', 'September’s favourite band.');
   quest('wr', 'sins', 'Guilty Pleasure', 'Find all seven deadly sins', 'pride,greed,lust,envy,gluttony,wrath,sloth', 'Seven of them, all deadly.');
   quest('wr', 'saint', 'Saint', 'Find FAITH, HOPE and CHARITY', 'faith,hope hopes,charity', 'And the greatest of these…');
@@ -15575,7 +15576,7 @@ const AE = (() => {
   goal('ca', 'resolution', 'New Year’s Resolution', 'Play every day of the first week of January', () => { const y = now().getFullYear(); let n = 0; for (let k = 1; k <= 7; k++) if (set('days').includes(`${y}-01-0${k}`)) n++; return n; }, 7, 'secret');
   word('ca', 'valentine', 'Be Mine', 'Find a word of love on February 14', (e) => isDay(2, 14) && LOVE.has(e.w));
   solve('ca', 'piday', 'Pi Day', 'Solve a puzzle on March 14', () => isDay(3, 14));
-  word('ca', 'irish', 'Luck of the Irish', 'Find GREEN, CLOVER or LUCK on March 17', (e) => isDay(3, 17) && inS(e.w, W('green clover luck lucky shamrock gold rainbow')));
+  word('ca', 'irish', 'Luck of the Irish', 'Find GREEN, CLOVER or LUCK on March 17', (e) => isDay(3, 17) && inS(e.w, W('green clover luck lucky gold')));
   on('ca', 'fool', 'This Achievement Does Not Exist', 'Open the game on April 1', 'secret', 'load', () => isDay(4, 1));
   word('ca', 'earthday', 'Earth Day', 'Find a landscape word on April 22', (e) => isDay(4, 22) && (inCat(e.w, 'land') || inS(e.w, W('earth planet'))));
   solve('ca', 'bookworm', 'Bookworm', 'Solve on World Book Day, April 23', () => isDay(4, 23));
@@ -15625,7 +15626,7 @@ const AE = (() => {
   const easterDay = (y) => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451); return [Math.floor((h + l - 7 * m + 114) / 31), ((h + l - 7 * m + 114) % 31) + 1]; };
   const nthSun = (mo, n) => { const d = now(); return d.getMonth() === mo - 1 && d.getDay() === 0 && Math.ceil(d.getDate() / 7) === n; };
   word('ca', 'easter', 'Egg Hunt', 'Find EGGS or a BUNNY on Easter Sunday', (e) => { const [m, dd] = easterDay(now().getFullYear()); return isDay(m, dd) && inS(e.w, W('egg eggs bunny bunnies chick chicks basket')); });
-  word('ca', 'paddy', 'Luck of the Irish', 'Find GREEN, LUCK or CLOVER on St Patrick’s Day', (e) => isDay(3, 17) && inS(e.w, W('green luck lucky clover shamrock irish rainbow')));
+  word('ca', 'paddy', 'Wearing of the Green', 'Find a SHAMROCK, a RAINBOW or something IRISH on St Patrick’s Day', (e) => isDay(3, 17) && inS(e.w, W('shamrock irish rainbow leprechaun')));
   word('ca', 'mum', 'Call Your Mother', 'Find MOTHER on Mother’s Day', (e) => nthSun(5, 2) && inS(e.w, W('mother mothers mama mommy mummy')));
   word('ca', 'dad', 'Dad Joke', 'Find FATHER on Father’s Day', (e) => nthSun(6, 3) && inS(e.w, W('father fathers papa daddy')));
   word('ca', 'turkey', 'Talking Turkey', 'Find TURKEY or GRAVY on Thanksgiving', (e) => { const d = now(); return d.getMonth() === 10 && d.getDay() === 4 && d.getDate() >= 22 && d.getDate() <= 28 && inS(e.w, W('turkey gravy stuffing pumpkin pilgrim')); });
@@ -15868,7 +15869,7 @@ const AE = (() => {
   goal('cr', 'shorts25', 'Short Attention Span', 'Try 25 words that are too short', () => cnt('shorts'), 25, 'secret');
   on('cu', 'knock', 'Knock Knock', 'Click on a wall', 'secret', 'knock', () => true);
   on('cu', 'tldr', 'Yeah, Yeah', 'Close How to play', 'secret', 'how', (e) => !e.open);
-  on('cu', 'rtfm', 'Read the Manual', 'Open How to play again', 'secret', 'how', (e) => e.open);
+  on('cu', 'rtfm', 'Second Reading', 'Open How to play again', 'secret', 'how', (e) => e.open);
   on('cu', 'showbonus', 'Show Your Work', 'Open the bonus words list', 'secret', 'bonusbox', (e) => e.open && bonusFound.length > 0);
   on('hb', 'squatter', 'Squatter', 'Keep the game open for a whole day', 'secret', 'tick', () => Date.now() - sx.t0 >= 24 * 3600e3);
   goal('cu', 'cards25', 'Thumbing Through', 'Click 25 different achievements in the list', () => size('cards'), 25, 'secret');
@@ -16154,6 +16155,7 @@ const AE = (() => {
   /* event intake: update stats, then test everything still locked */
   let queue = [];
   const errs = [];
+  { const seen = {}; for (const d of D) for (const k of [d.id, 'name:' + d.name]) { if (seen[k]) errs.push(['duplicate', k]); seen[k] = 1; } }   // ids and names must be unique
   const QUIET = new Set(['dictload', 'xcopy', 'rotate', 'corner', 'ui', 'slot', 'knock', 'how', 'bonusbox', 'press', 'cardClick', 'hiddenClick', 'toastClick', 'pclose', 'tick', 'keys', 'vis', 'resize', 'orient', 'zoom', 'stroke', 'tap1', 'context', 'ghost', 'after', 'admire', 'idle', 'twotabs', 'bottom', 'copy', 'print', 'caps', 'nopath', 'panelEnd', 'scheme', 'stylePanel', 'styleLocked', 'party', 'enter', 'snake', 'wall']);
   function stats(e) {
     const d = now();
