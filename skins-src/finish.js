@@ -452,6 +452,67 @@ defSkins((() => {
       return out;
     },
   };
+  // the used-up slot: the bed of thinset the tile was set in, seen after the tile has been prised off. Combed into
+  // ridges by a notched trowel (each slot swept its own way), the ridge tops squashed flat where the tile pressed,
+  // carrying the ribs of the tile's back, torn into pulled peaks where mortar stuck to the tile and came away; the
+  // furrows trowel-smooth, here and there scraped through to the board; a squeezed bead tracing the old tile edge;
+  // sandy grey cement, darker where damp, an air pit or two, crumbs. Matte, lit from the upper left.
+  GONEV.glazed = 4;
+  GONEF.glazed = (lt, gv) => {
+    if (!ENC) encInit();
+    const K = 2, w = Math.round(BW * K), h = Math.round(BH * K), n = w * h, out = new ImageData(w, h), px = out.data;
+    const r = rng(9001 + gv * 77), nA = vnoise(9011 + gv), nB = vnoise(9029 + gv), nC = vnoise(9041 + gv), nG = vnoise(9059 + gv);
+    const th = (gv * 47 + 18 + r() * 25) * Math.PI / 180, ca = Math.cos(th), sa = Math.sin(th), P = 5.6 + r() * 1.2, bend = (r() - 0.5) / 160;
+    const col = 0.3 + r() * 0.3, torn = 0.42 + r() * 0.12, rb = (r() - 0.5) * 2;   // how far the ridges collapsed; how much tore away
+    const pits = Array.from({ length: 5 + (r() * 4 | 0) }, () => [(r() - 0.5) * 72, (r() - 0.5) * 78, 0.25 + r() * 0.35]);
+    const crumbs = Array.from({ length: 3 + (r() * 3 | 0) }, () => { const a = r() * 6.28, q = 30 + r() * 15; return [Math.cos(a) * q, Math.sin(a) * q, 0.35 + r() * 0.5]; });
+    const H = new Float32Array(n), AL = new Float32Array(n), AB = new Float32Array(n), LD = new Float32Array(n);
+    for (let py = 0, i = 0; py < h; py++) for (let qx = 0; qx < w; qx++, i++) {
+      const x = X0 + (qx + 0.5) / K, y = Y0 + (py + 0.5) / K;
+      const sd = sdR(x, y, AP - 0.9, 4) + 0.45 * (nA(x / 1.8, y / 1.8) - 0.5) + 0.35 * (nB(x / 8, y / 8) - 0.5), d = -sd;
+      let hh = -1, cov = sat(0.5 + d * K);
+      // the squeezed bead along the old tile edge, broken in places
+      const bead = Math.exp(-(((sdR(x, y, AP, 4) + 0.5 + 0.3 * (nA(x / 1.5, y / 1.5) - 0.5)) / 0.55) ** 2)) * ss(0.25, 0.42, nC(x / 5, y / 5));
+      if (d > -1) {
+        // the comb: u across the ridges (with the trowel's slight arc and chatter), a square-ish notch profile
+        const u0 = x * ca + y * sa, v = -x * sa + y * ca, u = u0 + bend * v * v + 0.35 * (nA(v / 6, u0 / 30) - 0.5), f = u / P - Math.floor(u / P), s = Math.abs(f - 0.5) * P;
+        const hw = P * 0.27, rid = 1.25 * (1 - ss(hw - 0.45, hw + 0.45, s));
+        // pressed: the tops flatten to a level that wanders over the bed, and spread a little sideways
+        // (squashed, a ridge keeps its volume: lower and wider; where the tile's back was hollow they stand untouched)
+        const press = sat(col * (0.2 + 2.2 * (nB(x / 13 + 5, y / 13) - 0.3))), lv = 1.25 * (1 - 0.72 * press), wd = Math.min(P * 0.47, hw * 1.25 / lv);
+        const prof = 1.25 * (1 - ss(wd - 0.45, wd + 0.45, s)), top = Math.min(prof, lv), land = ss(0.12, 0.35, press) * ss(lv - 0.1, lv - 0.01, prof);
+        hh = 0.28 + top;
+        // the land: ribs of the tile's back, or torn up into pulled peaks
+        const tr = ss(torn - 0.05, torn + 0.05, fbm(nC, x / 6, y / 6, 2)) * land;
+        hh += land * (1 - tr) * 0.04 * (nA(x / 3 + rb * 9, y / 3) - 0.5);
+        const pk = nG(x * 1.3 + 20, y * 1.3); hh += tr * (0.7 * pk * pk * pk - 0.15);
+        LD[i] = land * (1 - tr); AB[i] = tr;
+        // the furrows scraped through to the board here and there; ragged where the bed thins out at its edge
+        const thin = ss(0.7, 0.8, nB(x / 9 + 30, y / 9)) * (1 - ss(0.1, 0.4, rid));
+        cov *= 1 - 0.3 * thin * ss(0, 2, d);
+        for (const [cx, cy, cr] of pits) { const q = Math.hypot(x - cx, y - cy); if (q < cr * 2.2) hh -= 0.35 * Math.exp(-((q / cr) ** 2)); }
+        hh += 0.05 * (nG(x * 2.2, y * 2.2) - 0.5);                // sand
+      }
+      if (bead > 0.02) { hh = Math.max(hh, 1.7 * bead + 0.05 * (nG(x * 2.2, y * 2.2) - 0.5)); cov = Math.max(cov, ss(0.08, 0.3, bead)); }
+      for (const [cx, cy, cr] of crumbs) { const q = Math.hypot(x - cx, y - cy) / cr; if (q < 1.3) { const b = Math.sqrt(Math.max(0, 1 - q * q)) * cr * 1.3; if (b > hh) hh = b; cov = Math.max(cov, sat((1.05 - q) * cr * K)); } }
+      H[i] = hh; AL[i] = cov;
+    }
+    // light: Lambert from the normals, short shadows thrown down-right by the ridges (march toward the window)
+    const L = lumL(linOf(lt ? '#a9a7a0' : '#5a5955')), tz = LV[2] / Math.hypot(LV[0], LV[1]);
+    for (let py = 1, i0 = w; py < h - 1; py++, i0 += w) for (let qx = 1; qx < w - 1; qx++) {
+      const i = i0 + qx, a = AL[i]; if (a <= 0.004) continue;
+      const gx = (H[i + 1] - H[i - 1]) * K / 2, gy = (H[i + w] - H[i - w]) * K / 2, nl = Math.hypot(gx, gy, 1), dl = Math.max(0, (-gx * LV[0] - gy * LV[1] + LV[2]) / nl);
+      let sh = 0; for (let t = 0.6; t < 2.6; t += 0.6) { const sx = qx + LH[0] * t * K, sy = py + LH[1] * t * K, j = (sy | 0) * w + (sx | 0); if (j > 0 && j < n && H[j] - H[i] > t * tz) sh = Math.max(sh, Math.min(1, (H[j] - H[i] - t * tz) * 3)); }
+      const x = X0 + (qx + 0.5) / K, y = Y0 + (py + 0.5) / K;
+      const damp = (0.84 + 0.16 * ss(0.3, 0.75, nC(x / 11, y / 11)) + 0.1 * AB[i]) * (1 - 0.14 * LD[i]);   // paler as it dries and where it tore fresh
+      const grain = 1 + 0.16 * (nG(x * 3.1 + 40, y * 3.1) - 0.5) + (ph(qx, py, 91 + gv) > 0.985 ? -0.25 : 0) + (ph(qx, py, 93 + gv) > 0.99 ? 0.2 : 0);
+      const v = L * damp * grain * (0.36 + 0.74 * dl * (1 - 0.75 * sh)) / (0.36 + 0.74 * 0.62);
+      const sp = LD[i] * 0.03 * Math.max(0, (-gx * HV[0] - gy * HV[1] + HV[2]) / nl) ** 30;
+      const j = i * 4, cr = enc(v * 1.0 + sp), cg = enc(v * 0.985 + sp), cb = enc(v * 0.95 + sp);
+      px[j] = cr; px[j + 1] = cg; px[j + 2] = cb; px[j + 3] = Math.round(a * 255);
+    }
+    return bmpURL(out);
+  };
 
   // paper: a card cut from drawing paper (cartridge), its tooth and fibres, a cut edge with a hair of thickness
   function paperCard(m, st, v, seed, tooth) {
