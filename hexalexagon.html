@@ -226,7 +226,7 @@ body.specimen .speclabel{display:block}body.specimen #board{pointer-events:none}
 .gsp-side>*{pointer-events:auto}
 .gsp-btns{display:flex;gap:10px;flex-wrap:wrap;padding:2px 0}
 .gsp-btns button{flex:1;min-height:52px;font:600 18px Fredoka,system-ui,sans-serif;color:#fff;letter-spacing:.01em;text-shadow:0 1px 0 rgba(120,30,20,.35)}
-.gsp-btns button+button{flex:.62;color:#1d1c1a;text-shadow:none}
+.gsp-btns #gspTen{flex:.62;color:#1d1c1a;text-shadow:none}.gsp-btns .gsp-hand{flex:0 0 52px;padding:0;color:#1d1c1a;text-shadow:none;display:grid;place-items:center}.gsp-btns .gsp-hand[hidden]{display:none}.gsp-hand svg{width:30px;height:30px}
 .gsp-btns button:disabled{opacity:.5}.gsp-btns button.nope{animation:gnope .4s}
 .gsp-btns button:not(:disabled):hover{transform:rotate(-1deg) scale(1.02)}.gsp-btns button:not(:disabled):active{transform:scale(.97)}
 .gsp-odds{margin:0;font-size:12px;line-height:1.6;color:#5d584e;font-weight:500}
@@ -356,7 +356,7 @@ body.gsp-open{overflow:hidden}
 <aside class="spanel" id="stylePanel" hidden aria-label="Style">
   <div class="sphead"><div><h2>Style</h2><p id="stSum"></p></div><button type="button" id="stClose">Done</button></div>
   <div class="stnext gacha" id="stNext"></div>
-  <div class="stact"><button type="button" id="stRand">Surprise me</button><button type="button" id="stReset">Classic look</button><button type="button" id="stMine" hidden>My look</button><button type="button" id="stSave" title="Remember what you’re wearing now, to come back to with My look">Save my look</button><label class="stog"><input type="checkbox" id="stShuf"> New look every puzzle</label></div>
+  <div class="stact"><button type="button" id="stRand">Surprise me</button><button type="button" id="stReset">Classic look</button><button type="button" id="stSave" title="Remember what you’re wearing now, to come back to with My look">Save my look</button><button type="button" id="stMine" hidden>My look</button><label class="stog"><input type="checkbox" id="stShuf"> New look every puzzle</label></div>
   <div id="stBody"></div>
 </aside>
 <aside class="spanel" id="modePanel" hidden aria-label="Modes">
@@ -14022,7 +14022,7 @@ const Splash = (() => {
     textures();
     root = document.createElement('div'); root.className = 'gsplash'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Capsule machine');
     const r = rng(5), title = [...'Capsule Machine'].map((ch, i) => ch === ' ' ? '<i class="sp"></i>' : `<i style="--tx:var(--p-${RAMPK[(i * 3 + 1) % 9]});transform:rotate(${((r() - 0.5) * 12).toFixed(1)}deg) translateY(${((r() - 0.5) * 3).toFixed(1)}px)">${ch}</i>`).join('');
-    root.innerHTML = `<canvas class="gsp-cv"></canvas><div class="gsp-ui"><div class="gsp-top"><div class="gsp-title"><b aria-label="Capsule Machine">${title}</b><span id="gspTok"></span></div><button type="button" class="gsp-x tp x-white" data-shape="circle" id="gspClose" aria-label="Close">✕</button></div><div class="gsp-side"><div class="gsp-res" id="gspRes"></div><div class="gsp-btns"><button type="button" class="tp x-coral" data-shape="pill" id="gspOne"></button><button type="button" class="tp x-cream" data-shape="pill" id="gspTen"></button></div><p class="gsp-msg" id="gspMsg" aria-live="polite"></p><p class="gsp-odds" id="gspOdds"></p></div><p class="gsp-skip tp x-white" data-rad="3" id="gspSkip" hidden>tap to skip</p></div>`;
+    root.innerHTML = `<canvas class="gsp-cv"></canvas><div class="gsp-ui"><div class="gsp-top"><div class="gsp-title"><b aria-label="Capsule Machine">${title}</b><span id="gspTok"></span></div><button type="button" class="gsp-x tp x-white" data-shape="circle" id="gspClose" aria-label="Close">✕</button></div><div class="gsp-side"><div class="gsp-res" id="gspRes"></div><div class="gsp-btns"><button type="button" class="tp x-cream gsp-hand" data-shape="pill" id="gspHand" hidden aria-label="Back to the machine, to turn the crank by hand" title="Turn the crank by hand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="15.5" r="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.2 2.4" opacity=".55"/><path d="M8.5 15.5 17 7" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="8.5" cy="15.5" r="3.4" fill="currentColor"/><circle cx="17.5" cy="6.5" r="3.4" fill="currentColor"/><circle cx="17.5" cy="6.5" r="1.3" fill="#fbf3e2"/></svg></button><button type="button" class="tp x-coral" data-shape="pill" id="gspOne"></button><button type="button" class="tp x-cream" data-shape="pill" id="gspTen"></button></div><p class="gsp-msg" id="gspMsg" aria-live="polite"></p><p class="gsp-odds" id="gspOdds"></p></div><p class="gsp-skip tp x-white" data-rad="3" id="gspSkip" hidden>tap to skip</p></div>`;
     for (const k of Object.keys(PAPERS)) if (!['glass', 'tealdk', 'bluedk', 'pinkdk', 'ink', 'slate'].includes(k)) root.style.setProperty('--p-' + k, `url(${TEX[k].toDataURL('image/jpeg', 0.8)})`);
     document.body.append(root);
     cv = root.querySelector('canvas'); ctx = cv.getContext('2d');
@@ -14035,6 +14035,7 @@ const Splash = (() => {
     cv.addEventListener('pointermove', (e) => { if (drag) moveDrag(e); else cv.classList.toggle('grab', !(seq && !seq.done) && onCrank(e)); });
     cv.addEventListener('pointerup', (e) => endDrag(e)); cv.addEventListener('pointercancel', (e) => endDrag(e, true));
     root.querySelector('#gspClose').onclick = close;
+    root.querySelector('#gspHand').onclick = backToMachine;
     root.querySelector('#gspOne').onclick = () => turn(1);
     root.querySelector('#gspTen').onclick = () => turn(10);
     root.querySelector('#gspRes').addEventListener('click', (e) => {
@@ -14213,6 +14214,9 @@ const Splash = (() => {
     finish(); camK = seq.n === 1 ? 1 : 0;
   }
 
+  function clearPull() { seq = null; orbs = []; bursts = []; conf = []; inks = []; camGoal = 0; cardI = -1; root.querySelector('#gspRes').innerHTML = ''; }
+  // the little crank button: put the result away and ease back out to the machine, so the crank can be turned by hand again (a player's idea)
+  function backToMachine() { if (!seq || !seq.done) return; clearPull(); root.querySelector('#gspMsg').textContent = ''; renderSide(); fire({ type: 'ui', id: 'gspHand' }); }
   function renderSide(final) {
     if (!root) return;
     const b = bank(), pool = capsulePool(), left = pool.filter((it) => !owns(it)).length, busy = seq && !seq.done;
@@ -14222,6 +14226,7 @@ const Splash = (() => {
     const one = root.querySelector('#gspOne'), ten = root.querySelector('#gspTen');
     one.textContent = seq && seq.done ? `Again · ${PULL}` : `Turn the crank · ${PULL}`; ten.textContent = `×10 · ${PULL * 10}`;
     one.disabled = ten.disabled = !!busy || !left;
+    root.querySelector('#gspHand').hidden = !(seq && seq.done && left && achHas('handcrank'));   // only for players who've turned it by hand
     root.querySelector('#gspOdds').innerHTML = left ? RAR.map((R, i) => `<span style="color:${DARK[i]}">${Math.round(R.p * 100)}% ${R.k}</span>`).join(' · ') + `<br>${left} left · a new rare or better within ${PITY - Math.min(b.dry, PITY - 1)} pulls` : '<b>Sold out!</b> You own every capsule.';
     if (final && seq) {
       const res = root.querySelector('#gspRes');
@@ -14386,7 +14391,7 @@ const Splash = (() => {
     calm = matchMedia('(prefers-reduced-motion: reduce)').matches; still = false;   // reduced motion gets the calm roll, not a skip
     if (!root.hidden) { if (n) turn(n); return true; }
     root.hidden = false; document.body.classList.add('gsp-open'); live = true;
-    if (!seq || seq.done) { seq = null; orbs = []; bursts = []; conf = []; inks = []; camK = camGoal = 0; cardI = -1; root.querySelector('#gspRes').innerHTML = ''; }
+    if (!seq || seq.done) { clearPull(); camK = 0; }
     renderSide(); resize(); bandS = { ...band };
     // paint the still layers at the resolution the close-up needs (repainted only if the screen changes a lot)
     const need = Math.max(2, Math.min(4, Math.min(devicePixelRatio || 1, 2) * fit(CLOSE, band).s * 1.1));
