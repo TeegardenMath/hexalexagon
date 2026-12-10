@@ -293,6 +293,8 @@ defSkins((() => {
           const hv = Math.max(0, nx * HV[0] + ny * HV[1] + nz * HV[2]), sp = KS[p] * Math.pow(hv, SH[p]) * vis * 3;
           R += sp; G += sp; Bc += sp;
           AL[p] = Math.max(al, rim * 0.85, Math.min(1, f * 1.2), Math.min(1, sp));
+        } else if (it.shade) {   // rope: opt-in, an item may light its own plain (mt 0) material, e.g. a fibre bundle with no surface gloss
+          const m = it.shade(nx, ny, nz, cr, cg, cb, KS[p], SH[p], vis, ao); R = m[0]; G = m[1]; Bc = m[2];
         } else {
           const lit = AMB * ao + LD * ndl * vis, hv = Math.max(0, nx * HV[0] + ny * HV[1] + nz * HV[2]), sp = KS[p] * Math.pow(hv, SH[p]) * vis;
           R = cr * lit + sp; G = cg * lit + sp; Bc = cb * lit + sp;
@@ -630,15 +632,16 @@ defSkins((() => {
   // three (with deep V grooves where they meet), each strand combed by its yarns, which lie near the rope's axis on the
   // crown because they are twisted the other way, and the yarns streaked by fibres. Stiff fibre ends stand off it.
   // Free ends are whipped in tarred twine and cut to a short brush; where three runs meet, their strands make a crown knot.
-  const MANILA = lin('#c9a467'), MANILA2 = lin('#a88a5a'), STRAW = lin('#eedbaa'), TWINE = lin('#3e2a1a'), CUTF = lin('#dcc48e');
+  const MANILA = lin('#b8925a'), MANILA2 = lin('#9a7d55'), STRAW = lin('#eedbaa'), TWINE = lin('#3e2a1a'), CUTF = lin('#dcc48e');
   const RP_R = 4.4, RP_C = 2.36, RP_B = 2.2, RP_LAY = 25, RP_YW = 1.2, RP_CORE = 3.0, RP_ENV = 4.6;
   const RP_A = RP_B / Math.cos(Math.atan(TAU * RP_C / RP_LAY));
   const RK = { cc: 2.7, rho: 3.0, rt: 2.25, z: 5.7, A: 1.7 };   // the knot: three strand loops round the junction
   const RS = { k: 0, pt: 0, h2: -1, ext: 0 }, RSN = new Float64Array(3), RCS = new Float64Array(3), RA = new Float64Array(3), RB = new Float64Array(3);
   // the three strands at s: where each is round the axis, laid a little unevenly, each a little thicker or thinner along its length
-  function ropeStrands(s, seedA) {
+  function ropeStrands(s, seedA, lay) {
     for (let k = 0; k < 3; k++) {
-      const th = TAU * (s / RP_LAY + k / 3 + 0.035 * (vn(s * 0.06 + seedA * 3 + k * 17.3, k * 5.1) - 0.5)), t = 1 + 0.07 * (vn(s * 0.11 + k * 9.7, 3.3 + seedA) - 0.5);
+      const th = TAU * (s / lay + k / 3 + 0.06 * (vn(s * 0.06 + seedA * 3 + k * 17.3, k * 5.1) - 0.5) + 0.025 * (vn(s * 0.23 + k * 3.1, seedA + 7) - 0.5));
+      const t = 1 + 0.1 * (vn(s * 0.11 + k * 9.7, 3.3 + seedA) - 0.5) + 0.05 * (vn(s * 0.37 + k * 4.3, 8.1) - 0.5);
       RSN[k] = Math.sin(th); RCS[k] = Math.cos(th); RA[k] = RP_A * t; RB[k] = RP_B * t;
     }
   }
@@ -654,24 +657,40 @@ defSkins((() => {
       const w = (-Bh * u + Math.sqrt(disc)) / A, z = RP_R + RP_C * cs + w;
       if (z > best) { h2 = best; best = z; RS.k = k; RS.pt = (u * cs - w * sn) / RA[k]; } else if (z > h2) h2 = z;
     }
+    if (h2 > 0) { const m = Math.max(0, 0.9 - (best - h2)) / 0.9; best += m * m * 0.9 / 4; }   // loose fibres fill the bottom of each groove: rounded, not a crisp V
     RS.h2 = h2; RS.ext = ext;
     if (Math.abs(d) < RP_CORE) { const zc = RP_R + Math.sqrt(RP_CORE * RP_CORE - d * d); if (zc > best) { best = zc; RS.k = 3; RS.pt = 0; } }
     return best;
   }
-  const RP_TONE = [1, 0.91, 1.05, 0.88];   // each strand's own tone: the yarns were not all from one bale
+  const RP_TONE = [1, 0.9, 1.06, 0.88];   // each strand's own tone: the yarns were not all from one bale
   function ropeShade(q, s, d, h, k, pt, seedA) {   // albedo of a strand at (s, d): yarns, fibres, cavities. Returns the height relief
-    const env = RP_R + Math.sqrt(Math.max(0, RP_ENV * RP_ENV - d * d)), depth = env - h, cav = sst(0.2, 1.9, depth);
+    const env = RP_R + Math.sqrt(Math.max(0, RP_ENV * RP_ENV - d * d)), depth = env - h, cav = sst(0.2, 2.0, depth);
     const crown = c01(1 - Math.abs(pt) * 1.05);
     const yp = (d + 0.2 * s) / RP_YW + k * 0.37 + seedA, yi = Math.floor(yp), fy = yp - yi, yb = Math.sqrt(c01(1 - (2 * fy - 1) ** 2));
     const yj = hs((yi + 300) & 255, (k * 41 + 7) & 255), fa = s * 0.92 + d * 0.39, fb = -s * 0.39 + d * 0.92;
     const fib = vn(fa * 0.42 + k * 13.7, fb * 3.4), fib2 = vn(fa * 1.4 + 5.3, fb * 7.5 + k * 3);
-    const fz = sst(0.66, 0.86, vn(fa * 0.75 + k * 7.1, fb * 8.5 + 3.3)) * (1 - cav) * (0.4 + 0.6 * crown);   // loose fibres lying on the crown, catching the light
-    const mix = c01(yj * 1.3 - 0.15) * 0.75;
-    const g = (0.68 + 0.36 * fib + 0.14 * fib2) * (0.88 + 0.2 * yb) * (1 - 0.62 * cav) * (0.95 + 0.1 * crown) * (0.94 + 0.12 * yj) * RP_TONE[k];
-    let r = (MANILA[0] + (MANILA2[0] - MANILA[0]) * mix) * g, gg = (MANILA[1] + (MANILA2[1] - MANILA[1]) * mix) * g, b = (MANILA[2] + (MANILA2[2] - MANILA[2]) * mix) * g * 0.96;
-    const f = fz * 0.4; r += (STRAW[0] - r) * f; gg += (STRAW[1] - gg) * f; b += (STRAW[2] - b) * f;
-    q.r = r; q.g = gg; q.b = b; q.ks = 0.04 * (1 - cav) * (0.5 + 0.8 * fib2) + 0.05 * fz; q.sh = 9;
-    return (0.28 * yb - 0.14) * (0.35 + 0.65 * crown) * (1 - cav * 0.6) + 0.08 * (fib - 0.5) + 0.05 * fz;
+    const blot = fbm(s * 0.13 + seedA * 5, d * 0.35 + k * 2.3, 2);   // uneven, dull patches: dirtier and cleaner, older and newer fibre
+    const fz = sst(0.62, 0.86, vn(fa * 0.75 + k * 7.1, fb * 8.5 + 3.3)) * (1 - cav);   // loose fibres lying on the crown
+    const mix = c01(yj * 1.3 - 0.15 + 0.6 * (blot - 0.5)) * 0.8;
+    const g = (0.72 + 0.3 * fib + 0.12 * fib2) * (0.92 + 0.12 * yb) * (1 - 0.5 * cav) * (0.82 + 0.36 * blot) * (0.94 + 0.12 * yj) * RP_TONE[k];
+    let r = (MANILA[0] + (MANILA2[0] - MANILA[0]) * mix) * g, gg = (MANILA[1] + (MANILA2[1] - MANILA[1]) * mix) * g, b = (MANILA[2] + (MANILA2[2] - MANILA[2]) * mix) * g * 0.95;
+    const f = fz * 0.3; r += (STRAW[0] - r) * f; gg += (STRAW[1] - gg) * f; b += (STRAW[2] - b) * f;
+    q.r = r; q.g = gg; q.b = b; q.ks = (0.55 + 0.45 * fz) * (1 - cav * 0.7); q.sh = 0;   // ks: how much fuzz stands proud here (no gloss: see ropeLight)
+    return (0.12 * yb - 0.06) * (0.35 + 0.65 * crown) * (1 - cav * 0.6) + 0.06 * (fib - 0.5);
+  }
+  // how a bundle of natural fibre takes light: no surface gloss at all. Light goes into the fibres and comes out again after
+  // scattering, so it wraps softly past the terminator, self-shadows are soft (some light gets through and round), and the more
+  // bounces it took the more it is tinted by the fibre: the shade and the grooves go deep warm brown, never grey. The only sheen
+  // is from the fuzz at grazing angles, which catches the window as a soft pale halo at the silhouette.
+  const RLO = [0, 0, 0];
+  function ropeLight(nx, ny, nz, cr, cg, cb, fz, sh, vis, ao) {
+    const nl = nx * LX + ny * LY + nz * LZ, v = 0.35 + 0.65 * vis, wrap = c01((nl + 0.5) / 1.5), lt = wrap * wrap * (3 - 2 * wrap) * v;
+    const dir = 0.95 * lt, amb = 0.42 * (0.3 + 0.7 * ao), lum = Math.max(0.02, 0.3 * cr + 0.6 * cg + 0.1 * cb);
+    const deep = 0.6 * (1 - lt) + 0.5 * (1 - ao);   // shade and crevices: light that bounced many times between fibres, so more saturated
+    const er = Math.pow(cr / lum, deep), eg = Math.pow(cg / lum, deep), eb = Math.pow(cb / lum, deep);
+    const fuzz = fz * Math.pow(1 - nz, 1.6) * c01(nl + 0.35) * (0.4 + 0.6 * vis) * 0.5;
+    RLO[0] = cr * er * (dir + amb) + fuzz * (cr * 0.9 + 0.05); RLO[1] = cg * eg * (dir + amb) + fuzz * (cg * 0.9 + 0.04); RLO[2] = cb * eb * (dir + amb) + fuzz * (cb * 0.9 + 0.02);
+    return RLO;
   }
   // stiff fibre ends standing off the rope: short, slightly curved, pale; they catch the window light over the grooves and the
   // ground. A table of 256 cells along the rope, two hairs each: [on, s0, d0, ux, uy, L, curve, z0, droop]
@@ -709,9 +728,9 @@ defSkins((() => {
     if (bc <= 0) return;
     const a = bc * 0.85 * (1 - 0.3 * bt), lit = 1.08 - 0.25 * bt;
     if (q.al > 0) {   // over the rope: a bright fibre crossing it
-      q.r += (STRAW[0] * lit - q.r) * a; q.g += (STRAW[1] * lit - q.g) * a; q.b += (STRAW[2] * lit - q.b) * a; q.ks += 0.06 * a; q.h += 0.06 * a;
+      q.r += (STRAW[0] * lit - q.r) * a; q.g += (STRAW[1] * lit - q.g) * a; q.b += (STRAW[2] * lit - q.b) * a; q.ks += 0.5 * a; q.h += 0.04 * a;
     } else {          // over the ground: a whisker held up off it, with its own faint shadow
-      q.h = bz; q.lo = bz - 0.25; q.al = a; q.r = STRAW[0] * lit; q.g = STRAW[1] * lit; q.b = STRAW[2] * lit; q.ks = 0.05; q.sh = 12; q.op = 0.45;
+      q.h = bz; q.lo = bz - 0.25; q.al = a; q.r = STRAW[0] * lit; q.g = STRAW[1] * lit; q.b = STRAW[2] * lit; q.ks = 0.6; q.sh = 0; q.op = 0.45;
     }
   }
   // the crown knot where three runs meet: three strand loops, each round the gap between two ropes, tilted so each passes over
@@ -731,6 +750,7 @@ defSkins((() => {
   }
   function matRope(q) {
     const d = q.d, s = q.s, ad = Math.abs(d), e = q.e, free = q.end >= 0 && !q.jend, seedA = (q.seed % 61) * 0.13;
+    const lay = RP_LAY * (0.93 + 0.14 * hs((q.seed >> 3) & 255, 41));   // each run laid a little harder or softer
     // the knot, if a junction is near
     let K = null;
     if (q.ends) for (const E of q.ends) if (E.j) { const kk = ropeKnot(q, E); if (kk) { K = kk; break; } }
@@ -743,7 +763,7 @@ defSkins((() => {
             const tw = fr((e - wS) / 0.5), band = Math.sqrt(c01(1 - (2 * tw - 1) ** 2)), sl = Math.sqrt(c01(1 - (d / Rw) ** 2));
             q.h = RP_R + Rw * sl + 0.16 * band - 0.6 * (1 - Math.min(sst(wS - 0.05, wS + 0.25, e), sst(wE + 0.05, wE - 0.25, e)));
             q.al = aa(Rw - ad, q.k); const g = (0.55 + 0.5 * band) * (0.9 + 0.2 * vn(d * 3 + 7, e * 2));
-            q.r = TWINE[0] * g; q.g = TWINE[1] * g; q.b = TWINE[2] * g; q.ks = 0.22 * band; q.sh = 28;
+            q.r = TWINE[0] * g; q.g = TWINE[1] * g; q.b = TWINE[2] * g; q.ks = 0.15 * band; q.sh = 0;
           } else ropeHair(q, s, d, 0);
         } else {
           const end = 0.7 + 0.9 * vn(d * 1.6 + seedA * 7, 3.1) + 0.35 * vn(d * 5.3, 9.2), Rb = RP_R + 0.25 * c01(e - wE);
@@ -752,18 +772,22 @@ defSkins((() => {
             q.h = RP_R + Rb * sl * (0.9 - 0.18 * c01((e - wE) / 2)) + 0.25 * st;
             q.al = aa(Rb - ad, q.k) * aa(end - e, q.k * 0.8);
             const g = (0.6 + 0.35 * st + 0.2 * st2) * (0.75 + 0.25 * sl);
-            q.r = CUTF[0] * g; q.g = CUTF[1] * g; q.b = CUTF[2] * g; q.ks = 0.03; q.sh = 8;
+            q.r = CUTF[0] * g; q.g = CUTF[1] * g; q.b = CUTF[2] * g; q.ks = 0.8; q.sh = 0;
           }
         }
       } else {
         if (ad < RP_ENV + 0.5) {
-          ropeStrands(s, seedA);
+          ropeStrands(s, seedA, lay);
           let h = ropeBody(d);
           if (ad < RS.ext + 0.4) {
             if (h < 0) h = RP_R;
             h += ropeShade(q, s, d, h, RS.k, RS.pt, seedA);
             if (RS.h2 > 0 && h - RS.h2 < 0.35) { const m = 1 - (h - RS.h2) / 0.35; q.r *= 1 - 0.4 * m; q.g *= 1 - 0.4 * m; q.b *= 1 - 0.4 * m; }   // the crease where two strands press together
             q.h = K ? h * (0.5 + 0.5 * sst(2.5, 6.6, K.rv)) : h; q.al = aa(RS.ext - ad, q.k);
+          }
+          if (ad > RS.ext - 0.3 && ad < RS.ext + 1.0) {   // the fuzz halo: a fine felt of fibre ends just past the silhouette, catching the light
+            const o = ad - RS.ext, fzn = vn(s * 1.6 + d * 0.4 + seedA, o * 2.5 + (d < 0 ? 31 : 0)) * vn(s * 4.3 - d * 0.7, o * 6 + 5), fa = c01((fzn - 0.12) * 2.2) * c01(1 - o / 1.0) * 0.55;
+            if (o > 0 && fa > 0.02 && fa > q.al) { q.h = RP_R + 1.2 * (1 - o); q.lo = q.h - 0.5; q.al = fa; q.r = MANILA[0] * 1.1; q.g = MANILA[1] * 1.08; q.b = MANILA[2] * 1.0; q.ks = 1; q.sh = 0; q.op = 0.25; }
           }
         }
         ropeHair(q, s, d, q.al > 0 ? q.h : 0);
@@ -773,14 +797,14 @@ defSkins((() => {
       const along = K.ph * (RK.rho + K.dr * 0.3), sd = K.i * 3.3;
       const yp = (along * 0.62 - K.dr * 0.78) / 0.95 + sd, yi = Math.floor(yp), fy = yp - yi, yb = Math.sqrt(c01(1 - (2 * fy - 1) ** 2));
       const fib = vn(along * 1.1 + sd * 5, K.dr * 3.2 + along * 0.4), fib2 = vn(K.wx * 3.3 + 1.7, K.wy * 3.3);
-      const side = Math.abs(K.dr) / RK.rt, kh = K.h + (0.2 * yb - 0.1) * (1 - side) + 0.06 * (fib - 0.5);
+      const side = Math.abs(K.dr) / RK.rt, kh = K.h + (0.12 * yb - 0.06) * (1 - side) + 0.06 * (fib - 0.5);
       if (q.al <= 0 || kh > q.h) {
         const yj = hs((yi + 77) & 255, (K.i * 29 + 3) & 255), mix = c01(yj * 1.3 - 0.15) * 0.75;
         const g = (0.76 + 0.26 * fib + 0.1 * fib2) * (0.9 + 0.14 * yb) * (0.94 + 0.12 * yj) * (1 - 0.35 * sst(0.6, 1, side));
         const cr = (MANILA[0] + (MANILA2[0] - MANILA[0]) * mix) * g, cg = (MANILA[1] + (MANILA2[1] - MANILA[1]) * mix) * g, cb = (MANILA[2] + (MANILA2[2] - MANILA[2]) * mix) * g * 0.96;
         const c = K.cov, o = q.al > 0 ? q.al : 0;
         if (o > 0) { q.r += (cr - q.r) * c; q.g += (cg - q.g) * c; q.b += (cb - q.b) * c; } else { q.r = cr; q.g = cg; q.b = cb; }
-        q.h = kh; q.lo = 0; q.al = Math.max(o, c); q.ks = 0.05 * (0.6 + 0.8 * fib2); q.sh = 9; q.op = 1;
+        q.h = kh; q.lo = 0; q.al = Math.max(o, c); q.ks = 0.6 + 0.3 * fib2; q.sh = 0; q.op = 1;
         if (c > 0.999) q.post = true;   // the inside is drawn by all three runs, so the sector seams never show; the edge by its own run only
       }
     }
@@ -1408,7 +1432,7 @@ defSkins((() => {
     picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 14.7, sha: 0.72, pen: 0.45, aoa: 0.75, nrm: true, pvo: [0, 3.5] },
     brick: { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 },
     hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.3, hmax: 8.6 },
-    rope: { mat: matRope, mode: 'round', rho: 7, reach: 7.4, hmax: 9.8, sha: 0.56, aoa: 0.56, rechain: 1 },
+    rope: { mat: matRope, shade: ropeLight, mode: 'round', rho: 7, reach: 7.4, hmax: 9.8, sha: 0.52, pen: 1.4, aoa: 0.58, rechain: 1 },
     ice: { mat: matIce, prep: icePrep, mode: 'round', rho: 4, reach: 10.2, hmax: 3.6, sha: 0.55 },
     gold: { mat: matGold, mode: 'mitre', reach: 6.2, hmax: 4.6, metal: goldMetal, sha: 0.62 },
     laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 6.8, reach: 4.2, hmax: 14.6, part: false, sha: 0.72, pen: 0.85 },
