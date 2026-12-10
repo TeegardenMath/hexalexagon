@@ -737,8 +737,8 @@ defSkins((() => {
   // board a little way under this face and not quite parallel to it, so the face cuts the growth rings (cones round the
   // pith, never quite round) into nested cathedral arches that flatten into stripes at the sides. Ash is ring-porous:
   // each ring opens with a band of big earlywood vessels, then dense latewood. Dye is a filter over pale cream wood
-  // (Beer-Lambert): the open earlywood floods with it (dark, saturated, its pores as dashes along the fibres), the
-  // latewood takes less and stays pale; fibre streaks and the odd medullary ray fleck run with the grain; the dye
+  // (Beer-Lambert), over a thin washcoat that evens the uptake: the open earlywood still takes a little more (its
+  // pores as faint dashes along the fibres), the latewood a little less, so the tile reads as one colour first; fibre streaks and the odd medullary ray fleck run with the grain; the dye
   // blotches a little. The eased edges cut end grain where they cross the fibres: it drinks dye, goes dark and dull.
   // Satin lacquer: a broad sheen (the room seen through a rough coat), the window a soft streak on the lit edges,
   // pores breaking it. Picked: the face is the bare, undyed ash; the eased edge keeps the dye.
@@ -813,13 +813,13 @@ defSkins((() => {
         // end grain on the eased edge: the outward normal of the outline against the fibres, times how far the edge leans
         let eg = 0;
         if (q > 0) { const gx = woodSd(bx + 0.05, by) - sd, gy = woodSd(bx, by + 0.05) - sd, gl = Math.hypot(gx, gy) || 1; eg = (Math.abs(gx * gc + gy * gs) / gl) ** 1.3 * q; }
-        MH[i] = -0.05 * E - 0.12 * po + 0.02 * fib; m.Hg[i] = hh + MH[i];
+        MH[i] = -0.03 * E - 0.06 * po + 0.02 * fib; m.Hg[i] = hh + MH[i];   // a washcoat under the dye half-fills the pores
         // pale cream ash, latewood a little browner; pores, rays, end grain
         const lw = 0.2 + 0.6 * L * (1 - E), wr = (0.83 - 0.12 * lw) * (1 + 0.07 * fib), wg = (0.70 - 0.16 * lw) * (1 + 0.08 * fib), wb = (0.49 - 0.17 * lw) * (1 + 0.1 * fib);
         // under dye the wood's cream mostly washes out (the dye is the colour); bare, it is pale cream ash
-        const dm = st ? 1 - ss(ro * 0.75, ro * 1.05, d) : 1, dk = (1 - (0.2 + 0.22 * dm) * po) * (1 - 0.13 * (1 - dm) * E) * (1 - 0.3 * eg), lt = 0.12 * ry, sr = 1.12 + 0.15 * dm, sg = 1.23 + 0.22 * dm, sb = 1.45 + 0.45 * dm;
+        const dm = st ? 1 - ss(ro * 0.75, ro * 1.05, d) : 1, dk = (1 - (0.12 + 0.1 * dm) * po) * (1 - 0.13 * (1 - dm) * E) * (1 - 0.3 * eg), lt = 0.12 * ry, sr = 1.12 + 0.15 * dm, sg = 1.23 + 0.22 * dm, sb = 1.45 + 0.45 * dm;
         W3[i * 3] = (wr * dk + (0.87 - wr * dk) * lt) * sr; W3[i * 3 + 1] = (wg * dk * (1 - 0.1 * po) + (0.77 - wg * dk) * lt) * sg; W3[i * 3 + 2] = (wb * dk * (1 - 0.25 * po) + (0.6 - wb * dk) * lt) * sb;
-        DY[i] = Math.max(0, 0.8 + 0.62 * E - 0.1 * L + 0.55 * po - 0.15 * ry + 0.2 * bl + 0.14 * fib + 1.3 * eg) * dm * (st ? 1.35 : 1);
+        DY[i] = Math.max(0, 0.88 + 0.34 * E - 0.05 * L + 0.28 * po - 0.12 * ry + 0.12 * bl + 0.1 * fib + 1.3 * eg) * dm * (st ? 1.35 : 1);
         PO[i] = po; EG[i] = eg; LW[i] = L * (1 - E);
       });
       }
@@ -828,10 +828,10 @@ defSkins((() => {
         if (m.A[i] <= 0) continue;
         const px = i % m.w, py = (i / m.w) | 0, bx = X0 + (px + 0.5) / K, by = Y0 + (py + 0.5) / K, nx = NX[i], ny = NY[i], nz = NZ[i];
         const nl = nx * LV[0] + ny * LV[1] + nz * LV[2], wrap = Math.max(0, (nl + 0.12) / 1.12);
-        m.D[i] = (0.32 + 0.95 * wrap) * (1 - 0.15 * PO[i]);
+        m.D[i] = (0.32 + 0.95 * wrap) * (1 - 0.08 * PO[i]);
         const vx = -bx / CAMH, vy = -by / CAMH, vl = Math.sqrt(vx * vx + vy * vy + 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
         const vn = Vx * nx + Vy * ny + Vz * nz, rx = 2 * vn * nx - Vx, ry = 2 * vn * ny - Vy, rz = 2 * vn * nz - Vz;
-        const F = fres(0.04, Math.max(0, vn)), dull = (1 - 0.8 * PO[i]) * (1 - 0.6 * EG[i]) * (0.9 + 0.15 * LW[i]);
+        const F = fres(0.04, Math.max(0, vn)), dull = (1 - 0.5 * PO[i]) * (1 - 0.6 * EG[i]) * (0.9 + 0.15 * LW[i]);
         m.S[i] = F * 2.6 * wenv(rx, ry, rz) * dull + 0.012 * (1 - 0.5 * EG[i]);   // satin: the blurred room, and a little haze
       }
       if (st) { shadow(m, 7.5, false, 0.85, 4, 0.42, 'wood' + st); shadow(m, 3, false, 0.8, 1.6, 0.2, 'wood' + st); }
