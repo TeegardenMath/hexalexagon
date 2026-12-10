@@ -278,45 +278,92 @@ defSkins((() => {
     },
   };
 
-  // ---- Glazed Tile: a handmade ceramic tile. A thick glossy glaze over a slightly pillowed body: it runs off the
-  // rounded rim (thin there, so the colour breaks pale) and pools in the hollows (deeper colour, Beer-Lambert), with a
-  // fine crackle of crazing and the odd pinhole. The window shows in it as a bent reflection on the shoulder.
-  // Picked: a cream tin glaze with a painted band of its colour round the rim.
+  // ---- Glazed Tile: a handmade glossy tile. A pale buff earthenware body (rounded rim, a shallow dish, the waves of a
+  // hand-pressed face) under a glass of coloured glaze. The glaze finds its own level: it pools deep in the hollows
+  // (more glass, so a deeper, richer colour: Beer-Lambert, light down to the clay and back) and runs thin off the
+  // rounded rim, where the colour breaks pale and the clay and its iron specks show through. Its surface is a mirror:
+  // the window (glazing bars and all) is seen in it, wobbling over the waves, the rest of the room dim in it. The odd
+  // pinhole, faint crazing. Picked: an opaque cream tin glaze, its colour painted round the rim by hand.
+  const GLZ = { body: [0.8, 0.71, 0.56], cream: [0.9, 0.84, 0.7], cam: 150 };
+  function glzEnv(rx, ry, rz) {                     // the room as the glaze sees it: dim walls, a paler ceiling, and in it
+    let e = rz < 0 ? 0.02 : 0.035 + 0.11 * rz * rz;  // the skylight, up and to the left: a flat glazed panel with bars, so
+    if (rz > 0.05) {                                 // its reflection has straight edges (bent only by the glaze)
+      const k = 1 / rz, a = k * (rx * LH[0] + ry * LH[1]), b = k * (rx * LH[1] - ry * LH[0]);
+      const win = ss(0.175, 0.19, a) * (1 - ss(3.4, 4.2, a)) * (1 - ss(0.95, 0.98, Math.abs(b)));
+      if (win > 0) {
+        const bar = 1 - 0.9 * Math.exp(-(((a - 0.62) / 0.03) ** 2));
+        const c = rx * LV[0] + ry * LV[1] + rz * LV[2], sun = Math.exp(-(((1 - c) / 0.05) ** 2));
+        e += win * bar * (3 + 0.8 * a + 9 * sun);
+      }
+    }
+    return e;
+  }
   U.glazed = {
-    V: 2, mul: false, other: (st) => linOf(st ? '#f4ecda' : '#efe4cf'),
+    V: 2,
     model(m, st, v) {
-      const nU = vnoise(301 + v), nP = vnoise(333 + v), cr = worley(4049 + v * 31), rr = rng(71 + v);
-      const holes = Array.from({ length: 4 }, () => [(rr() - 0.5) * 60, (rr() - 0.5) * 62, 0.35 + rr() * 0.3]);
-      const CR = new Float32Array(m.w * m.h), DD = new Float32Array(m.w * m.h);
-      m.T = new Float32Array(m.w * m.h);
+      const { w, h, K } = m, n = w * h, nU = vnoise(301 + v), nP = vnoise(333 + v), nS = vnoise(347 + v), cr = worley(4049 + v * 31), rr = rng(71 + v);
+      const holes = Array.from({ length: 3 }, () => [(rr() - 0.5) * 56, (rr() - 0.5) * 60, 0.45 + rr() * 0.35]);
+      const B = new Float32Array(n), FF = new Float32Array(n), DD = new Float32Array(n), CR = new Float32Array(n), SP = new Float32Array(n), BD = st ? new Float32Array(n) : null;
       pix(m, (x, y, i, bx, by) => {
         const sd = sdR(bx, by, AP, 4), d = -sd;
-        m.A[i] = sat(0.5 - sd * m.K); if (d < -1) return;
-        const e = 5.2, rim = d < e ? 2.6 * Math.sqrt(Math.max(0, 1 - (1 - d / e) ** 2)) : 2.6;
-        let hh = rim + 0.9 * (1 - (bx * bx + by * by) / 1900) * ss(1, 8, d) + 0.5 * (fbm(nU, bx / 15, by / 15, 3) - 0.5) * ss(2, 9, d);
-        for (const [hx, hy, hr] of holes) { const q = Math.hypot(bx - hx, by - hy); if (q < hr * 2) hh -= 0.14 * Math.exp(-((q / hr) ** 2)); }
-        m.Hg[i] = hh; DD[i] = d;
-        CR[i] = 1 - ss(0.0, 0.07, cr(bx / 6.5, by / 6.5));
+        m.A[i] = sat(0.5 - sd * K * (st ? LIFT.sc : 1)); DD[i] = d; if (d < -1) return;
+        // the hand-pressed face: a low lip, a shallow dish inside it, long low waves; the outer edge rounded off
+        const F = 2.4 - 0.45 * ss(3.5, 9, d) - 0.25 * ss(9, 26, d) + 1.3 * (fbm(nU, bx / 20, by / 20, 2) - 0.5) * ss(4, 12, d), e = 3.6;
+        FF[i] = F; B[i] = F - (d < e ? 2.4 * (1 - Math.sqrt(Math.max(0, 1 - (1 - d / e) ** 2))) : 0);
+        CR[i] = 1 - ss(0, 0.06, cr(bx / 7, by / 7));
+        const sk = nS(bx * 1.7, by * 1.7); SP[i] = ss(0.9, 0.97, sk) * ss(0.5, 0.7, nP(bx / 9, by / 9));   // iron specks in the clay
+        if (BD) { const wob = 0.7 * (nP(bx / 5 + 40, by / 5) - 0.5); BD[i] = ss(1.8, 2.6, d + wob) * (1 - ss(6.6, 7.4, d + wob)); }
       });
-      const { NX, NY, NZ } = normals(m), cav = cavity(m, 4);
-      for (let i = 0; i < m.A.length; i++) {
-        if (m.A[i] <= 0) continue;
-        const d = DD[i], px = i % m.w, py = (i / m.w) | 0, bx = X0 + (px + 0.5) / m.K, by = Y0 + (py + 0.5) / m.K;
-        // glaze: thin over the rim, pooled in the hollows
-        const thick = clamp(0.95 + 2.2 * cav[i] + 0.12 * (nP(bx / 4, by / 4) - 0.5), 0.6, 1.6) * (0.5 + 0.5 * ss(0.6, 5.5, d));
-        const band = st ? ss(3.0, 3.6, d) * (1 - ss(6.6, 7.2, d)) : 1;
-        m.M[i] = st ? band : Math.min(1, 0.82 + 0.18 * ss(0.2, 1.8, d));   // at the very lip the glaze is thin enough for the body to show
-        m.T[i] = thick;
-        const nl = Math.max(0, NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2]);
-        const ao = sat(1 - Math.max(0, cav[i]) * 0.5);
-        m.D[i] = (0.36 * ao + 0.95 * nl) * (1 - CR[i] * (st ? 0.22 : 0.1));
-        const vx = -bx / CAMH, vy = -by / CAMH, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
-        const vn = Vx * NX[i] + Vy * NY[i] + Vz * NZ[i], rx = 2 * vn * NX[i] - Vx, ry = 2 * vn * NY[i] - Vy, rz = 2 * vn * NZ[i] - Vz;
-        const F = fres(0.045, Math.max(0, vn)), nh = Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]);
-        m.S[i] = F * env(rx, ry, rz) * 2 + 2.2 * nh ** 900 + CR[i] * 0.02 * nl;
+      // the glaze: thicker where the body sits below its surroundings, thin where it rounds over the rim
+      const Bs = blur(Float32Array.from(FF), w, h, 4 * K, 2), t = new Float32Array(n), S = new Float32Array(n);
+      let tr = 0, tn = 0;
+      for (let i = 0; i < n; i++) {
+        const d = DD[i]; if (d < -1) continue;
+        let g = Math.max(0.1, 0.6 + 1.05 * (Bs[i] - FF[i])) * (0.45 + 0.55 * ss(0.2, 2.4, d));
+        const px = i % w, py = (i / w) | 0, bx = X0 + (px + 0.5) / K, by = Y0 + (py + 0.5) / K;
+        for (const [hx, hy, hr] of holes) { const q = Math.hypot(bx - hx, by - hy); if (q < hr * 3) g *= 1 - 0.75 * Math.exp(-((q / hr) ** 2)); }
+        t[i] = g; S[i] = B[i] + 0.9 * g + 0.04 * (nP(bx / 2.2, by / 2.2) - 0.5);   // and a faint orange peel
+        if (d > 12) { tr += g; tn++; }
       }
+      blur(S, w, h, 2 * K, 2);                       // surface tension: the glass is smoother than the clay
+      tr = tr / Math.max(1, tn);
+      m.Hg = B; const nb = normals(m); m.Hg = S; const ng = normals(m);
+      const T = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        if (m.A[i] <= 0) continue;
+        const d = DD[i], px = i % w, py = (i / w) | 0, bx = X0 + (px + 0.5) / K, by = Y0 + (py + 0.5) / K;
+        T[i] = t[i] / tr;
+        // diffuse: the light goes through the glass to the clay and back: soft, from the body's shape
+        const nl = Math.max(0, nb.NX[i] * LV[0] + nb.NY[i] * LV[1] + nb.NZ[i] * LV[2]);
+        m.D[i] = (0.3 + 0.74 * nl) / (0.3 + 0.74 * 0.62) * (1 - CR[i] * (st ? 0.16 : 0.05)) * (1 - 0.45 * SP[i] * (1 - ss(0.2, 0.8, T[i])));
+        // the mirror: the room in the glass, seen from a camera a little way above
+        const NX = ng.NX[i], NY = ng.NY[i], NZ = ng.NZ[i], vx = -bx / GLZ.cam, vy = -by / GLZ.cam, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
+        const vn = Vx * NX + Vy * NY + Vz * NZ, rx = 2 * vn * NX - Vx, ry = 2 * vn * NY - Vy, rz = 2 * vn * NZ - Vz;
+        const gl = ss(0.1, 0.9, d);                      // the cut edge below the glaze is bare clay, matte
+        m.S[i] = gl * fres(0.04, Math.max(0, vn)) * glzEnv(rx, ry, rz) + CR[i] * 0.012 * nl;
+      }
+      m.T = T; m.M = BD;
       if (st) { shadow(m, 7.5, false, 0.85, 4, 0.42, 'glazed' + st); shadow(m, 3, false, 0.8, 1.6, 0.2, 'glazed' + st); }
       else { shadow(m, 2.5, true, 0.25, 1.5, 0.5); shadow(m, 0.5, false, 0.8, 0.6, 0.35, 'glazed' + st); }
+      m.Hg = null;
+    },
+    // per colour: clay x (fill / clay)^(depth), so the glaze at its usual depth is exactly the palette colour
+    compose(m, fill, st) {
+      if (!ENC) encInit();
+      const { w, h, A, D, S, SH, T, M } = m, n = w * h, out = new ImageData(w, h), px = out.data, fl = linOf(fill), bo = GLZ.body, cm = GLZ.cream;
+      // (a strong colour soon goes opaque: past three-quarters depth it deepens no faster than a middling one)
+      const tab = [0, 1, 2].map((c) => { const f = clamp(fl[c], 1e-4, bo[c] * 1.25), lr = Math.log(f / bo[c]), ls = Math.max(lr, -1.3), f3 = f * Math.exp(-0.25 * ls), a = new Float32Array(513);
+        for (let q = 0; q <= 512; q++) { const T = q / 128; a[q] = T >= 0.75 ? f * Math.exp(ls * (T - 1)) : Math.min(bo[c], f3 * Math.exp(lr * (T - 0.75))); } return a; });
+      for (let i = 0, j = 0; i < n; i++, j += 4) {
+        const a = A[i], sh = SH[i];
+        if (a <= 0.002) { if (sh > 0.002) px[j + 3] = Math.round(sh * 255); continue; }
+        const q = clamp((M ? Math.max(1.5, T[i]) : T[i]) * 128, 0, 512) | 0; let r = tab[0][q], g = tab[1][q], b = tab[2][q];
+        if (M) { const k = M[i]; r = cm[0] + (r - cm[0]) * k; g = cm[1] + (g - cm[1]) * k; b = cm[2] + (b - cm[2]) * k; }
+        const d = D[i], s = S[i]; r = r * d + s; g = g * d + s; b = b * d + s;
+        const oa = a + sh * (1 - a), f = a / oa;
+        px[j] = enc(r) * f; px[j + 1] = enc(g) * f; px[j + 2] = enc(b) * f; px[j + 3] = Math.round(oa * 255);
+      }
+      return out;
     },
   };
 
