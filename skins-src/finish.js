@@ -9,8 +9,8 @@
 //   wire    Pencil Outline coloured pencil on a card of drawing paper: wax caught on the paper's tooth
 //   sticker Sticker       a die-cut gloss vinyl sticker with its white border, a corner lifting
 //   stamp   Rubber Stamp  a rubber-stamp impression on card: ink squeezed to the edges, mottled, salted by the paper
-//   gem     Folded Paper  a hexagon folded from kami: mountain creases to the corners, the edges hemmed under
-//   wood    Woodgrain     a dyed sycamore tile: flat-sawn figure, end grain drinking the dye at two edges, satin lacquer
+//   gem     Folded Paper  a hexagon folded from kami: mountain creases to the corners, valleys to the edges, the edges hemmed under
+//   wood    Woodgrain     a dyed tile of flat-sawn ash: cathedral arches, porous earlywood drinking the dye, eased edges, satin lacquer
 //   bubble  Soap Bubble   a surface bubble of dyed solution: thin-film interference, Fresnel rim, window, meniscus
 defSkins((() => {
   // ---------- geometry ----------

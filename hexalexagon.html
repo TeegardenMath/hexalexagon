@@ -9447,13 +9447,13 @@ defSkins((() => {
 // the board shows as one <image> per tile. Picked tiles turn to the pale side of the material (the game's cream), keep
 // their colour on an edge, and lift: their shadow then falls on the neighbours (the group is moved to the top).
 //   pillow  Pillow        an upholstered cushion: stuffed cotton twill, piped seam, gathers at the corners
-//   bevel   Bevelled      a machined aluminium tile, dyed by anodising, with diamond-cut chamfers
+//   bevel   Bevelled      a cast phenolic (Catalin) tile, solid colour through, a machined and polished chamfer
 //   glazed  Glazed Tile   a handmade ceramic tile: thick glaze that pools and breaks at the rim, crazing, the window in it
 //   wire    Pencil Outline coloured pencil on a card of drawing paper: wax caught on the paper's tooth
 //   sticker Sticker       a die-cut gloss vinyl sticker with its white border, a corner lifting
 //   stamp   Rubber Stamp  a rubber-stamp impression on card: ink squeezed to the edges, mottled, salted by the paper
-//   gem     Folded Paper  a hexagon folded from kami: mountain creases to the corners, the edges hemmed under
-//   wood    Woodgrain     a dyed sycamore tile: flat-sawn figure, end grain drinking the dye at two edges, satin lacquer
+//   gem     Folded Paper  a hexagon folded from kami: mountain creases to the corners, valleys to the edges, the edges hemmed under
+//   wood    Woodgrain     a dyed tile of flat-sawn ash: cathedral arches, porous earlywood drinking the dye, eased edges, satin lacquer
 //   bubble  Soap Bubble   a surface bubble of dyed solution: thin-film interference, Fresnel rim, window, meniscus
 defSkins((() => {
   // ---------- geometry ----------
@@ -9629,137 +9629,249 @@ defSkins((() => {
   // =====================================================================================================
   const U = {};
 
-  // ---- Pillow: an upholstered cushion. Cotton twill pulled over a stuffed pad, a piped seam round the edge (the cord
-  // stands proud and catches the light), the cover gathering into small folds at each corner, the stitching puckering
-  // the seam. Diffuse cloth with a soft fibre sheen; a picked cushion has a cream cover and keeps its coloured piping.
+  // ---- Pillow: a palm-sized knife-edge cushion: two hexagonal panels of dyed cotton twill sewn round a self-fabric
+  // piping cord and stuffed firm. The stuffing pushes the middle up into a broad crown, so the seam (shorter than the
+  // curved panel) pulls each side in between the corners, which stick out flatter as dog ears; the cloth the seam
+  // can't take gathers into soft folds fanning in from the corners and puckers just inside the seam. The piping is a
+  // round bead with a stitched crease where the panel meets it. Cloth optics: light wraps (it scatters in the yarn),
+  // the shade goes deeper and richer in the dye, a broad low whitish sheen lies on the slopes facing the window and
+  // grows at grazing angles (fibres), and the 2/1 twill's diagonal wales show where the light rakes them. A picked
+  // cushion has a cream cover and keeps its coloured piping.
+  const pillowBase = new Map();                       // what every variant shares (outline, pad, piping, weave), per state and scale
+  function pillowShared(m, st) {
+    const key = st + '|' + m.K, got = pillowBase.get(key); if (got) { if (++got.uses >= U.pillow.V) pillowBase.delete(key); return got; }
+    const n = m.w * m.h, K = m.K, nB = vnoise(23), A = new Float32Array(n), D = new Float32Array(n).fill(-99), UU = new Float32Array(n), SK = new Uint8Array(n), HB = new Float32Array(n), WV = new Float32Array(n), TW = new Float32Array(n);
+    const RC = 5.5, BOW = 2, HL = 24, SEAM = 3.25, PC = 1.55, PD = 1.65, CB = 1.8;   // corner radius, pull-in, half side, stitch line, cord radius, centre, seat
+    const P = 1.3, wf = ss(2.1, 3.2, P * K), L6 = Math.log(6) / 0.16;   // the twill's wale pitch (units), faded where the sprite can't hold it
+    pix(m, (x, y, i, bx, by) => {
+      const sh = sdR(bx, by, AP, RC); if (sh > 2) return;
+      // the seam drawn in between the corners
+      let sk = 0, best = -1e9; for (let q = 0; q < 6; q++) { const p = bx * SIDE[q][0] + by * SIDE[q][1]; if (p > best) { best = p; sk = q; } }
+      const u = bx * -SIDE[sk][1] + by * SIDE[sk][0], sd = sh + (Math.abs(u) < HL ? BOW * (1 - (u / HL) ** 2) : 0), d = -sd;
+      const fz = d < 1.5 ? 0.35 * ss(1.8, 2.3, K) * (nB(bx * 1.7 + 50, by * 1.7) - 0.5) * (1 - ss(0, 1.5, d)) : 0;   // fibre fuzz on the outline
+      A[i] = sat(0.5 - (sd + fz) * K * (st ? LIFT.sc : 1));
+      if (d < -1.2) return;
+      D[i] = d; UU[i] = u; SK[i] = sk;
+      // the pad: an inflated shape. A soft maximum over the six sides gives contours that are the hexagon at the seam
+      // and round off towards the middle (no ridges to the corners), and leaves the corners lower: dog ears
+      let se = 0; for (let k = 0; k < 6; k++) se += Math.exp(0.16 * (bx * SIDE[k][0] + by * SIDE[k][1] - AP));
+      const tc = sat((-Math.log(se) / 0.16) / (AP - L6)), dd = Math.max(0, d - SEAM);
+      const hp = CB - 0.25 + 15.5 * Math.pow(1 - (1 - tc) ** 1.7, 0.68) * (1 - Math.exp(-dd / 1.4));
+      // the piping cord, a round bead seated in the seam; the panel is stitched hard against it (the crease)
+      const pd = d - PD, cord = Math.abs(pd) < PC ? CB + 0.9 * Math.sqrt(PC * PC - pd * pd) : 0;
+      HB[i] = d < SEAM - 0.2 ? Math.max(cord, d < 0.1 ? 0 : CB * ss(-1, 0.4, d)) : Math.max(cord, hp);
+      // the twill: diagonal wales of yarn floats, broken where the crossing yarn ties them down
+      const q = (bx * 0.75 - by * 0.66) / P + 0.35 * nB(bx * 0.09, by * 0.09), fq = Math.floor(q), fr = q - fq, wale = 1 - Math.abs(fr - 0.5) * 2;
+      const al = (bx * 0.66 + by * 0.75) / (P * 1.7) + fq * 0.37;
+      WV[i] = wf * (wale * wale * (3 - 2 * wale)) * (0.88 + 0.12 * Math.cos(al * 6.2832));
+      // yarn: thread-to-thread shade (streaks along the warp and the weft), the odd slub, loose fibre
+      TW[i] = 0.05 * (nB(bx * 2.3, by * 0.11) - 0.5) + 0.04 * (nB(bx * 0.12 + 40, by * 2.1) - 0.5) + 0.05 * ss(0.8, 0.9, nB(bx * 1.3 + 90, by * 0.16)) + 0.04 * (ph(Math.round(bx * K), Math.round(by * K), 5) - 0.5);
+    });
+    const b = { A, D, UU, SK, HB, WV, TW, uses: 1, SEAM, HL };
+    pillowBase.set(key, b); return b;
+  }
   U.pillow = {
-    V: 2, mul: false, other: (st) => linOf(st ? '#f1e8d4' : '#ffffff'),
+    V: 2, mul: false, other: (st) => linOf(st ? '#f2ead8' : '#ffffff'),
     model(m, st, v) {
-      const nA = vnoise(11 + v), nB = vnoise(23 + v), nS = vnoise(37), r = rng(91 + v * 7), ph0 = Array.from({ length: 6 }, () => r() * 6.28), amp = Array.from({ length: 6 }, () => 0.7 + r() * 0.6);
-      const TW = new Float32Array(m.w * m.h);
+      const n = m.w * m.h, B = pillowShared(m, st), { D, UU, SK, WV, TW, SEAM, HL } = B, nA = vnoise(11 + v), nC = vnoise(29 + v), nS = vnoise(37 + v), r = rng(91 + v * 7);
+      m.A.set(B.A);
+      // the corner gathers: two or three tension folds fanning in from each corner
+      const folds = CORN.map(() => { const c = 2 + (r() < 0.6 ? 1 : 0), out = []; for (let j = 0; j < c; j++) out.push({ th: (j - (c - 1) / 2) * (0.62 + r() * 0.2) + (r() - 0.5) * 0.22, a: 0.9 + r() * 0.8, l: 10 + r() * 9 }); return out; });
       pix(m, (x, y, i, bx, by) => {
-        const sd = sdR(bx, by, AP, 6.5), d = -sd;
-        m.A[i] = sat(0.5 - sd * m.K * (st ? LIFT.sc : 1));
-        if (d < -1) return;
-        // the folds fanning in from each corner, where the cover gathers
-        let fold = 0;
-        for (let k = 0; k < 6; k++) { const s = 48 - (bx * CORN[k][0] + by * CORN[k][1]); if (s > 30) continue; const wv = bx * -CORN[k][1] + by * CORN[k][0], th = Math.atan2(wv, Math.max(0.5, s)); fold += amp[k] * 1.1 * Math.cos(th * 6 + ph0[k]) * ss(2.5, 7, s) * Math.exp(-s / 12) * (1 - ss(18, 30, s)); }
-        // the pad: the cover stretched over stuffing takes a smooth inflated shape (a product over the six sides: no
-        // ridges to the corners), steep at the seam, a full crown, drawn down into the corners
-        const dd = Math.max(0, d - 2.7); let gp = 1; const ap = AP - 2.4;
-        for (let k = 0; k < 6; k++) gp *= Math.max(0, 1 - (bx * SIDE[k][0] + by * SIDE[k][1]) / ap);
-        let hp = 13 * Math.pow(gp, 0.42);
-        hp += fold * ss(0, 3, dd);
-        const ang = Math.atan2(by, bx);
-        hp += 0.28 * Math.sin(ang * 42 + 2 * nS(Math.cos(ang) * 8 + 20, Math.sin(ang) * 8 + 20)) * Math.exp(-dd / 1.8) * ss(0, 0.6, dd);   // puckering at the stitch line
-        hp += 0.25 * (fbm(nA, bx / 9, by / 9, 2) - 0.5);                                                       // the stuffing is not even
-        // the piping cord: a round bead along the seam
-        const pc = 1.45, pd = d - 1.5, cord = pd > -pc && pd < pc ? Math.sqrt(pc * pc - pd * pd) : 0;
-        const join = ss(2.4, 3.4, d);
-        m.Hg[i] = Math.max(cord + 0.5, hp * join + (1 - join) * 0.4);
-        m.M[i] = st ? (d < 3.1 ? 1 : 0) : 1;
-        // twill: diagonal ribs (raised, so they take the light), slubby yarn, a little heather in the dye
-        const tw = Math.sin((bx - by) * 2.2 + 0.8 * nB(bx * 0.4, by * 0.4)) * 0.5 + 0.5;
-        m.Hg[i] += 0.05 * tw * join;
-        TW[i] = 0.025 * (tw - 0.5) + 0.06 * (fbm(nB, bx * 0.3, by * 1.8, 2) - 0.5) + 0.035 * (nB(bx * 1.2 + 9, by * 1.2) - 0.5);
-      });
-      const { NX, NY, NZ } = normals(m), cav = cavity(m, 2.5);
-      for (let i = 0; i < m.A.length; i++) {
-        if (m.A[i] <= 0) continue;
-        const nl = NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2], wrap = Math.max(0, (nl + 0.25) / 1.25), ao = sat(1 - cav[i] * 0.22);
-        const sheen = 0.12 * (1 - NZ[i]) ** 1.5 * Math.max(0, nl + 0.2);
-        m.D[i] = (0.28 * ao * (0.7 + 0.3 * NZ[i]) + 0.95 * wrap) * (1 + TW[i]) + sheen;
-        const nh = Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]);
-        m.S[i] = 0.035 * nh ** 14;
-      }
-      if (st) { shadow(m, 6, true, 0.85, 4.2, 0.4); shadow(m, 2, false, 0.8, 1.6, 0.18, 'pillow' + st); }
-      else { shadow(m, 1.6, true, 0.3, 1.9, 0.45); shadow(m, 0.4, false, 0.8, 0.7, 0.35, 'pillow' + st); }
-    },
-  };
-
-  // ---- Bevelled: a machined aluminium tile, anodised in its colour: a bead-blasted face (matte, a faint sparkle) and
-  // six 32-degree chamfers cut afterwards with a diamond tool, so they are bare polished metal mirroring the room: the
-  // one facing the window blazes, the far ones go dark. Picked: the face is fly-cut back to bare metal (the cutter's
-  // arcs and their anisotropic sheen) and the chamfers keep the colour.
-  U.bevel = {
-    V: 1, mul: false, other: () => [0.86, 0.87, 0.89],
-    model(m, st) {
-      const cw = 4.4, slope = 0.62, nG = vnoise(5), FC = [-118, -30];
-      m.SC = new Float32Array(m.w * m.h);
-      pix(m, (x, y, i, bx, by) => {
-        const sd = sdR(bx, by, AP, 1.4), d = -sd;
-        const a = sat(0.5 - sd * m.K); m.A[i] = a; if (a <= 0) return;
-        const t = ss(cw - 0.45, cw + 0.25, d), sl = slope * (1 - t) * ss(-0.3, 0.5, d) + (1 - ss(0, 0.5, d)) * 2.2 * (1 - t);
-        const gx = sdR(bx + 0.05, by, AP, 1.4) - sd, gy = sdR(bx, by + 0.05, AP, 1.4) - sd, gl = Math.hypot(gx, gy) || 1, ox = gx / gl, oy = gy / gl;
-        let nx = ox * sl, ny = oy * sl, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
-        m.Hg[i] = Math.min(d, cw) * slope;
-        const vx = -bx / 420, vy = -by / 420, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;   // the camera's distance: each chamfer's reflection sweeps a little along it
-        const vn = Vx * nx + Vy * ny + Vz * nz, rx = 2 * vn * nx - Vx, ry = 2 * vn * ny - Vy, rz = 2 * vn * nz - Vz;
-        const ch = 1 - t;                                  // 1 on the chamfer
-        const nl = Math.max(0, nx * LV[0] + ny * LV[1] + nz * LV[2]);
-        const grain = 0.07 * (nG(bx * 1.3, by * 1.3) - 0.5) + 0.05 * (nG(bx * 3.1 + 40, by * 3.1) - 0.5);
-        const spark = ph(Math.round(bx * 2.2), Math.round(by * 2.2), 77) > 0.992 ? 0.5 : 0;
-        const grad = 0.5 + 0.5 * clamp(-(bx * LH[0] + by * LH[1]) / 46, -1, 1);
-        if (!st) {
-          // anodised face: the dyed oxide over metal, very rough: reads as a deep matte colour with a soft coloured sheen
-          const face = (0.3 + 0.78 * nl) * (1 + grain) * (0.9 + 0.16 * grad);
-          const chS = ch > 0 ? (0.07 + env(rx, ry, rz) * 1.25) * 0.9 * (1 + 0.06 * (nG(d * 9, bx * 0.2 + by * 0.2) - 0.5)) : 0;   // a bright studio: polished metal is only ever as light as what it sees
-          m.M[i] = 1 - ch; m.D[i] = face * (1 - ch) + 0.03 * ch;
-          m.S[i] = (spark * 0.25 + 0.12 * grad * grad) * (1 - ch) + chS * ch; m.SC[i] = 1 - ch;
-        } else {
-          // fly-cut bare face: concentric arcs, and the bright radial band where the grooves run across the light
-          const qx = bx - FC[0], qy = by - FC[1], ql = Math.hypot(qx, qy), tx = -qy / ql, ty = qx / ql;
-          const arc = Math.sin(ql * 2.4) * 0.5 + 0.5, aniso = Math.exp(-(((tx * LH[0] + ty * LH[1]) / 0.2) ** 2));
-          const face = (0.42 + 0.22 * grad) * (1 + 0.12 * (arc - 0.5) + 0.6 * grain) + 0.42 * aniso;
-          const chS = ch > 0 ? (0.07 + env(rx, ry, rz) * 1.25) * 0.85 : 0;
-          m.M[i] = ch; m.D[i] = face * (1 - ch) + 0.05 * ch;
-          m.S[i] = chS * ch + spark * 0.1 * (1 - ch); m.SC[i] = ch;
+        const d = D[i]; if (d < -1.2) return;
+        const dd = Math.max(0, d - SEAM); let hp = 0;
+        if (dd > 0) {
+          // gathers fanning in from each corner (ridges, widening as they go)
+          for (let k = 0; k < 6; k++) {
+            const s = 46.5 - (bx * CORN[k][0] + by * CORN[k][1]); if (s > 26 || s < 0) continue;
+            const w = bx * -CORN[k][1] + by * CORN[k][0];
+            for (const f of folds[k]) {
+              const along = s * Math.cos(f.th) + w * Math.sin(f.th); if (along < 1.5) continue;
+              const pe = -s * Math.sin(f.th) + w * Math.cos(f.th), wd = 0.9 + along * 0.11;
+              hp += f.a * Math.exp(-((pe / wd) ** 2)) * ss(1.5, 5, along) * (1 - ss(f.l * 0.55, f.l, along)) * ss(0, 2.5, dd);
+            }
+          }
+          // puckers just inside the seam: the side drawn in, its cloth crowded into small ripples across it
+          if (dd < 10) {
+            const u = UU[i], sk = SK[i], pv = nS(u * 0.3 + sk * 13, 4.5), pk = Math.sin(u * 1.6 + 3.2 * pv) * ss(0.3, 0.65, nC(u * 0.22 + sk * 7, dd * 0.15 + 2)) * (0.3 + 0.7 * (Math.abs(u) < HL ? 1 - (u / HL) ** 2 : 0));
+            hp += 0.5 * pk * Math.exp(-dd / (1.2 + 1.6 * pv)) * ss(0, 0.9, dd);
+          }
+          hp += 0.9 * (fbm(nA, bx / 13, by / 13, 2) - 0.5) * ss(0, 4, dd);          // the stuffing is not quite even
         }
+        m.Hg[i] = B.HB[i] + hp + 0.08 * WV[i];
+        m.M[i] = st ? 1 - ss(SEAM - 0.35, SEAM + 0.1, d) : 1;
       });
-      if (st) { shadow(m, 7, false, 0.85, 4, 0.42, 'bevel' + st); shadow(m, 3, false, 0.8, 1.6, 0.2, 'bevel' + st); }
-      else { shadow(m, 2.4, false, 0.85, 1.4, 0.5, 'bevel' + st); shadow(m, 0.5, false, 0.8, 0.6, 0.35, 'bevel' + st); }
+      const { NX, NY, NZ } = normals(m), cav = cavity(m, 3), cv2 = cavity(m, 0.9);
+      m.T = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        if (m.A[i] <= 0) continue;
+        const nl = NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2], wrap = Math.max(0, (nl + 0.3) / 1.3);
+        const ao = sat(1 - cav[i] * 0.16) * sat(1 - cv2[i] * 0.45);
+        const nh = Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]), gz = 1 - NZ[i], n4 = nh * nh * nh * nh;
+        // broad cloth sheen: a wide lobe round the mirror direction, grown at grazing slopes (fibres catch the light),
+        // plus the weave's own floats glinting where they face the window
+        const sheen = 0.11 * n4 * n4 * nh + 0.3 * gz * gz * Math.max(0, nl + 0.1) + 0.03 * WV[i] * n4;
+        m.D[i] = (0.2 * ao * (0.75 + 0.25 * NZ[i]) + 0.92 * wrap * ao) * (1 + TW[i]);
+        m.S[i] = sheen * ao;
+        m.T[i] = 1 + 0.38 * (1 - sat(wrap * 1.25)) + 0.25 * (1 - ao) - 0.12 * sat(sheen * 6) + (st ? 0.9 * m.M[i] : 0);   // deeper, richer dye in the shade and the creases; a picked cushion's piping a deeper shade, so it reads even on pastels
+      }
+      if (st) { shadow(m, 6, true, 0.85, 4.2, 0.4); shadow(m, 2, false, 0.8, 1.6, 0.2, 'pillow' + st); }
+      else { shadow(m, 1.4, true, 0.32, 2.1, 0.45); shadow(m, 0.35, false, 0.8, 0.7, 0.4, 'pillow' + st); }
     },
   };
 
-  // ---- Glazed Tile: a handmade ceramic tile. A thick glossy glaze over a slightly pillowed body: it runs off the
-  // rounded rim (thin there, so the colour breaks pale) and pools in the hollows (deeper colour, Beer-Lambert), with a
-  // fine crackle of crazing and the odd pinhole. The window shows in it as a bent reflection on the shoulder.
-  // Picked: a cream tin glaze with a painted band of its colour round the rim.
+  // ---- Bevelled: a cast phenolic tile (Catalin, the old "Bakelite" of game pieces), solid colour right through, its
+  // top edge machined into a 36-degree chamfer all round and then polished. Each facet turns to the light at its own
+  // angle: the one facing the window is the brightest and mirrors the window, the far ones fall into deep, saturated
+  // shade (the resin is a touch translucent), crisp mitre lines run into the corners and the lit arrises glint. The
+  // face is a deep even colour with a soft gloss sheen from the ceiling. Picked: two-ply stock, a thin ivory layer
+  // bonded on the coloured body, so the chamfer cuts through the ivory and shows a crisp ivory-to-colour line.
+  U.bevel = {
+    V: 1, mul: false, other: () => linOf('#f7eed7'),
+    model(m, st) {
+      const CW = 6.6, TC = 36 * Math.PI / 180, RA = 0.45, RO = 0.45, RC = 1.0, IVD = 1.9, nW = vnoise(5), nL = vnoise(13);
+      const n = m.w * m.h, SS = (m.SS = new Float32Array(n)), K = m.K;
+      let oD = 0, oS = 0, oM = 0, oX = 0;
+      const shade = (bx, by) => {                     // one sample of the tile top: sets oD, oS, oM, oX
+        let k = 0, best = -1e9;
+        for (let q = 0; q < 6; q++) { const t = bx * SIDE[q][0] + by * SIDE[q][1]; if (t > best) { best = t; k = q; } }
+        const d = Math.max(0, AP - best), gx = SIDE[k][0], gy = SIDE[k][1];
+        // the tilt of the surface across the edge: outer arris, flat chamfer, face arris, flat face
+        let tl = d < RO ? TC + (1.35 - TC) * (1 - d / RO) : d < CW - RA ? TC : d < CW + RA ? TC * (CW + RA - d) / (2 * RA) : 0;
+        if (d > RO && d < CW - RA) tl += 0.012 * Math.sin(d * 7.3 + 3 * nL(bx * 0.15 + k * 9, by * 0.15)) + 0.008 * (nL(d * 2.1, k * 5.7 + (bx - by) * 0.05) - 0.5);   // lap lines along the chamfer
+        const st_ = Math.sin(tl);
+        let nx = gx * st_, ny = gy * st_, nz = Math.cos(tl);
+        if (d >= CW - RA) { const w = ss(CW - RA, CW + 2, d); nx += w * 0.014 * (fbm(nW, bx / 11, by / 11, 2) - 0.5); ny += w * 0.014 * (fbm(nW, bx / 11 + 31, by / 11 + 7, 2) - 0.5); }   // the polish is not perfectly flat
+        const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+        const nl = nx * LV[0] + ny * LV[1] + nz * LV[2];
+        oD = 0.22 + 1.2 * Math.max(0, nl);
+        const vl = Math.hypot(bx, by, CAMH), Vx = -bx / vl, Vy = -by / vl, Vz = CAMH / vl, vn = Vx * nx + Vy * ny + Vz * nz;
+        const rx = 2 * vn * nx - Vx, ry = 2 * vn * ny - Vy, rz = 2 * vn * nz - Vz;
+        oS = fres(0.045, Math.max(0, vn)) * env(rx, ry, rz) * 1.5;
+        const ch = 1 - ss(CW - RA, CW + RA, d);       // on the chamfer
+        oX = ch * (0.035 + 0.06 * (1 - sat(nl / 0.5)));  // light scattered up through the thin edge: deep, saturated
+        if (st) {                                     // the ivory ply: down to depth IVD below the face, then the colour
+          const z = d >= CW ? 0 : (CW - d) * Math.tan(TC);
+          oM = ss(IVD - 0.12, IVD + 0.12, z);
+          oD *= 1 - 0.22 * Math.exp(-(((z - IVD) / 0.16) ** 2));   // the glue line
+          oX *= oM;
+        } else oM = 1;
+      };
+      const so = 0.25 / K, sub = [[-so * 0.5, -so * 1.5], [so * 1.5, -so * 0.5], [so * 0.5, so * 1.5], [-so * 1.5, so * 0.5]];
+      pix(m, (x, y, i, bx, by) => {
+        const sd = sdR(bx, by, AP, RC), d = -sd;
+        const a = sat(0.5 - sd * K * (st ? LIFT.sc : 1)); m.A[i] = a; if (a <= 0) return;
+        m.Hg[i] = Math.min(d, CW) * Math.tan(TC);
+        if (d > CW + 1.2) { shade(bx, by); m.D[i] = oD; m.S[i] = oS; m.M[i] = oM; SS[i] = oX; return; }
+        let D = 0, S = 0, M = 0, X = 0;
+        for (const s of sub) { shade(bx + s[0], by + s[1]); D += oD; S += oS; M += oM; X += oX; }
+        m.D[i] = D / 4; m.S[i] = S / 4; m.M[i] = M / 4; SS[i] = X / 4;
+      });
+      // a cast tile casts a firm shadow; picked, it lifts and the shadow spreads onto the neighbours
+      if (st) { shadow(m, 7, false, 0.85, 4, 0.42, 'bevel' + st); shadow(m, 3, false, 0.8, 1.6, 0.2, 'bevel' + st); }
+      else { shadow(m, 2.8, false, 0.85, 1.4, 0.5, 'bevel' + st); shadow(m, 0.5, false, 0.8, 0.6, 0.38, 'bevel' + st); }
+    },
+    compose(m, fill, st) {
+      if (!ENC) encInit();
+      const { w, h, A, D, S, M, SH, SS } = m, out = new ImageData(w, h), px = out.data, fl = linOf(fill), iv = U.bevel.other(st);
+      const L = Math.max(0.004, lumL(fl)), deep = fl.map((c) => c * Math.min(1.8, c / L));   // colour after a few bounces in the resin
+      for (let i = 0, j = 0; i < w * h; i++, j += 4) {
+        const a = A[i], sh = SH[i];
+        if (a <= 0.002) { if (sh > 0.002) px[j + 3] = Math.round(sh * 255); continue; }
+        const mi = M[i], d = D[i], s = S[i], x = SS[i], oa = a + sh * (1 - a), f = a / oa;
+        for (let c = 0; c < 3; c++) { const b = iv[c] + (fl[c] - iv[c]) * mi, dp = iv[c] + (deep[c] - iv[c]) * mi; px[j + c] = enc(b * d + dp * x + s) * f; }
+        px[j + 3] = Math.round(oa * 255);
+      }
+      return out;
+    },
+  };
+
+  // ---- Glazed Tile: a handmade glossy tile. A pale buff earthenware body (rounded rim, a shallow dish, the waves of a
+  // hand-pressed face) under a glass of coloured glaze. The glaze finds its own level: it pools deep in the hollows
+  // (more glass, so a deeper, richer colour: Beer-Lambert, light down to the clay and back) and runs thin off the
+  // rounded rim, where the colour breaks pale and the clay and its iron specks show through. Its surface is a mirror:
+  // the window (glazing bars and all) is seen in it, wobbling over the waves, the rest of the room dim in it. The odd
+  // pinhole, faint crazing. Picked: an opaque cream tin glaze, its colour painted round the rim by hand.
+  const GLZ = { body: [0.8, 0.71, 0.56], cream: [0.9, 0.84, 0.7], cam: 150 };
+  function glzEnv(rx, ry, rz) {                     // the room as the glaze sees it: dim walls, a paler ceiling, and in it
+    let e = rz < 0 ? 0.02 : 0.035 + 0.11 * rz * rz;  // the skylight, up and to the left: a flat glazed panel with bars, so
+    if (rz > 0.05) {                                 // its reflection has straight edges (bent only by the glaze)
+      const k = 1 / rz, a = k * (rx * LH[0] + ry * LH[1]), b = k * (rx * LH[1] - ry * LH[0]);
+      const win = ss(0.175, 0.19, a) * (1 - ss(3.4, 4.2, a)) * (1 - ss(0.95, 0.98, Math.abs(b)));
+      if (win > 0) {
+        const bar = 1 - 0.9 * Math.exp(-(((a - 0.62) / 0.03) ** 2));
+        const c = rx * LV[0] + ry * LV[1] + rz * LV[2], sun = Math.exp(-(((1 - c) / 0.05) ** 2));
+        e += win * bar * (3 + 0.8 * a + 9 * sun);
+      }
+    }
+    return e;
+  }
   U.glazed = {
-    V: 2, mul: false, other: (st) => linOf(st ? '#f4ecda' : '#efe4cf'),
+    V: 2,
     model(m, st, v) {
-      const nU = vnoise(301 + v), nP = vnoise(333 + v), cr = worley(4049 + v * 31), rr = rng(71 + v);
-      const holes = Array.from({ length: 4 }, () => [(rr() - 0.5) * 60, (rr() - 0.5) * 62, 0.35 + rr() * 0.3]);
-      const CR = new Float32Array(m.w * m.h), DD = new Float32Array(m.w * m.h);
-      m.T = new Float32Array(m.w * m.h);
+      const { w, h, K } = m, n = w * h, nU = vnoise(301 + v), nP = vnoise(333 + v), nS = vnoise(347 + v), cr = worley(4049 + v * 31), rr = rng(71 + v);
+      const holes = Array.from({ length: 3 }, () => [(rr() - 0.5) * 56, (rr() - 0.5) * 60, 0.45 + rr() * 0.35]);
+      const B = new Float32Array(n), FF = new Float32Array(n), DD = new Float32Array(n), CR = new Float32Array(n), SP = new Float32Array(n), BD = st ? new Float32Array(n) : null;
       pix(m, (x, y, i, bx, by) => {
         const sd = sdR(bx, by, AP, 4), d = -sd;
-        m.A[i] = sat(0.5 - sd * m.K); if (d < -1) return;
-        const e = 5.2, rim = d < e ? 2.6 * Math.sqrt(Math.max(0, 1 - (1 - d / e) ** 2)) : 2.6;
-        let hh = rim + 0.9 * (1 - (bx * bx + by * by) / 1900) * ss(1, 8, d) + 0.5 * (fbm(nU, bx / 15, by / 15, 3) - 0.5) * ss(2, 9, d);
-        for (const [hx, hy, hr] of holes) { const q = Math.hypot(bx - hx, by - hy); if (q < hr * 2) hh -= 0.14 * Math.exp(-((q / hr) ** 2)); }
-        m.Hg[i] = hh; DD[i] = d;
-        CR[i] = 1 - ss(0.0, 0.07, cr(bx / 6.5, by / 6.5));
+        m.A[i] = sat(0.5 - sd * K * (st ? LIFT.sc : 1)); DD[i] = d; if (d < -1) return;
+        // the hand-pressed face: a low lip, a shallow dish inside it, long low waves; the outer edge rounded off
+        const F = 2.4 - 0.45 * ss(3.5, 9, d) - 0.25 * ss(9, 26, d) + 1.3 * (fbm(nU, bx / 20, by / 20, 2) - 0.5) * ss(4, 12, d), e = 3.6;
+        FF[i] = F; B[i] = F - (d < e ? 2.4 * (1 - Math.sqrt(Math.max(0, 1 - (1 - d / e) ** 2))) : 0);
+        CR[i] = 1 - ss(0, 0.06, cr(bx / 7, by / 7));
+        const sk = nS(bx * 1.7, by * 1.7); SP[i] = ss(0.9, 0.97, sk) * ss(0.5, 0.7, nP(bx / 9, by / 9));   // iron specks in the clay
+        if (BD) { const wob = 0.7 * (nP(bx / 5 + 40, by / 5) - 0.5); BD[i] = ss(1.8, 2.6, d + wob) * (1 - ss(6.6, 7.4, d + wob)); }
       });
-      const { NX, NY, NZ } = normals(m), cav = cavity(m, 4);
-      for (let i = 0; i < m.A.length; i++) {
-        if (m.A[i] <= 0) continue;
-        const d = DD[i], px = i % m.w, py = (i / m.w) | 0, bx = X0 + (px + 0.5) / m.K, by = Y0 + (py + 0.5) / m.K;
-        // glaze: thin over the rim, pooled in the hollows
-        const thick = clamp(0.95 + 2.2 * cav[i] + 0.12 * (nP(bx / 4, by / 4) - 0.5), 0.6, 1.6) * (0.5 + 0.5 * ss(0.6, 5.5, d));
-        const band = st ? ss(3.0, 3.6, d) * (1 - ss(6.6, 7.2, d)) : 1;
-        m.M[i] = st ? band : Math.min(1, 0.82 + 0.18 * ss(0.2, 1.8, d));   // at the very lip the glaze is thin enough for the body to show
-        m.T[i] = thick;
-        const nl = Math.max(0, NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2]);
-        const ao = sat(1 - Math.max(0, cav[i]) * 0.5);
-        m.D[i] = (0.36 * ao + 0.95 * nl) * (1 - CR[i] * (st ? 0.22 : 0.1));
-        const vx = -bx / CAMH, vy = -by / CAMH, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
-        const vn = Vx * NX[i] + Vy * NY[i] + Vz * NZ[i], rx = 2 * vn * NX[i] - Vx, ry = 2 * vn * NY[i] - Vy, rz = 2 * vn * NZ[i] - Vz;
-        const F = fres(0.045, Math.max(0, vn)), nh = Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]);
-        m.S[i] = F * env(rx, ry, rz) * 2 + 2.2 * nh ** 900 + CR[i] * 0.02 * nl;
+      // the glaze: thicker where the body sits below its surroundings, thin where it rounds over the rim
+      const Bs = blur(Float32Array.from(FF), w, h, 4 * K, 2), t = new Float32Array(n), S = new Float32Array(n);
+      let tr = 0, tn = 0;
+      for (let i = 0; i < n; i++) {
+        const d = DD[i]; if (d < -1) continue;
+        let g = Math.max(0.1, 0.6 + 1.05 * (Bs[i] - FF[i])) * (0.45 + 0.55 * ss(0.2, 2.4, d));
+        const px = i % w, py = (i / w) | 0, bx = X0 + (px + 0.5) / K, by = Y0 + (py + 0.5) / K;
+        for (const [hx, hy, hr] of holes) { const q = Math.hypot(bx - hx, by - hy); if (q < hr * 3) g *= 1 - 0.75 * Math.exp(-((q / hr) ** 2)); }
+        t[i] = g; S[i] = B[i] + 0.9 * g + 0.04 * (nP(bx / 2.2, by / 2.2) - 0.5);   // and a faint orange peel
+        if (d > 12) { tr += g; tn++; }
       }
+      blur(S, w, h, 2 * K, 2);                       // surface tension: the glass is smoother than the clay
+      tr = tr / Math.max(1, tn);
+      m.Hg = B; const nb = normals(m); m.Hg = S; const ng = normals(m);
+      const T = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        if (m.A[i] <= 0) continue;
+        const d = DD[i], px = i % w, py = (i / w) | 0, bx = X0 + (px + 0.5) / K, by = Y0 + (py + 0.5) / K;
+        T[i] = t[i] / tr;
+        // diffuse: the light goes through the glass to the clay and back: soft, from the body's shape
+        const nl = Math.max(0, nb.NX[i] * LV[0] + nb.NY[i] * LV[1] + nb.NZ[i] * LV[2]);
+        m.D[i] = (0.3 + 0.74 * nl) / (0.3 + 0.74 * 0.62) * (1 - CR[i] * (st ? 0.16 : 0.05)) * (1 - 0.45 * SP[i] * (1 - ss(0.2, 0.8, T[i])));
+        // the mirror: the room in the glass, seen from a camera a little way above
+        const NX = ng.NX[i], NY = ng.NY[i], NZ = ng.NZ[i], vx = -bx / GLZ.cam, vy = -by / GLZ.cam, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
+        const vn = Vx * NX + Vy * NY + Vz * NZ, rx = 2 * vn * NX - Vx, ry = 2 * vn * NY - Vy, rz = 2 * vn * NZ - Vz;
+        const gl = ss(0.1, 0.9, d);                      // the cut edge below the glaze is bare clay, matte
+        m.S[i] = gl * fres(0.04, Math.max(0, vn)) * glzEnv(rx, ry, rz) + CR[i] * 0.012 * nl;
+      }
+      m.T = T; m.M = BD;
       if (st) { shadow(m, 7.5, false, 0.85, 4, 0.42, 'glazed' + st); shadow(m, 3, false, 0.8, 1.6, 0.2, 'glazed' + st); }
       else { shadow(m, 2.5, true, 0.25, 1.5, 0.5); shadow(m, 0.5, false, 0.8, 0.6, 0.35, 'glazed' + st); }
+      m.Hg = null;
+    },
+    // per colour: clay x (fill / clay)^(depth), so the glaze at its usual depth is exactly the palette colour
+    compose(m, fill, st) {
+      if (!ENC) encInit();
+      const { w, h, A, D, S, SH, T, M } = m, n = w * h, out = new ImageData(w, h), px = out.data, fl = linOf(fill), bo = GLZ.body, cm = GLZ.cream;
+      // (a strong colour soon goes opaque: past three-quarters depth it deepens no faster than a middling one)
+      const tab = [0, 1, 2].map((c) => { const f = clamp(fl[c], 1e-4, bo[c] * 1.25), lr = Math.log(f / bo[c]), ls = Math.max(lr, -1.3), f3 = f * Math.exp(-0.25 * ls), a = new Float32Array(513);
+        for (let q = 0; q <= 512; q++) { const T = q / 128; a[q] = T >= 0.75 ? f * Math.exp(ls * (T - 1)) : Math.min(bo[c], f3 * Math.exp(lr * (T - 0.75))); } return a; });
+      for (let i = 0, j = 0; i < n; i++, j += 4) {
+        const a = A[i], sh = SH[i];
+        if (a <= 0.002) { if (sh > 0.002) px[j + 3] = Math.round(sh * 255); continue; }
+        const q = clamp((M ? Math.max(1.5, T[i]) : T[i]) * 128, 0, 512) | 0; let r = tab[0][q], g = tab[1][q], b = tab[2][q];
+        if (M) { const k = M[i]; r = cm[0] + (r - cm[0]) * k; g = cm[1] + (g - cm[1]) * k; b = cm[2] + (b - cm[2]) * k; }
+        const d = D[i], s = S[i]; r = r * d + s; g = g * d + s; b = b * d + s;
+        const oa = a + sh * (1 - a), f = a / oa;
+        px[j] = enc(r) * f; px[j + 1] = enc(g) * f; px[j + 2] = enc(b) * f; px[j + 3] = Math.round(oa * 255);
+      }
+      return out;
     },
   };
 
@@ -9834,163 +9946,353 @@ defSkins((() => {
     },
   };
 
-  // ---- Sticker: a die-cut gloss vinyl sticker: the colour printed on white vinyl, kiss-cut with a white border and
-  // round corners, gloss laminate on top that mirrors the room (a long soft reflection, rippled by the vinyl's slight
-  // waviness), a hairline edge, and on some a corner starting to lift. Picked: peeled off the sheet and held up,
-  // printed the other way about: white face, coloured border.
+  // ---- Sticker: a die-cut gloss vinyl sticker stuck down on the tray. White vinyl a tenth of a millimetre thick, the
+  // colour printed on it, a clear gloss laminate over everything, kiss-cut with an even white border and round corners.
+  // The print is dead flat; what makes it a sticker is the laminate: a clear-coat mirror (F0 0.04) that shows the
+  // skylight as a glare with a crisp, wandering edge (the vinyl is never laid quite flat, and the laminate has a fine
+  // orange peel), the cut edge rolled over into a hairline of light on the window side and a dark contact line on the
+  // other, no shadow where it is stuck. Some have a corner starting to lift (a curl that catches the window as a streak,
+  // shades the vinyl under it and throws a soft shadow) or a little air trapped under the film. Picked: peeled off and
+  // held up, printed the other way about: white face, coloured border, bowed a little.
   U.sticker = {
-    V: 3, mul: false, other: () => linOf('#fbfbf8'),
+    V: 4, mul: false, other: () => linOf('#f7f8f5'),
     model(m, st, v) {
-      const nW = vnoise(701 + v), ck = [null, 2, 4][v], lift = st ? 0 : 1;
+      const { K, w } = m, kk = K * (st ? LIFT.sc : 1), n = m.A.length, nW = vnoise(701 + v), nO = vnoise(719 + v), r = rng(733 + v * 17);
+      const AC = AP + 1.2, RC = 6, BD = 3.7, HC = 150, tanE = LV[2] / Math.hypot(LV[0], LV[1]);
+      // the lifting corner: past a straight peel line the vinyl bends up on an arc of radius CR (resting variants 2, 3)
+      const ck = st ? -1 : [-1, -1, 3, 2][v], cd = ck < 0 ? null : CORN[ck], PL = 35.5 + r() * 1.5, CR = 16.5 + r() * 2, tx = (r() - 0.5) * 0.03, ty = (r() - 0.5) * 0.03;
+      // trapped air: a low dome under the film, clear of the letter and the count
+      const ba = [-2.5, -0.65, 0.35, 2.8][(r() * 4) | 0] + (r() - 0.5) * 0.4, br = 28 + r() * 4, B0 = v === 1 ? [Math.cos(ba) * br, Math.sin(ba) * br, 3.2 + r() * 0.8] : null;
+      const ED = new Float32Array(n);
       pix(m, (x, y, i, bx, by) => {
-        const sd = sdR(bx, by, AP + 1.4, 6.5), d = -sd;
-        m.A[i] = sat(0.5 - sd * m.K); if (d < -1) return;
-        const pr = -sdR(bx, by, AP + 1.4 - 4.2, 3.2);
-        const print = sat(0.5 + pr * m.K);
+        let ux = bx, uy = by, hh = 0.14;
+        if (cd) { const s = bx * cd[0] + by * cd[1] - PL; if (s > 0) { const q = Math.min(s, CR * 0.97), arc = CR * Math.asin(q / CR) - q; hh += CR - Math.sqrt(CR * CR - q * q); ux += cd[0] * arc; uy += cd[1] * arc; } }   // foreshortened: the tip pulls in
+        const sd = sdR(ux, uy, AC, RC), d = -sd;
+        m.A[i] = sat(0.5 - sd * kk); if (d < -1) return;
+        const print = sat(0.5 - sdR(ux, uy, AC - BD, RC - BD) * kk);
         m.M[i] = st ? 1 - print : print;
-        let hh = 0.25 + 0.06 * (fbm(nW, bx / 12, by / 12, 2) - 0.5);
-        if (ck != null && lift) { const p = bx * CORN[ck][0] + by * CORN[ck][1], s = 50 - p; if (s < 14) hh += 4.2 * (1 - s / 14) ** 2.2; }
-        if (st) { const p = bx * CORN[3][0] + by * CORN[3][1], s = 50 - p; if (s < 18) hh += 3 * (1 - s / 18) ** 2; }   // held up: the bottom corner droops back
-        m.Hg[i] = hh;
+        if (st) { const u = bx * 0.94 + by * 0.34; hh += 2.2 * (u / 46) ** 2 + 1.2 * ss(30, 50, by); }   // held up: bowed, the bottom corner sagging back
+        hh += 0.12 * (nW(bx / 15, by / 15) - 0.5) + 0.025 * (nW(bx / 6 + 31, by / 6 + 7) - 0.5) + 0.0012 * (nO(bx * 1.2, by * 1.2) - 0.5);   // laid by hand, never quite flat; orange peel
+        if (B0) { const q = ((bx - B0[0]) ** 2 + (by - B0[1]) ** 2) / (B0[2] * B0[2]); if (q < 1) hh += 0.32 * (1 - q) ** 2; }
+        m.Hg[i] = hh; ED[i] = d;
       });
-      const { NX, NY, NZ } = normals(m);
-      for (let i = 0; i < m.A.length; i++) {
-        if (m.A[i] <= 0) continue;
-        const px = i % m.w, py = (i / m.w) | 0, bx = X0 + (px + 0.5) / m.K, by = Y0 + (py + 0.5) / m.K;
-        const nl = Math.max(0, NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2]);
-        const vx = -bx / CAMH * 1.6, vy = -by / CAMH * 1.6, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
-        const vn = Vx * NX[i] + Vy * NY[i] + Vz * NZ[i], rx = 2 * vn * NX[i] - Vx, ry = 2 * vn * NY[i] - Vy, rz = 2 * vn * NZ[i] - Vz;
-        m.D[i] = 0.4 + 0.95 * nl;
-        m.S[i] = fres(0.05, Math.max(0, vn)) * env(rx, ry, rz) * 1.25 + 1.2 * Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]) ** 700;
-      }
-      // the vinyl's cut edge: a hair of white catching the light on the upper left, a dark hairline on the lower right
-      pix(m, (x, y, i, bx, by) => { const a = m.A[i]; if (a <= 0 || a >= 1) return; const o = edgeN(bx, by), k = o[0] * LH[0] + o[1] * LH[1]; m.D[i] *= 1 + 0.1 * k; });
+      const { NX, NY, NZ } = normals(m), Hg = m.Hg;
+      pix(m, (x, y, i, bx, by) => {
+        if (m.A[i] <= 0) return;
+        let nx = NX[i] - tx * NZ[i], ny = NY[i] - ty * NZ[i], nz = NZ[i];   // each laid a hair off flat
+        const d = ED[i];
+        { const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; }
+        if (d < 0.9) { const o = edgeN(bx, by), t = 1.4 * (1 - ss(0, 0.9, d)); nx += o[0] * t * nz; ny += o[1] * t * nz; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; }   // the laminate rolled over the cut
+        // the lifted flap shades the vinyl beside it: march towards the light over the height field
+        let occ = 0;
+        if (cd && bx * cd[0] + by * cd[1] > PL - 12) {
+          const c = i % w, rw = (i / w) | 0, h0 = Hg[i];
+          for (let t = 0.5; t < 10; t += 0.5) { const qx = Math.round(c + LH[0] * t * K), qy = Math.round(rw + LH[1] * t * K); if (qx < 0 || qy < 0 || qx >= w || qy >= m.h) break; occ = Math.max(occ, ss(0, 0.3 + 0.12 * t, Hg[qy * w + qx] - h0 - t * tanE)); }
+        }
+        const nl = Math.max(0, nx * LV[0] + ny * LV[1] + nz * LV[2]);
+        // a camera above the tile: the reflection sweeps across it; the skylight's frame is crisp in a mirror
+        const vx = -x / HC, vy = -y / HC, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
+        const vn = Vx * nx + Vy * ny + Vz * nz, rx = 2 * vn * nx - Vx, ry = 2 * vn * ny - Vy, rz = 2 * vn * nz - Vz;
+        const sk = rx * SKY[0] + ry * SKY[1] + rz * SKY[2], F = fres(0.04, Math.max(0, vn));
+        const e = env(rx, ry, rz) + (sk > 0.9 ? 1.7 * ss(0.9625, 0.9675, sk) - 1.2 * ss(0.955, 0.985, sk) : 0);
+        m.D[i] = (0.36 + 0.97 * nl * (1 - 0.8 * occ)) * (1 - F);
+        m.S[i] = F * e * 1.3;
+      });
       if (st) { shadow(m, 7, true, 0.85, 4, 0.4); shadow(m, 3, true, 0.8, 1.6, 0.18); }
-      else { shadow(m, 0.25, true, 0.8, 0.9, 0.4); shadow(m, 0.1, false, 0.8, 0.45, 0.25, 'sticker' + st); }
+      else { if (cd) { shadow(m, 0.2, true, 0.85, 0.5, 0.4); shadow(m, 0.6, true, 0.85, 1.6, 0.3); } else shadow(m, 0.34, false, 0.85, 0.5, 0.4, 'sticker' + st); shadow(m, 0.1, false, 0.8, 0.3, 0.4, 'sticker' + st); }   // the flap's shadow: crisp at the peel line, softer out at the tip
     },
   };
 
-  // ---- Rubber Stamp: a rubber stamp inked and pressed on a card of cream stock. The ink is squeezed to the rim of
-  // the rubber (a darker edge and a hair of squash beyond it), thin and mottled in the middle, salted with white where
-  // the paper's tooth didn't touch; the pressure falls off to one side; on some the stamp rocked and printed a faint
-  // second edge. The die has a dotted keyline cut into it. Picked: a second, outline-only stamp.
+  // ---- Rubber Stamp: a red-rubber die (a solid hexagon, a dotted keyline cut into it) inked on a felt pad and pressed
+  // by hand onto a hexagonal tag of cream cotton card. The physics, in order: the card's relief (tooth, plus loose fibres
+  // lying in its face); the hand's pressure, heavier to one side; the rubber reaches the tops of the relief and misses
+  // its valleys (salt, heavier where the pressure is light), but its edge bulges and prints solid; the pad left the ink
+  // blotchy on the rubber and it beaded into a fine reticulation; ink is pushed to the rim (a darker edge) and a hair
+  // squeezed past it, wicking out along fibres. Struck by hand: a touch off-centre and off-square, the card dented a hair
+  // under the die. Matte: the dye is in the fibres. Picked: a second, outline-only stamp of the same die.
+  const STP = new Map();                              // per scale: the card's relief, shared by every variant (each reads its own window)
+  function stampPaper(K) {
+    let f = STP.get(K); if (f) return f;
+    const MG = Math.round(14 * K), w = Math.round(BW * K) + 2 * MG, h = Math.round(BH * K) + 2 * MG, n = w * h;
+    const nT = vnoise(861), nW = vnoise(862), nF = [vnoise(863), vnoise(864), vnoise(865)], FA = [0.35, 1.5, 2.6].map((a) => [Math.cos(a), Math.sin(a)]);
+    const P = new Float32Array(n), Hp = new Float32Array(n), FB = new Float32Array(n);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const u = x / K, v = y / K, t = fbm(nT, u * 1.1, v * 1.1, 2) * 0.72 + 0.28 * nT(u * 2.7 + 50, v * 2.7);
+      let fb = 0;                                     // fibres: long thin ridges lying three ways in the sheet
+      for (let k = 0; k < 3; k++) { const c = FA[k], s = u * c[0] + v * c[1], q = -u * c[1] + v * c[0], r = 1 - Math.abs(2 * nF[k](s * 0.22, q * 1.7) - 1), r4 = r * r * r * r; if (r4 > fb) fb = r4; }
+      FB[i] = fb; P[i] = 0.74 * t + 0.26 * fb;
+      Hp[i] = 0.2 * t + 0.13 * fb + 0.28 * (nW(u / 21, v / 21) - 0.5);
+    }
+    f = { w, h, MG, P, Hp, FB }; STP.set(K, f); return f;
+  }
+  let STKO = null;                                   // the card as lit: the colour of a letter knocked out of the ink
   U.stamp = {
     V: 3, mul: true, other: () => linOf('#f6f0e2'),
+    // a dark ink shows every thin patch and every speck of salt: for those, the thickness swings are evened out and the
+    // salt half-filled, so the letter and count stay crisp on it. A pale ink's picked rim is inked heavier, to read as picked
+    compose(m, fill, st) {
+      const fl = linOf(fill), L = lumL(fl), k0 = st ? 1 + 0.8 * ss(0.58, 0.8, L) : 1, k = (0.4 + 0.6 * ss(0.01, 0.14, L)) * k0, sf = 0.5 * (1 - ss(0.02, 0.16, L)), o = { other: linOf('#f6f0e2'), mul: true };
+      if (k > 0.995 && k0 < 1.005 && sf < 0.005) return compose(m, fl, o);
+      const { T, M, DIE } = m, n = T.length, T2 = new Float32Array(n), M2 = new Float32Array(n);
+      for (let i = 0; i < n; i++) { T2[i] = k0 + (T[i] - 1) * k; const fm = DIE[i] * sf; M2[i] = M[i] > fm ? M[i] : fm; }
+      return compose(Object.assign({}, m, { T: T2, M: M2 }), fl, o);
+    },
     model(m, st, v) {
-      const tooth = new Float32Array(m.w * m.h); paperCard(m, st, v, 801 + v, tooth);
-      const nM = vnoise(811 + v), nE = vnoise(821 + v), r = rng(831 + v * 3), pa = r() * 6.28, rock = v === 1 ? [0.75, -0.55] : v === 2 ? [-0.6, 0.7] : null;
-      m.T = new Float32Array(m.w * m.h);
-      const IA = 37.2;
+      const PF = stampPaper(m.K), r = rng(831 + v * 7), ow = Math.round(r() * 2 * PF.MG), oh = Math.round(r() * 2 * PF.MG);
+      const nE = vnoise(821 + v), nM = vnoise(811 + v), nB = vnoise(851 + v), wM = worley(841 + v * 17);
+      const pa = r() * 6.28, pdx = Math.cos(pa), pdy = Math.sin(pa);                  // which way the hand leant
+      const rot = (r() - 0.5) * 0.045, rc = Math.cos(rot), rs = Math.sin(rot), ox = (r() - 0.5) * 1.3, oy = (r() - 0.5) * 1.3;
+      const IA = 37.2, KA = 33.2, KL = 2 * KA / Math.sqrt(3), KS = KL / 11, RW = 4.6;    // die, keyline, its dot pitch, the picked rim's width
+      const tooth = new Float32Array(m.w * m.h), T = (m.T = new Float32Array(m.w * m.h)), DIE = (m.DIE = new Float32Array(m.w * m.h)), w = m.w;
       pix(m, (x, y, i, bx, by) => {
-        if (m.A[i] <= 0) return;
-        const fe = 0.5 * (fbm(nE, bx * 0.9, by * 0.9, 2) - 0.5);
-        const sd = sdR(bx, by, IA, 2.6) + fe, d = -sd;
-        let cov = sat(0.5 + d * m.K * 0.9);
-        // the dotted keyline, cut into the rubber (prints as paper)
-        const dk = -sdHex(bx, by, 33.2);
-        const edgeLen = (() => { const o = edgeN(bx, by), tx = -o[1], ty = o[0]; return bx * tx + by * ty; })();
-        const dot = Math.hypot(dk, ((edgeLen % 3.4) + 3.4) % 3.4 - 1.7);
-        if (!st) cov *= ss(0.55, 0.95, dot);
-        if (st) cov *= 1 - ss(4.2, 5.0, d);   // outline stamp: a broad rim only
-        // ink density: squeezed to the rim, thin and mottled inside, a pressure gradient across
-        let den = 1.02 + 0.5 * Math.exp(-Math.max(0, d) / 0.9) + 0.14 * Math.cos(Math.atan2(by, bx) - pa) * Math.hypot(bx, by) / 40;
-        const mot = fbm(nM, bx / 3.2, by / 3.2, 3); den -= 0.26 * ss(0.52, 0.8, mot);
-        cov *= 1 - 0.7 * ss(0.64, 0.8, tooth[i] * 0.5 + nM(bx * 1.9 + 9, by * 1.9) * 0.5) * ss(1.2, 3, d);   // salting
-        cov *= 0.92 + 0.08 * tooth[i];
-        // squash: a hair of ink pressed out past the rubber's edge
-        const sq = 0.35 * Math.exp(-(((sd - 0.25) / 0.35) ** 2)) * (0.6 + 0.8 * nE(bx * 0.6 + 30, by * 0.6));
-        let c2 = 0;
-        if (rock) { const s2 = sdR(bx - rock[0], by - rock[1], IA, 2.6) + fe; c2 = 0.32 * Math.exp(-(((s2 + 0.3) / 0.5) ** 2)) * (sd > -0.2 ? 1 : 0.2); }
-        const ink = 1 - (1 - cov) * (1 - sq) * (1 - c2);
-        m.M[i] = ink; m.T[i] = clamp(den * (cov > 0.05 ? 1 : 0.6), 0.2, 2.2);
+        const sd = sdR(bx, by, AP + 0.6, 2.2), d = -sd;
+        m.A[i] = sat(0.5 - sd * m.K * (st ? LIFT.sc : 1)); if (d < -1) return;
+        const q = (((i / w) | 0) + oh) * PF.w + (i % w) + ow, P = PF.P[q], fb = PF.FB[q];
+        tooth[i] = P;
+        let hg = 0.9 * ss(0, 0.6, d) + PF.Hp[q];
+        // the die, where the hand put it
+        const dx = bx - ox, dy = by - oy, ux = dx * rc + dy * rs, uy = -dx * rs + dy * rc;
+        let di = -sdR(ux, uy, IA, 2.6);
+        if (st) di = Math.min(di, RW - di);                                            // the outline stamp: a rim only
+        hg -= 0.32 * ss(-0.5, 1.2, di);                                                 // dented a hair under the rubber
+        m.Hg[i] = hg;
+        if (di < -2.5) return;
+        // pressure: leaning one way, uneven over the die, and the rubber's edge bulging under it
+        const rim = Math.exp(-Math.max(0, di) / 0.8);
+        const pr = 0.16 * (ux * pdx + uy * pdy) / 37 + 0.12 * (fbm(nB, ux / 11, uy / 11, 2) - 0.5) * 2 + 0.3 * rim;
+        // the rubber meets the tops of the relief: the valleys stay paper (salt)
+        const cont = ss(-0.07, 0.07, P - 0.3 + pr);
+        // the printed edge: ragged where fibres caught it or a valley let it go
+        const e = di + 0.7 * (P - 0.5) + 0.35 * (nE(ux * 0.45, uy * 0.45) - 0.5);
+        let cov = sat(0.5 + e * m.K * 0.9);
+        // ink load: blotched by the pad, beaded on the rubber, pushed out to the rim
+        let den = (0.72 + 0.6 * fbm(nM, ux / 7, uy / 7, 3)) * (0.86 + 0.2 * ss(0.02, 0.4, wM(ux / 1.15, uy / 1.15))) + 0.8 * Math.exp(-Math.max(0, di) / 1.4) + 0.4 * rim * rim;
+        if (!st) {                                                                     // the dotted keyline cut into the rubber
+          const kd = -sdHex(ux, uy, KA), o = edgeN(ux, uy), al = -ux * o[1] + uy * o[0] + KL / 2, kq = Math.floor(al / KS), dot = Math.hypot(kd, al - (kq + 0.5) * KS);
+          const hole = 0.5 + 0.22 * ph(kq, Math.round(Math.atan2(o[1], o[0]) * 2), 871 + v) + 0.3 * (P - 0.5);   // each hole cut by hand, a little different
+          cov *= ss(hole - 0.14, hole + 0.14, dot);
+          den += 0.45 * Math.exp(-(((dot - hole - 0.2) / 0.32) ** 2));               // ink held at the lip of each hole
+        }
+        DIE[i] = cov; cov *= cont;
+        // squash: a hair of ink squeezed out past the edge, wicking along fibres
+        const so = -di; let sq = so > -0.3 ? sat((0.6 * Math.exp(-(((so - 0.15) / 0.38) ** 2)) + 0.75 * fb * Math.exp(-Math.max(0, so) / 0.55)) * ss(-0.3, 0.2, so) * (0.55 + 0.9 * P)) : 0;
+        if (v === 2 && !st && di < 0.5) { const g2 = -sdR(ux - 0.75, uy + 0.5, IA, 2.6); sq = Math.max(sq, 0.4 * Math.exp(-(((g2 - 0.3) / 0.4) ** 2)) * (0.4 + P)); }   // this one rocked: a faint second edge
+        const ink = 1 - (1 - cov) * (1 - sq);
+        m.M[i] = ink;
+        T[i] = clamp(ink > 0.001 ? (den * cov + 1.3 * sq * (1 - cov)) / ink : 1, 0.3, 2.2);
       });
-      paperLight(m, tooth, 0.02);
+      paperLight(m, tooth, 0);
       if (st) { shadow(m, 6, false, 0.85, 3.6, 0.42, 'stamp' + st); shadow(m, 2.5, false, 0.8, 1.4, 0.2, 'stamp' + st); }
       else { shadow(m, 0.9, false, 0.85, 0.9, 0.45, 'stamp' + st); shadow(m, 0.25, false, 0.8, 0.5, 0.3, 'stamp' + st); }
     },
   };
 
-  // ---- Folded Paper: a hexagon folded from kami (coloured on one side, white on the other). Mountain creases run from
-  // the centre to each corner, so it stands as a shallow six-faceted pyramid; its edges are folds, hemmed under, so they
-  // roll the light; the crushed fibres whiten each crease, and a few spare creases from folding it are left in. Picked:
-  // turned over: the white side up, the pyramid now a dish, and the coloured hem showing round the rim.
+  // ---- Folded Paper: a hexagon folded from kami (coloured on one face, a white core and back), pleated into a shallow
+  // twelve-facet star: mountain creases from the centre to each corner, valley creases to each edge middle, the outer
+  // edges turned under as a narrow hem. Every facet is a flat plane, so it takes one tone from the window and the tone
+  // steps at each crease; the creases are bent, not cut (a fraction of a millimetre round), so a mountain's crest
+  // catches a hair of light and its dye cracks to show the white core, and a valley is a fine shadowed line. Matte
+  // paper with the coated face's broad satin sheen; cloudy formation and pale loose fibres in the sheet. Hand-folded:
+  // the centre a touch off, the pleats not all equal, one corner springing up. Picked: turned over, the white side up,
+  // the mountains now valleys, and the coloured hem showing round the rim.
+  const gemFibres = (r, n) => Array.from({ length: n }, () => { const a = r() * 6.283, l = 0.4 + r() * 0.8; return { x: (r() - 0.5) * 92, y: (r() - 0.5) * 100, c: Math.cos(a), s: Math.sin(a), l, w: 0.1 + r() * 0.1, k: r() < 0.65 ? 1 : -1, b: (r() - 0.5) * 0.12 }; });
   U.gem = {
-    V: 3, mul: false, other: () => linOf('#f8f6f0'),
+    V: 3, mul: false, other: () => linOf('#f9f7f1'),
     model(m, st, v) {
-      const nF = vnoise(901 + v), nG = vnoise(907 + v), r = rng(911 + v * 5), spare = [0, 1, 2, 3, 4, 5].filter(() => r() < 0.45), lk = (r() * 6) | 0, la = 0.9 + r() * 0.9, sgn = st ? -1 : 1;
-      const CW = new Float32Array(m.w * m.h), LN = new Float32Array(m.w * m.h);
+      const { w, h, K } = m, n = w * h, nF = vnoise(901 + v), nG = vnoise(907 + v), nT = vnoise(913 + v), r = rng(911 + v * 5);
+      const RC = AP / 0.8660254, sgn = st ? -1 : 1;
+      // the folding: where the creases meet (not quite the middle), how high each crease end stands
+      const ox = (r() - 0.5) * 2.4, oy = (r() - 0.5) * 2.4, H0 = 8.2 + r() * 0.8, lk = (r() * 6) | 0;
+      const E = [];                                  // the twelve crease ends round the rim, from angle 0 (an edge middle)
+      for (let k = 0; k < 12; k++) {
+        const a = (Math.PI / 6) * k, corner = k & 1, R = corner ? RC - 0.9 : AP - 0.4;
+        let z = corner ? 3.1 + r() * 0.8 : 0.45 + r() * 0.35;
+        if (corner && ((k - 1) >> 1) === lk) z += 1.2 + r() * 0.8;   // a corner springing up
+        const ex = Math.cos(a) * R - ox, ey = Math.sin(a) * R - oy;
+        E.push({ x: ex, y: ey, z, corner, bow: 9 + r() * 9 });
+      }
+      const Hmax = H0 + 1.2;
+      const CR = new Float32Array(n), CS = new Float32Array(n), VL = new Float32Array(n), DD = new Float32Array(n), BX = new Float32Array(n), BY = new Float32Array(n);
       pix(m, (x, y, i, bx, by) => {
         const sd = sdR(bx, by, AP, 0.9), d = -sd;
-        m.A[i] = sat(0.5 - sd * m.K); if (d < -1) return;
-        let hh = sgn * 0.27 * Math.min(d, AP - 2) + (st ? 11.5 : 0);
-        hh += d < 1.1 ? 0.55 * Math.sqrt(Math.max(0, 1 - (1 - Math.max(0, d) / 1.1) ** 2)) - 0.55 : 0;   // the folded edge rolls under
-        hh += -0.06 * ss(2.2, 2.6, d);                                                                    // the hem's edge, felt through the paper
-        { const p = bx * CORN[lk][0] + by * CORN[lk][1], s = 48 - p; if (s < 16) hh += la * (1 - s / 16) ** 2; }   // a corner springing up
-        hh += 0.05 * (fbm(nG, bx / 6, by / 6, 2) - 0.5) + 0.35 * (fbm(nF, bx / 16 + 7, by / 16, 2) - 0.5);   // paper never lies quite flat
-        m.Hg[i] = hh;
-        // creases: the six mountains to the corners whiten; spare creases to the edge middles are faint valleys
-        let cw = 0, ln = 0;
-        for (let k = 0; k < 6; k++) {
-          const u = CORN[k], al = bx * u[0] + by * u[1], pe = Math.abs(bx * -u[1] + by * u[0]);
-          if (al > 0) cw = Math.max(cw, Math.exp(-((pe / 0.42) ** 2)) * ss(1, 4, al) * (1 - ss(AP + 2, AP + 6, al)));
-        }
-        for (const k of spare) { const a = (Math.PI / 180) * (60 * k), u = [Math.cos(a), Math.sin(a)], al = bx * u[0] + by * u[1], pe = bx * -u[1] + by * u[0]; if (al > 2 && al < AP - 1) ln = Math.max(ln, Math.exp(-((pe / 0.38) ** 2)) * (0.6 + 0.4 * nG(al / 5, k))); }
-        CW[i] = cw; LN[i] = ln;
+        m.A[i] = sat(0.5 - sd * K * (st ? LIFT.sc : 1)); DD[i] = d; BX[i] = bx; BY[i] = by; if (d < -1) return;
+        // which of the twelve facets: the two crease ends either side of this point, seen from where the creases meet
+        const px = bx - ox, py = by - oy;
+        let k = 11; for (let q = 0; q < 12; q++) { const a0 = E[q], a1 = E[(q + 1) % 12]; if (a0.x * py - a0.y * px >= 0 && px * a1.y - py * a1.x > 0) { k = q; break; } }
+        const e1 = E[k], e2 = E[(k + 1) % 12], det = e1.x * e2.y - e1.y * e2.x, s = (px * e2.y - py * e2.x) / det, t = (e1.x * py - e1.y * px) / det;
+        // a flat facet (barycentric over centre and the two ends), bowed a little between its creases
+        let z = H0 + s * (e1.z - H0) + t * (e2.z - H0) + Math.max(0, s * t * (1 - s - t)) * (e1.bow + e2.bow) * 0.5 * 0.06;
+        z += 0.3 * (fbm(nG, bx / 17 + 3, by / 17, 2) - 0.5);                                  // the sheet never lies quite flat
+        if (st) z = Hmax - z;
+        // the edge is a fold: it rolls under over the last unit; the hem's inner edge (under it, or on top once turned over)
+        z += d < 1.5 ? 0.9 * Math.sqrt(Math.max(0, 1 - (1 - Math.max(0, d) / 1.5) ** 2)) - 0.9 : 0;
+        z += st ? 0.08 * (1 - ss(2.3, 2.7, d)) : -0.07 * ss(2.3, 2.7, d);
+        m.Hg[i] = z;
+        // the creases: how close this point is to each of the two lines bounding its facet
+        const L1 = Math.hypot(e1.x, e1.y), L2 = Math.hypot(e2.x, e2.y), p1 = Math.abs(px * e1.y - py * e1.x) / L1, p2 = Math.abs(px * e2.y - py * e2.x) / L2;
+        const al1 = (px * e1.x + py * e1.y) / L1, al2 = (px * e2.x + py * e2.y) / L2;
+        const mt = e1.corner ? [p1, al1] : [p2, al2], vl = e1.corner ? [p2, al2] : [p1, al1];
+        const rimFade = 1 - ss(-1.5, 0.5, -d);
+        // mountains: the dye layer cracks along the crest, a broken line of white core (on the picked side, no dye)
+        const brk = (0.3 + 0.7 * ss(0.3, 0.7, nT(mt[1] / 4.5, k * 7.3))) * (0.7 + 0.3 * nT(mt[1] / 0.8 + 40, k));
+        CR[i] = Math.exp(-((mt[0] / 0.22) ** 2)) * brk * ss(1.5, 4, mt[1]) * rimFade;
+        CS[i] = Math.exp(-((mt[0] / 0.5) ** 2)) * ss(1, 3, mt[1]) * rimFade;
+        VL[i] = Math.exp(-((vl[0] / 0.42) ** 2)) * ss(1.5, 5, vl[1]) * rimFade;
         m.M[i] = st ? 1 - ss(2.1, 2.7, d) : 1;
       });
-      const { NX, NY, NZ } = normals(m);
-      for (let i = 0; i < m.A.length; i++) {
-        if (m.A[i] <= 0) continue;
-        const px = i % m.w, py = (i / m.w) | 0, bx = X0 + (px + 0.5) / m.K, by = Y0 + (py + 0.5) / m.K;
-        const nl = Math.max(0, NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2]);
-        const fib = 0.03 * (fbm(nF, bx * 1.2, by * 1.2, 2) - 0.5) + 0.025 * (nF(bx * 0.3 + 70, by * 3.5) - 0.5);
-        m.D[i] = (0.36 + 0.95 * nl) * (1 + fib) * (1 - 0.1 * LN[i]) + 0.22 * CW[i] * (st ? 0.3 : 1);
-        m.S[i] = 0.025 * Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]) ** 20 + 0.04 * CW[i] * nl;
+      // the creases were bent, not cut: round them over (about half a unit), then the paper's own tooth on top
+      blur(m.Hg, w, h, 1, 2);
+      const FB = new Float32Array(n);                 // loose fibres: > 0 pale undyed strands, < 0 darker ones
+      for (const f of gemFibres(r, 520)) {
+        const x0 = Math.floor((f.x - f.l - X0) * K), x1 = Math.ceil((f.x + f.l - X0) * K), y0 = Math.floor((f.y - f.l - Y0) * K), y1 = Math.ceil((f.y + f.l - Y0) * K);
+        for (let py = Math.max(0, y0); py <= Math.min(h - 1, y1); py++) for (let px = Math.max(0, x0); px <= Math.min(w - 1, x1); px++) {
+          const dx = X0 + (px + 0.5) / K - f.x, dy = Y0 + (py + 0.5) / K - f.y, al = dx * f.c + dy * f.s, pe = -dx * f.s + dy * f.c - f.b * al * al;
+          const cov = sat((f.w - Math.abs(pe)) * K + 0.5) * (1 - ss(f.l - 0.6, f.l, Math.abs(al)));
+          if (cov > 0) FB[py * w + px] += f.k * cov;
+        }
       }
-      if (st) { shadow(m, 1, true, 0.5, 3.4, 0.4); shadow(m, 0.5, true, 0.3, 1.2, 0.18); }
-      else { shadow(m, 0.6, true, 0.75, 1.1, 0.45); shadow(m, 0.2, true, 0.6, 0.5, 0.3); }
+      m.T = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        if (m.A[i] <= 0) continue;
+        const bx = BX[i], by = BY[i];
+        m.Hg[i] += 0.035 * (nG(bx / 0.8, by / 0.8) - 0.5) + 0.02 * (nF(bx / 0.35 + 50, by / 0.35) - 0.5) + 0.01 * Math.max(0, FB[i]);
+        m.T[i] = 1 + 0.16 * (fbm(nF, bx / 4.5, by / 4.5, 2) - 0.5) + 0.08 * Math.max(0, -FB[i]) - 0.14 * Math.min(1, Math.max(0, FB[i]));   // and the odd strand took less of it   // formation: the dye a little cloudy
+      }
+      const { NX, NY, NZ } = normals(m), cav = cavity(m, 1.2);
+      for (let i = 0; i < n; i++) {
+        if (m.A[i] <= 0) continue;
+        const nl = Math.max(0, NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2]), ao = sat(1 - cav[i] * 0.9);
+        const nh = Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]);
+        const fb = FB[i], pale = 0.02 * Math.max(0, Math.min(1, fb)), dark = 0.06 * Math.max(0, Math.min(1, -fb));
+        const vl = VL[i] * (st ? 0.6 : 1), cr = CR[i];
+        m.D[i] = (0.26 * (0.45 + 0.55 * NZ[i]) + 0.9 * nl) * ao * (1 - 0.22 * vl) * (1 - dark);
+        m.S[i] = (0.055 * nh ** 7 + 0.02 * nh ** 40) * (0.8 + 0.4 * nl) * (1 - 0.5 * vl) + (st ? 0.015 : 0.035) * CS[i] * (0.3 + nl);   // a crease is burnished: a little glossier
+        if (!st) m.M[i] = 1 - Math.min(0.8, 0.45 * cr + pale);
+        else m.M[i] = m.M[i] * (1 - pale);
+        if (st && DD[i] > 2.7) m.D[i] *= 1 - 0.06 * cr;   // the white side: the old crack, just a scuff
+      }
+      if (st) { shadow(m, 1.2, true, 0.5, 3.4, 0.4); shadow(m, 3, false, 0.8, 1.4, 0.18, 'gem' + st); }
+      else { shadow(m, 0.4, true, 0.75, 1.1, 0.45); shadow(m, 0.2, false, 0.8, 0.5, 0.3, 'gem' + st); }
     },
   };
 
-  // ---- Woodgrain: a tile of sycamore, flat-sawn and dyed. The growth rings, cut at a shallow angle, show as nested
-  // arches (earlywood pale, latewood a darker band), with fine pores streaking along the grain. The edges are rounded
-  // over: on the two that cross the grain the cut opens end grain, which drinks more dye and goes dark. Satin lacquer
-  // on top. Picked: turned to its natural, undyed face; the edges keep the dye.
+  // ---- Woodgrain: a tile of flat-sawn ash, eased edges, dyed, satin lacquer. The log's pith runs nearly along the
+  // board a little way under this face and not quite parallel to it, so the face cuts the growth rings (cones round the
+  // pith, never quite round) into nested cathedral arches that flatten into stripes at the sides. Ash is ring-porous:
+  // each ring opens with a band of big earlywood vessels, then dense latewood. Dye is a filter over pale cream wood
+  // (Beer-Lambert): the open earlywood floods with it (dark, saturated, its pores as dashes along the fibres), the
+  // latewood takes less and stays pale; fibre streaks and the odd medullary ray fleck run with the grain; the dye
+  // blotches a little. The eased edges cut end grain where they cross the fibres: it drinks dye, goes dark and dull.
+  // Satin lacquer: a broad sheen (the room seen through a rough coat), the window a soft streak on the lit edges,
+  // pores breaking it. Picked: the face is the bare, undyed ash; the eased edge keeps the dye.
+  let WENV = null; const WEN = 32, fr = (x) => x - Math.floor(x);
+  function woodEnv() {                                 // the room as satin lacquer sees it: env() blurred over a cone
+    WENV = new Float32Array(WEN * WEN); const r = rng(1291), sm = [];
+    for (let q = 0; q < 18; q++) { const a = r() * 6.2832, s = 0.34 * Math.sqrt(-2 * Math.log(1 - r() * 0.995)); sm.push([Math.cos(a) * s, Math.sin(a) * s]); }
+    for (let j = 0, o = 0; j < WEN; j++) for (let i = 0; i < WEN; i++, o++) {
+      let gx = i / (WEN - 1) * 2 - 1, gy = j / (WEN - 1) * 2 - 1; const g = Math.hypot(gx, gy); if (g > 0.999) { gx *= 0.999 / g; gy *= 0.999 / g; }
+      const gz = Math.sqrt(Math.max(0, 1 - gx * gx - gy * gy)), hl = Math.hypot(gx, gy) || 1e-6, t1 = [-gy / hl, gx / hl, 0], t2 = [-gz * gx / hl, -gz * gy / hl, hl];
+      let s = 0; for (const [a, b] of sm) { const d = n3(gx + a * t1[0] + b * t2[0], gy + a * t1[1] + b * t2[1], gz + b * t2[2]); s += env(d[0], d[1], d[2]); }
+      WENV[o] = s / sm.length;
+    }
+  }
+  const wenv = (rx, ry, rz) => { if (rz <= 0) return 0.04; const fx = clamp((rx + 1) * 0.5 * (WEN - 1), 0, WEN - 1.001), fy = clamp((ry + 1) * 0.5 * (WEN - 1), 0, WEN - 1.001), ix = fx | 0, iy = fy | 0, u = fx - ix, v = fy - iy, o = iy * WEN + ix;
+    return (WENV[o] * (1 - u) + WENV[o + 1] * u) * (1 - v) + (WENV[o + WEN] * (1 - u) + WENV[o + WEN + 1] * u) * v; };
+  // per variant: grain angle, pith offset across the grain, pith depth under the face, its tilt (arch tips point the
+  // other way), ring spacing (all in board units, ~0.5 mm)
+  const woodSd = (x, y) => {                          // sdR(x, y, AP, 3.2), with sqrt for hypot (hot loop)
+    let px = Math.abs(y), py = Math.abs(x); const dt = -0.866025404 * px + 0.5 * py, a = AP - 3.2;
+    if (dt < 0) { px += 2 * dt * 0.866025404; py -= dt; }
+    const lim = 0.577350269 * a, qx = px - (px < -lim ? -lim : px > lim ? lim : px), qy = py - a;
+    return Math.sqrt(qx * qx + qy * qy) * (qy < 0 ? -1 : 1) - 3.2;
+  };
+  const WOODV = [[0.06, 5, 30, 0.2, 5.4], [1.63, -24, 40, -0.15, 4.8], [1.0, -6, 52, 0.17, 4.4]];
   U.wood = {
-    V: 3, mul: true, other: (st) => linOf(st ? '#e9d6b0' : '#fbf3e2'), tint: [0.92, 0.8, 0.66],
+    V: 6,
     model(m, st, v) {
-      const r = rng(1201 + v * 17), nW = vnoise(1211 + v), nP = vnoise(1223 + v), nR = vnoise(1231 + v);
-      // the log's pith runs nearly along the board, a little way under this face and not quite parallel to it: rings
-      // cut by the face open into nested cathedral arches where the pith comes closest, and run as stripes elsewhere
-      const ang = (r() - 0.5) * 0.3, gc = Math.cos(ang), gs = Math.sin(ang), py0 = [8, -22, 40, -6][v] + (r() - 0.5) * 10, D0 = [14, 22, 30, 10][v] + r() * 6, tilt = (r() < 0.5 ? -1 : 1) * (0.16 + r() * 0.12), spc = 3.9 + r() * 1.4;
-      m.T = new Float32Array(m.w * m.h); m.TN = new Float32Array(m.w * m.h);
-      const G = new Float32Array(m.w * m.h), EG = new Float32Array(m.w * m.h);
+      if (!WENV) woodEnv();
+      const ro = 2.9, K = m.K, n = m.w * m.h;
+      const W3 = m.W3 = new Float32Array(n * 3), DY = m.DY = new Float32Array(n), PO = m.PO = new Float32Array(n), EG = m.EG = new Float32Array(n), LW = m.LW = new Float32Array(n), MH = m.MH = new Float32Array(n);
+      if (v >= 3) {
+        // more tiles from the same three boards: a piece turned half round (the outline is symmetric), and relit
+        const b = getMaps('wood', 0, v - 3, K), ox = Math.round(-2 * X0 * K - 1), oy = Math.round(-2 * Y0 * K - 1), w = m.w, h = m.h;
+        pix(m, (x, y, i, bx, by) => {
+          const sd = woodSd(bx, by), d = -sd;
+          m.A[i] = sat(0.5 - sd * K); if (d < -1) return;
+          const q = 1 - Math.min(1, Math.max(0, d) / ro), j = clamp(oy - ((i / w) | 0), 0, h - 1) * w + clamp(ox - i % w, 0, w - 1);
+          MH[i] = b.MH[j]; m.Hg[i] = ro * Math.sqrt(1 - q * q) + MH[i];
+          W3[i * 3] = b.W3[j * 3]; W3[i * 3 + 1] = b.W3[j * 3 + 1]; W3[i * 3 + 2] = b.W3[j * 3 + 2]; DY[i] = b.DY[j]; PO[i] = b.PO[j]; EG[i] = b.EG[j]; LW[i] = b.LW[j];
+        });
+      } else {
+      const [ang, w0, D0, tilt, spc] = WOODV[v], gc = Math.cos(ang), gs = Math.sin(ang);
+      const nA = vnoise(1211 + v), nB = vnoise(1223 + v), nC = vnoise(1231 + v);
+      // 1D tables for the slow wanderings: the fibres' sideways drift along the board, the uneven years
+      const WT = new Float32Array(322), RT = new Float32Array(802);
+      for (let j = 0; j < 322; j++) { const u = j * 0.5 - 80; WT[j] = 1.8 * (nA(u / 55, 7.3) - 0.5) + 0.6 * (nA(u / 17, 2.1) - 0.5); }
+      for (let j = 0; j < 802; j++) RT[j] = 0.55 * (nC(j * 0.25 / (spc * 2.4), 3.7 + v) - 0.5);
+      const lut = (T, x) => { x = clamp(x, 0, T.length - 2.001); const j = x | 0; return T[j] + (T[j + 1] - T[j]) * (x - j); };
       pix(m, (x, y, i, bx, by) => {
-        const sd = sdR(bx, by, AP, 3.2), d = -sd;
-        m.A[i] = sat(0.5 - sd * m.K); if (d < -1) return;
-        const ro = 3.4, hh = d < ro ? ro * Math.sqrt(Math.max(0, 1 - (1 - Math.max(0, d) / ro) ** 2)) : ro;
-        const u = bx * gc + by * gs, w = -bx * gs + by * gc;
-        const warp = 6 * (fbm(nW, u / 40, w / 16, 3) - 0.5) + 1.2 * (nW(u / 7 + 3, w / 2.5) - 0.5);
-        const dp = Math.max(2, D0 + tilt * u), rr = Math.sqrt((w - py0 + warp) ** 2 + dp * dp) + 0.6 * (nR(u / 14, w / 14) - 0.5), f = rr / spc - Math.floor(rr / spc);
-        const lw = ss(0.55, 0.9, f) * (1 - ss(0.93, 0.995, f)) * (0.75 + 0.5 * nW(rr / spc, 3.3));
-        const pore = ss(0.62, 0.9, nP(u / 9, w * 1.9)) * 0.7 + ss(0.75, 0.95, nP(u / 3 + 40, w * 3.1)) * 0.5;
-        const ray = ss(0.86, 0.97, nR(u * 1.4, w / 5)) * 0.25;
-        const o = edgeN(bx, by), endg = Math.abs(o[0] * gc + o[1] * gs) ** 3 * (1 - ss(0.3, ro + 0.5, d));
-        m.Hg[i] = hh + 0.035 * lw;
-        G[i] = lw; EG[i] = endg;
-        m.M[i] = st ? 1 - ss(2.2, 3.4, d) : 1;
-        m.T[i] = 0.82 + 0.42 * lw + 0.25 * pore + 0.85 * endg - 0.1 * ray;
-        m.TN[i] = 0.35 * lw + 0.25 * pore + 0.5 * endg;
+        const sd = woodSd(bx, by), d = -sd;
+        m.A[i] = sat(0.5 - sd * K); if (d < -1) return;
+        const q = 1 - Math.min(1, Math.max(0, d) / ro), hh = ro * Math.sqrt(1 - q * q);   // the eased edge: a quarter round; q = how far it leans out
+        // grain coordinates; the fibres are not dead straight
+        const u = bx * gc + by * gs, w = -bx * gs + by * gc + lut(WT, (u + 80) * 2);
+        // the rings, in 3D (so they bend over the eased edge): distance to the pith, the rings lobed and wandering
+        const dp = Math.max(1.5, D0 + tilt * u + hh - ro), wy = w - w0, rr = Math.sqrt(wy * wy + dp * dp), th = 1.15 * wy / rr;   // ~ the angle round the pith
+        const re = rr + 3.4 * (nB(th * 1.7 + 4, u / 60 + 1) - 0.5) + 0.9 * (nB(th * 5 + 9, u / 21) - 0.5);
+        const t = re / spc + lut(RT, re * 4), k = Math.floor(t), f = t - k;   // uneven years
+        const hk = ph(k, v, 5), ew = 0.2 + 0.12 * hk;
+        const E = ss(0, 0.07, f) * (1 - ss(ew * 0.75, ew + 0.17, f)) * (0.8 + 0.3 * fr(hk * 97.3));   // earlywood: sharp start, fading out
+        const L = ss(0.5, 0.97, f) + (1 - ss(0, 0.05, f));                                           // latewood, densest at the year's end
+        // earlywood vessels: dashes along the fibres, in staggered rows; small scattered ones in the latewood
+        const cw = 1.05, iw = Math.floor(w / cw), cu = 7, uo = u + ph(iw, 31, v) * cu, iu = Math.floor(uo / cu), hp = ph(iu, iw, 37 + v), h1 = fr(hp * 61.7);
+        const pl = 0.8 + 3.6 * hp * Math.sqrt(hp), hw = 0.17 + 0.12 * h1, uc = iu * cu + 0.3 + pl / 2 + fr(hp * 137.1) * (cu - pl - 0.6), wc = (iw + 0.25 + 0.5 * fr(hp * 251.3)) * cw;
+        const du = Math.max(0, Math.abs(uo - uc) - pl / 2 + hw), dw = w - wc, pc = sat((hw - Math.sqrt(du * du + dw * dw)) * K + 0.5);
+        const po = pc * sat(1.1 * E + (fr(hp * 389.9) < 0.05 ? 0.35 : 0)) * (0.55 + 0.45 * fr(hp * 521.7));
+        // medullary rays: tiny pale spindles along the grain
+        const rw = 0.95, jw = Math.floor(w / rw), ru = 3.1, ur = u + ph(jw, 61, v) * ru, ju = Math.floor(ur / ru), rh = ph(ju, jw, 67 + v);
+        let ry = 0; if (rh < 0.4) { const a = Math.max(0, Math.abs(ur - (ju + 0.5) * ru) - 0.5 - rh), b = w - (jw + 0.5) * rw; ry = sat((0.16 - Math.sqrt(a * a + b * b)) * K + 0.5); }
+        const fib = nC(u / 6, w * 2.3) - 0.5 + 0.5 * (nC(u / 2.2 + 30, w * 5.1) - 0.5), bl = nA(u / 24 + 40, w / 10) - 0.5;
+        // end grain on the eased edge: the outward normal of the outline against the fibres, times how far the edge leans
+        let eg = 0;
+        if (q > 0) { const gx = woodSd(bx + 0.05, by) - sd, gy = woodSd(bx, by + 0.05) - sd, gl = Math.hypot(gx, gy) || 1; eg = (Math.abs(gx * gc + gy * gs) / gl) ** 1.3 * q; }
+        MH[i] = -0.05 * E - 0.12 * po + 0.02 * fib; m.Hg[i] = hh + MH[i];
+        // pale cream ash, latewood a little browner; pores, rays, end grain
+        const lw = 0.2 + 0.6 * L * (1 - E), wr = (0.83 - 0.12 * lw) * (1 + 0.07 * fib), wg = (0.70 - 0.16 * lw) * (1 + 0.08 * fib), wb = (0.49 - 0.17 * lw) * (1 + 0.1 * fib);
+        // under dye the wood's cream mostly washes out (the dye is the colour); bare, it is pale cream ash
+        const dm = st ? 1 - ss(ro * 0.75, ro * 1.05, d) : 1, dk = (1 - (0.2 + 0.22 * dm) * po) * (1 - 0.13 * (1 - dm) * E) * (1 - 0.3 * eg), lt = 0.12 * ry, sr = 1.12 + 0.15 * dm, sg = 1.23 + 0.22 * dm, sb = 1.45 + 0.45 * dm;
+        W3[i * 3] = (wr * dk + (0.87 - wr * dk) * lt) * sr; W3[i * 3 + 1] = (wg * dk * (1 - 0.1 * po) + (0.77 - wg * dk) * lt) * sg; W3[i * 3 + 2] = (wb * dk * (1 - 0.25 * po) + (0.6 - wb * dk) * lt) * sb;
+        DY[i] = Math.max(0, 0.8 + 0.62 * E - 0.1 * L + 0.55 * po - 0.15 * ry + 0.2 * bl + 0.14 * fib + 1.3 * eg) * dm * (st ? 1.35 : 1);
+        PO[i] = po; EG[i] = eg; LW[i] = L * (1 - E);
       });
+      }
       const { NX, NY, NZ } = normals(m);
-      for (let i = 0; i < m.A.length; i++) {
+      for (let i = 0; i < n; i++) {
         if (m.A[i] <= 0) continue;
-        const nl = Math.max(0, NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2]), nh = Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]);
-        m.D[i] = (0.36 + 0.92 * nl) * (1 - 0.1 * G[i] - 0.12 * EG[i]);
-        m.S[i] = 0.05 * nh ** 18 + 0.35 * nh ** 260 + 0.012 * (1 - G[i]);
+        const px = i % m.w, py = (i / m.w) | 0, bx = X0 + (px + 0.5) / K, by = Y0 + (py + 0.5) / K, nx = NX[i], ny = NY[i], nz = NZ[i];
+        const nl = nx * LV[0] + ny * LV[1] + nz * LV[2], wrap = Math.max(0, (nl + 0.12) / 1.12);
+        m.D[i] = (0.32 + 0.95 * wrap) * (1 - 0.15 * PO[i]);
+        const vx = -bx / CAMH, vy = -by / CAMH, vl = Math.sqrt(vx * vx + vy * vy + 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
+        const vn = Vx * nx + Vy * ny + Vz * nz, rx = 2 * vn * nx - Vx, ry = 2 * vn * ny - Vy, rz = 2 * vn * nz - Vz;
+        const F = fres(0.04, Math.max(0, vn)), dull = (1 - 0.8 * PO[i]) * (1 - 0.6 * EG[i]) * (0.9 + 0.15 * LW[i]);
+        m.S[i] = F * 2.6 * wenv(rx, ry, rz) * dull + 0.012 * (1 - 0.5 * EG[i]);   // satin: the blurred room, and a little haze
       }
       if (st) { shadow(m, 7.5, false, 0.85, 4, 0.42, 'wood' + st); shadow(m, 3, false, 0.8, 1.6, 0.2, 'wood' + st); }
       else { shadow(m, 2.4, false, 0.85, 1.4, 0.5, 'wood' + st); shadow(m, 0.5, false, 0.8, 0.6, 0.35, 'wood' + st); }
+    },
+    // colour = the wood under it x the dye's transmission (fill ^ uptake), lit, plus the lacquer's sheen
+    compose(m, fill, st) {
+      if (!ENC) encInit();
+      const fl = linOf(fill), { w, h, A, D, S, SH, W3, DY } = m, n = w * h, out = new ImageData(w, h), px = out.data;
+      const tab = [0, 1, 2].map((c) => { const t = new Float32Array(513), lf = Math.log(Math.max(2e-4, fl[c])); for (let q = 0; q <= 512; q++) t[q] = Math.exp(lf * q / 128); return t; });
+      for (let i = 0, j = 0; i < n; i++, j += 4) {
+        const a = A[i], sh = SH[i];
+        if (a <= 0.002) { if (sh > 0.002) px[j + 3] = Math.round(sh * 255); continue; }
+        const q = Math.min(512, DY[i] * 128) | 0, d = D[i], s = S[i], k = i * 3;
+        const oa = a + sh * (1 - a), f = a / oa;
+        px[j] = enc(W3[k] * tab[0][q] * d + s) * f; px[j + 1] = enc(W3[k + 1] * tab[1][q] * d + s) * f; px[j + 2] = enc(W3[k + 2] * tab[2][q] * d + s) * f; px[j + 3] = Math.round(oa * 255);
+      }
+      return out;
     },
   };
 
@@ -10224,7 +10526,7 @@ defSkins((() => {
     if (id === 'bubble') return bubbleInk(t);
     if (t.sel && id !== 'wire') return darkInk;
     if (id === 'wire') { const p = fillLin('wire', t.fill), L = lumL(p), k = L > 0.07 ? 0.07 / L : 1; return hexOf(p.map((c) => c * k)); }   // the letters pressed in harder
-    if (id === 'stamp') { const lw = String(t.tc).toLowerCase(); return lw === '#fff' || lw === '#ffffff' ? '#f7f1e3' : null; }   // knocked out of the ink: the card shows
+    if (id === 'stamp') { const lw = String(t.tc).toLowerCase(); return lw === '#fff' || lw === '#ffffff' ? (STKO || (STKO = hexOf(linOf('#f6f0e2').map((c) => c * 0.97)))) : null; }   // knocked out of the ink: the card shows, as lit
     return null;
   }
 
@@ -10265,16 +10567,26 @@ defSkins((() => {
         }
         continue;
       }
+      if (id === 'sticker') {   // peeled off: no dent, a film of adhesive in its shape: tacky and faintly glossy, a bead
+        // where the glue stops, its sheen towards the window, grey with lint and dust; a scrap of white vinyl where it tore
+        const ds = -sdR(x, y, AP + 1.2, 6), gin = sat(0.5 + ds * K); if (gin <= 0) continue;
+        const patch = 0.6 + 0.4 * ss(0.3, 0.7, fbm(n2, x / 6, y / 6, 2)), bead = Math.exp(-(((ds - 0.5) / 0.55) ** 2)), sheen = ss(-5, 30, -(x * LH[0] + y * LH[1]));
+        put(j, lt ? [118, 108, 84] : [178, 180, 176], gin * patch * (lt ? 0.1 : 0.085));
+        put(j, lt ? [80, 72, 58] : [215, 216, 210], bead * (lt ? 0.2 : 0.16) * (0.75 + 0.25 * k));
+        put(j, [255, 255, 255], gin * patch * sheen * (lt ? 0.14 : 0.07));
+        if (ph(Math.round(x * 1.2), Math.round(y * 1.2), 1321) > 0.9985) put(j, lt ? [96, 90, 82] : [196, 192, 184], gin * 0.4);   // dust caught in it
+        const cx = x - CORN[4][0] * 46, cy = y - CORN[4][1] * 46, tear = ss(0.56, 0.6, fbm(n1, x / 2.2, y / 2.2, 3) + 0.62 - Math.hypot(cx, cy) / 7) * (1 - ss(1.2, 2.6, ds));
+        put(j, [240, 241, 236], gin * tear * 0.9);
+        continue;
+      }
       if (k > 0) put(j, [0, 0, 0], 0.6 * k * wall * deep * (lt ? 0.5 : 0.8));
       else put(j, [255, 255, 255], -0.55 * k * wall * deep * (lt ? 0.6 : 0.2));
       put(j, [0, 0, 0], inside * (lt ? 0.045 : 0.07) * deep);
-      if (id === 'sticker') {   // a few shreds of the white face paper left on the glue, at the edge where it tore
-        const edge = 1 - ss(0.5, 4.5, d), tear = ss(0.66, 0.72, fbm(n1, x / 3.2, y / 3.2, 3)) * edge * ss(0.45, 0.6, n2(x / 14, y / 14));
-        put(j, [244, 242, 236], inside * tear * 0.9);
-        put(j, lt ? [140, 125, 90] : [200, 195, 170], inside * 0.05);
-      }
       if (id === 'stamp') { const dm = -sdR(x, y, 37.2, 2.6), ring = Math.exp(-((dm / 0.6) ** 2)) * ss(0.4, 0.7, n1(x / 2, y / 2)); put(j, lt ? [70, 70, 80] : [205, 205, 215], ring * 0.18); }
-      if (id === 'gem') { let cw = 0; for (let q = 0; q < 6; q++) { const u2 = CORN[q], al = x * u2[0] + y * u2[1], pe = Math.abs(x * -u2[1] + y * u2[0]); if (al > 3 && d > 1.5) cw = Math.max(cw, Math.exp(-((pe / 0.45) ** 2))); } put(j, lt ? [0, 0, 0] : [255, 255, 255], cw * (lt ? 0.08 : 0.07)); }
+      if (id === 'gem') {   // the paper pressed its twelve creases into the tray's dust: the corners' a touch firmer
+        let cw = 0; for (let q = 0; q < 12; q++) { const ang = (Math.PI / 6) * q, u2 = [Math.cos(ang), Math.sin(ang)], al = x * u2[0] + y * u2[1], pe = Math.abs(x * -u2[1] + y * u2[0]); if (al > 3 && d > 1.5) cw = Math.max(cw, Math.exp(-((pe / 0.4) ** 2)) * (q & 1 ? 1 : 0.6) * (0.6 + 0.4 * n1(al / 4, q))); }
+        put(j, lt ? [0, 0, 0] : [255, 255, 255], cw * (lt ? 0.08 : 0.07));
+      }
       if (id === 'wire') { const dl = Math.abs(-sdHex(x, y, 36.6)), g0 = (1 - ss(0.4, 1.2, dl)) * ss(0.5, 0.75, n1(x * 1.1, y * 1.1)) * ss(0.35, 0.6, n2(x / 10, y / 10)); put(j, lt ? [80, 80, 86] : [225, 225, 232], g0 * 0.28); }
       if (id === 'pillow' || id === 'wood') for (const b of bits) {
         const dx = x - b.x, dy = y - b.y, ca = Math.cos(b.a), sa = Math.sin(b.a), al = dx * ca + dy * sa, pe = -dx * sa + dy * ca - b.c * al * al / 3;
