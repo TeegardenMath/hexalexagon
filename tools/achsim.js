@@ -70,6 +70,6 @@ const B={}; for(const [d,l] of Object.entries(byDay)) (B[bucket(+d)]=B[bucket(+d
 for(const k of ['day 1','week 1','week 2','month 1','month 2','later']) if(B[k]) console.log('\n'+k, B[k].length+':', B[k].map(id=>D.find(x=>x.id===id).name).join(', '));
 if (flag('--locked')) { const locked=D.filter(d=>!A.un[d.id]).map(d=>d.sec+':'+d.name); console.log('\nstill locked ('+locked.length+'):', locked.join(', ')); }
 if (flag('--json')) fs.writeFileSync(path.join(CACHE,'unlocks-'+SEEDV+'.json'), JSON.stringify(Object.fromEntries(Object.entries(A.un).map(([k,v])=>[k,Math.floor((v-start)/864e5)]))));
-if (flag('--json')) fs.writeFileSync(path.join(CACHE,'defs.json'), JSON.stringify(D.map(d=>({id:d.id,name:d.name,sec:d.sec,vis:d.vis,on:d.on,g:!!d.g,lad:d.lad,tier:d.tier,tiers:d.tiers,geo:d.geo}))));
+if (flag('--json')) fs.writeFileSync(path.join(CACHE,'defs.json'), JSON.stringify(D.map(d=>({id:d.id,name:d.name,desc:d.desc,clue:d.clue,sec:d.sec,vis:d.vis,on:d.on,g:!!d.g,lad:d.lad,tier:d.tier,tiers:d.tiers,geo:d.geo}))));
 
 if (Object.keys(eg).length) process.exitCode = 1;

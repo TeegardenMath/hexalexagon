@@ -14914,6 +14914,7 @@ $('code').addEventListener('click', () => fire({ type: 'code' }));
 document.addEventListener('pointerdown', () => { idleSec = 0; admireSec = 0; }, true);
 document.addEventListener('keydown', (ev) => {
   idleSec = 0; admireSec = 0;
+  if ((ev.metaKey || ev.ctrlKey) && /^z$/i.test(ev.key) && !(ev.target.closest && ev.target.closest('input,textarea'))) fire({ type: 'undo' });
   if (ev.metaKey || ev.ctrlKey || ev.altKey || (ev.target.closest && ev.target.closest('input,textarea'))) return;
   AE.keys(ev.key);
   if (/^[a-zA-Z]$/.test(ev.key) && ev.getModifierState && ev.getModifierState('CapsLock')) fire({ type: 'caps' });
@@ -14973,6 +14974,7 @@ const AE = (() => {
     colors: W('red blue green white black pink grey gray brown tan teal aqua cyan lime plum rose ruby gold amber ochre ocher umber sepia coral peach olive navy beige ivory cream lilac mauve puce rust scarlet crimson maroon magenta indigo violet orange yellow purple silver azure cerise khaki taupe ecru jade sable slate mint salmon cobalt russet sienna auburn ebony blond blonde tawny fuchsia mustard lavender vermilion cerulean'),
     body: W('head hand foot feet nose ear eye lip chin neck back chest arm leg knee toe heel shin hip wrist elbow ankle thumb palm nail hair skin bone brow cheek jaw mouth tooth teeth tongue throat spine liver lung heart brain belly navel waist thigh calf rib skull pelvis kidney colon vein nerve gland torso finger temple scalp lobe retina cornea tendon muscle artery aorta uvula larynx gum lash eyelid nostril knuckle shoulder forearm abdomen bladder spleen femur tibia sternum cranium'),
     food: W('bread rice pasta bean corn cake pie tart bagel bacon steak beef pork ham egg milk cheese butter cream honey jam toast soup stew salad curry taco nacho sushi noodle garlic onion leek kale beet carrot potato tomato radish pea lentil oat bran flour sugar salt pepper spice cocoa candy fudge donut scone crepe waffle cookie muffin pizza burger toffee nougat tofu gravy sauce pickle relish bun roll biscuit cracker pretzel granola cereal yogurt omelet sausage salami bologna brisket chop cutlet filet fillet roast tamale burrito risotto gnocchi lasagna ravioli pesto hummus falafel kebab gyro latte mocha coffee tea cider wine beer ale mead lager stout juice soda broth chowder bisque'),
+    cheese: W('cheese cheddar brie feta ricotta gruyere curd quark provolone swiss halloumi stilton gouda edam camembert parmesan mozzarella'),
     fruit: W('apple pear plum peach grape lemon lime melon mango olive cherry berry date fig kiwi guava papaya banana orange prune raisin apricot quince citron currant damson sloe medlar persimmon tangerine nectarine pomelo lychee coconut avocado plantain cranberry blueberry raspberry mulberry'),
     gems: W('ruby opal onyx jade pearl topaz agate beryl garnet amber coral jasper quartz emerald diamond sapphire zircon jet gold silver iron copper tin zinc nickel cobalt bronze brass steel platinum gem jewel crystal amethyst turquoise peridot obsidian ore ingot nugget'),
     music: W('harp lute lyre oboe tuba horn drum gong bell flute piano organ banjo cello viola violin bugle fife cornet trumpet guitar sitar zither cymbal tabla kazoo piccolo bassoon clarinet ukulele fiddle harmonica mandolin timpani recorder chime tambour bongo conga marimba spinet celesta bagpipe accordion trombone'),
@@ -15442,6 +15444,7 @@ const AE = (() => {
     ['body', 'body parts', [[5, 'Anatomy Lesson'], [15, 'Skeleton Key'], [25, 'Body of Work']]],
     ['food', 'foods', [[5, 'Snack'], [15, 'Pantry'], [30, 'Banquet']]],
     ['fruit', 'fruits', [[3, 'Fruit Cup'], [8, 'Orchard']]],
+    ['cheese', 'cheeses', [[3, 'Cheese Board'], [6, 'Big Cheese']]],
     ['gems', 'gems and metals', [[3, 'Magpie'], [8, 'Treasure Hoard']]],
     ['music', 'instruments', [[3, 'Garage Band'], [8, 'Orchestra']]],
     ['numbers', 'numbers', [[3, 'Head Count'], [8, 'Numerologist']]],
@@ -15934,6 +15937,181 @@ const AE = (() => {
   goal('ms', 'rots100', 'Turntable', 'Rotate the board 100 times', () => cnt('rots'), 100, 'secret');
   solve('bd', 'upside', 'Upside Down', 'Solve a puzzle with the board upside down', () => (pz.rot || 0) === 3);
   tw('bd', 'everyangle', 'From Every Angle', 'Find words with the board turned all six ways in one puzzle', () => (pz.angles || []).length >= 6);
+  /* batch 12: ideas from seven brainstorming agents, deduped against everything above */
+  const nums = (e) => { const r = remOf(); return e.path.map((c) => r[c] + (e.tgt ? 1 : 0)); };   // what each tile showed, uncapped
+  const prevT = () => (order.length > 1 ? pathOf(order.at(-2)) : null);
+  const nLive = (r = remOf()) => r.reduce((n, x) => n + (x > 0 ? 1 : 0), 0);
+  const leftT = () => P.targets.filter((t) => !found.has(t.w));
+  const CIX = new Map(CELLS.map((c, i) => [c[0] + ',' + c[1], i]));
+  const R60 = ([q, r]) => [-r, q + r], MIR = ([q, r]) => [q, -q - r];
+  const xf = (f) => CELLS.map((c) => CIX.get(f(c).join(',')));
+  const spin = (c, k) => { for (let i = 0; i < k; i++) c = R60(c); return c; };
+  const ROT1 = xf((c) => spin(c, 1)), ROT2 = xf((c) => spin(c, 2)), MIRS = [0, 1, 2, 3, 4, 5].map((k) => xf((c) => spin(MIR(c), k)));
+  const symBy = (r, m) => r.every((x, i) => (x > 0) === (r[m[i]] > 0));
+  const LINES = []; for (const f of [(c) => c[1], (c) => c[0], (c) => c[0] + c[1]]) { const g = {}; CELLS.forEach((c, i) => (g[f(c)] = g[f(c)] || []).push(i)); for (const k in g) LINES.push(g[k].sort((a, b) => (CELLS[a][0] - CELLS[b][0]) || (CELLS[a][1] - CELLS[b][1]))); }
+  const TRIP = LINES.flatMap((L) => L.slice(2).map((_, i) => L.slice(i, i + 3)));
+  const RING1 = CELLS.map((_, i) => i).filter((i) => RING[i] === 1).sort((a, b) => ang(a) - ang(b));
+  const wallSet = (fs = found) => { const r = remOf(fs), used = new Set(); for (const t of P.targets) if (!fs.has(t.w)) for (let i = 1; i < t.path.length; i++) used.add(EK(t.path[i - 1], t.path[i])); return { r, used, walls: ALLE.filter(([a, b]) => r[a] > 0 && r[b] > 0 && !used.has(EK(a, b))).map(([a, b]) => EK(a, b)) }; };
+  const wallParts = () => { const { r, used } = wallSet(), seen = new Set(), out = []; for (let i = 0; i < NCELL; i++) { if (r[i] <= 0 || seen.has(i)) continue; let n = 0; const st = [i]; seen.add(i); while (st.length) { const c = st.pop(); n++; for (const b of ADJ[c]) if (r[b] > 0 && !seen.has(b) && used.has(EK(c, b))) { seen.add(b); st.push(b); } } out.push(n); } return out; };
+  const holes = () => { const r = remOf(); return CELLS.map((_, i) => i).filter((i) => r[i] === 0 && ADJ[i].length === 6 && ADJ[i].every((b) => r[b] > 0)); };
+  const thru = (p, x) => { const i = p.indexOf(x); if (i <= 0 || i >= p.length - 1) return false; const d = dirs(p); return d[i - 1] === d[i]; };
+  const segs = (p) => { const s = []; for (const x of dirs(p)) if (s.length && s.at(-1)[0] === x) s.at(-1)[1]++; else s.push([x, 1]); return s; };
+  const zig = (p) => { const t = turns(p); return t.length >= 2 && t.every((x, i) => x !== 0 && (!i || (x <= 2) !== (t[i - 1] <= 2))); };
+  const mirrorOf = (a, b) => { if (a.length !== b.length || a.length < 5 || straight(a)) return false; const da = dirs(a); for (const q of [b, b.slice().reverse()]) { const db = dirs(q); for (let k = 0; k < 6; k++) if (da.every((x, i) => db[i] === (k - x + 6) % 6)) return true; } return false; };
+  const sortN = (p) => p.slice().sort((a, b) => a - b).join();
+  const tT = () => LOG().filter((x) => x.k === 't').map((x) => x.t);
+  const ymd = (t) => day(new Date(t));
+  const shrove = () => { const y = now().getFullYear(), [m, dd] = easterDay(y); return day(new Date(y, m - 1, dd - 47)) === day(); };
+  const ago = (k) => { const d = now(); return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() - k)); };   // calendar days, safe across clock changes
+  const LNY = ['2026-02-17', '2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23', '2032-02-11'];
+  const DIWALI = ['2026-11-08', '2027-10-29', '2028-10-17', '2029-11-05', '2030-10-26', '2031-11-14', '2032-11-02'];
+  const HANUKKAH = ['2026-12-04', '2027-12-24', '2028-12-12', '2029-12-01', '2030-12-20', '2031-12-09', '2032-11-27'];   // first candle, at sundown
+  const HOLI = ['2027-03-22', '2028-03-11', '2029-03-01', '2030-03-20', '2031-03-09', '2032-03-27'];
+  const within = (list, from, to) => list.some((s) => { const [y, m, d] = s.split('-').map(Number); for (let k = from; k <= to; k++) if (ymd(new Date(y, m - 1, d + k).getTime()) === day()) return true; return false; });
+  const NUMW = { 3: 'three', 4: 'four', 5: 'five', 7: 'seven', 8: 'eight', 9: 'nine', 11: 'eleven', 12: 'twelve', 13: 'thirteen', 14: 'fourteen', 15: 'fifteen', 16: 'sixteen', 17: 'seventeen', 18: 'eighteen', 19: 'nineteen', 20: 'twenty', 30: 'thirty' };
+  const STATES = W('al ak az ar ca co ct de fl ga hi id il in ia ks ky la me md ma mi mn ms mo mt ne nv nh nj nm ny nc nd oh ok or pa ri sc sd tn tx ut vt va wa wv wi wy dc');
+  const splits = (w, S, n) => { const ok = [true]; for (let i = 1; i <= w.length; i++) { ok[i] = false; for (let k = 1; k <= n && k <= i; k++) if (ok[i - k] && S.has(w.slice(i - k, i))) ok[i] = true; } return ok[w.length]; };
+  const KX = {}; ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].forEach((row, y) => [...row].forEach((c, i) => (KX[c] = [i + [0, 0.25, 0.75][y], y])));
+  const keyNext = (a, b) => a !== b && (KX[a][1] === KX[b][1] ? Math.abs(KX[a][0] - KX[b][0]) === 1 : Math.abs(KX[a][1] - KX[b][1]) === 1 && Math.abs(KX[a][0] - KX[b][0]) <= 0.75);
+  const gspOpen = () => { const b = document.getElementById('gspClose'); return !!(b && b.offsetParent); };
+  const DEER = W('dasher dancer prancer vixen comet cupid');
+  const newest = () => { let id = null, t = 0; for (const k in A.un) if (A.un[k] > t) { t = A.un[k]; id = k; } return id; };
+
+  // the board and its walls
+  tw('bd', 'deadend', 'Dead End', 'Leave a tile showing 3 or more with all six neighbours standing, walled off from all but one of them', () => { if (solved) return false; const { r, used } = wallSet(); return r.some((x, i) => { if (x < 3) return false; const ln = ADJ[i].filter((b) => r[b] > 0); return ln.length >= 6 && ln.filter((b) => used.has(EK(i, b))).length === 1; }); });
+  tw('bd', 'limb', 'Out on a Limb', 'Leave a tile touching just one other tile, with eight or more words still to find', () => { const r = remOf(); return leftT().length >= 8 && r.some((x, i) => x > 0 && ADJ[i].filter((b) => r[b] > 0).length === 1); });
+  tw('bd', 'berlin', 'Berlin Wall', 'Wall the board into two halves of eight or more tiles that still touch', () => !solved && islands(remOf()) === 1 && wallParts().filter((n) => n >= 8).length >= 2);
+  tw('bd', 'ironcurtain', 'Iron Curtain', 'Wall the board into two halves of nine or more tiles that still touch', () => !solved && islands(remOf()) === 1 && wallParts().filter((n) => n >= 9).length >= 2);
+  tw('bd', 'romeday', 'Rome Built in a Day', 'Make three walls appear with one word', (e) => { if (solved) return false; const was = new Set(wallSet(new Set([...found].filter((w) => w !== e.w))).walls); const n = wallSet().walls.filter((k) => !was.has(k)).length; return n >= 3 && `${n} new walls`; });
+  tw('bd', 'holepunch', 'Hole Punch', 'Have two holes in the board at once: gone tiles with all six neighbours still standing', () => !solved && holes().length >= 2);
+  tw('bd', 'motheaten', 'Moth-Eaten', 'Have three holes in the board at once', () => !solved && holes().length >= 3);
+  tw('bd', 'rorschach', 'Rorschach Test', 'Leave the board in a mirror-symmetric shape (six or more tiles gone, not just whole rings)', () => { const r = remOf(), n = nLive(r); return !solved && n >= 8 && NCELL - n >= 6 && !symBy(r, ROT1) && MIRS.some((m) => symBy(r, m)); });
+  tw('bd', 'fidget', 'Fidget Spinner', 'Leave a board that looks the same turned a third of the way round, but not a sixth (six or more tiles gone)', () => { const r = remOf(), n = nLive(r); return !solved && NCELL - n >= 6 && symBy(r, ROT2) && !symBy(r, ROT1); });
+  tw('bd', 'separate', 'Going Separate Ways', 'With four or more words left, have no two of them share a tile', () => leftT().length >= 4 && remOf().every((x) => x <= 1));
+  tw('bd', 'middleground', 'Middle Ground', 'Get down to two words that share exactly one tile', () => { const l = leftT(); return l.length === 2 && l[0].path.filter((c) => l[1].path.includes(c)).length === 1; });
+  tw('bd', 'fruitmachine', 'Fruit Machine', 'Have three 7s in a straight line', () => { const r = remOf(); return !solved && TRIP.some((t) => t.every((c) => r[c] === 7)); });
+  tw('bd', 'beast', 'Number of the Beast', 'Have three 6s in a straight line', () => { const r = remOf(); return !solved && TRIP.some((t) => t.every((c) => r[c] === 6)); });
+  tw('bd', 'countdown5', 'The Final Countdown', 'Clear a tile with five words in a row, from 5 down to nothing', (e) => { if (order.length < 5) return false; const r = remOf(), l5 = order.slice(-5).map(pathOf); return e.path.some((c) => r[c] === 0 && l5.every((p) => p.includes(c))); });
+  tw('bd', 'commonthread', 'Common Thread', 'Have one tile in each of your first eight words', () => { if (found.size !== 8) return false; const p8 = order.slice(0, 8).map(pathOf); return p8[0].some((c) => p8.every((p) => p.includes(c))); });
+  tw('bd', 'halfway', 'Halfway House', 'Find exactly half the words with exactly half the tiles gone', () => !solved && found.size === Math.floor(P.targets.length / 2) && NCELL - nLive() === Math.floor(NCELL / 2));
+  tw('bd', 'chairs', 'Musical Chairs', 'Have exactly as many tiles left as words left (after your fifth word)', () => !solved && found.size >= 5 && nLive() === leftT().length);
+  tw('bd', 'scorched', 'Scorched Earth', 'Make every tile of a six-letter word disappear with it (not the last word)', (e) => !solved && e.w.length >= 6 && e.cleared === e.path.length);
+  tw('bd', 'crossroads', 'Crossroads', 'Two words in a row that cross straight through the same single tile', (e) => { const p = prevT(); if (!p) return false; const sh = e.path.filter((c) => p.includes(c)); return sh.length === 1 && thru(p, sh[0]) && thru(e.path, sh[0]); });
+  tw('bd', 'lookingglass', 'Through the Looking Glass', 'Two five-letter-plus words in a row whose paths are mirror images', (e) => { const p = prevT(); return !!p && mirrorOf(p, e.path); });
+  tw('bd', 'domino', 'Domino Effect', 'Make five tiles disappear one per word, each touching the one before', () => { if (solved) return false; const c = CL(), n = found.size; if (n < 5) return false; let prev = -1; for (let k = n - 4; k <= n; k++) { const t = []; c.forEach((x, i) => { if (x === k) t.push(i); }); if (t.length !== 1 || (prev >= 0 && !ADJ[prev].includes(t[0]))) return false; prev = t[0]; } return true; });
+  solve('bd', 'finalstraight', 'Final Straight', 'Finish with a word in a straight line', () => straight(pathOf(order.at(-1))));
+  tw('bd', 'zorro', 'The Mark of Zorro', 'Trace a seven-letter word in a Z: three straight runs, two sharp turns', (e) => { if (e.w.length < 7) return false; const s = segs(e.path); if (s.length !== 3 || s.some(([, n]) => n < 2)) return false; const t1 = (s[1][0] - s[0][0] + 6) % 6, t2 = (s[2][0] - s[1][0] + 6) % 6; return (t1 === 2 && t2 === 4) || (t1 === 4 && t2 === 2); });
+  tw('bd', 'threepoint', 'Three-Point Turn', 'Trace a six-letter word around a triangle', (e) => { const p = e.path, d = dirs(p); if (p.length !== 6) return false; const k = (d[2] - d[0] + 6) % 6; return (k === 2 || k === 4) && d[1] === d[0] && d[3] === d[2] && d[4] === (d[2] + k) % 6 && hd(p[0], p[5]) === 1; });
+  tw('bd', 'blackjack', 'Blackjack', 'Trace a six-letter word whose tile numbers add up to 21', (e) => e.w.length >= 6 && nums(e).reduce((a, b) => a + b, 0) === 21);
+  tw('bd', 'oddeven', 'Odds and Evens', 'Trace a six-letter word whose tile numbers alternate odd and even', (e) => { const n = nums(e); return e.w.length >= 6 && n.every((x, i) => !i || (x % 2) !== (n[i - 1] % 2)); });
+  tw('bd', 'fibonacci', 'Fibonacci', 'Trace a five-letter word whose tiles show 1, 1, 2, 3, 5', (e) => { const s = nums(e).join(); return e.w.length === 5 && (s === '1,1,2,3,5' || s === '5,3,2,1,1'); });
+  tw('bd', 'rankfile', 'Rank and File', 'Have a whole row of five tiles all showing the same number', () => { const r = remOf(); return !solved && LINES.some((L) => L.length >= 5 && r[L[0]] > 0 && L.every((c) => r[c] === r[L[0]])); });
+  on('bd', 'merrygo', 'Merry-Go-Round', 'Get a board whose ring around the centre spells a word', 'secret', 'load', () => { const s = RING1.map((c) => P.letters[c]).join(''); for (const t of [s, rev(s)]) for (let i = 0; i < 6; i++) { const u = t.slice(i) + t.slice(0, i); for (const w of [u, u.slice(0, 5)]) if (VALID.has(w)) return w.toUpperCase(); } return false; });
+  on('bd', 'onthestreet', 'Word on the Street', 'Get a board where a whole row, edge to edge, spells a word', 'secret', 'load', () => { for (const L of LINES) if (L.length >= 4) { const s = L.map((c) => P.letters[c]).join(''); for (const w of [s, rev(s)]) if (VALID.has(w)) return w.toUpperCase(); } return false; });
+  tw('bd', 'shipsnight', 'Ships That Pass in the Night', 'After 10 pm, two words in a row side by side: touching all along, sharing no tile', (e) => { const h = now().getHours(), p = prevT(); if (!p || (h < 22 && h >= 4)) return false; const nb = (a, b) => a.every((c) => b.some((x) => ADJ[c].includes(x))); return !e.path.some((c) => p.includes(c)) && nb(e.path, p) && nb(p, e.path); });
+  tw('bd', 'blackcat', 'Black Cat', 'On Friday the 13th, cross the path of the word before', (e) => { const d = now(), p = prevT(); return d.getDay() === 5 && d.getDate() === 13 && !!p && e.path.some((c) => p.includes(c)); });
+  tw('bd', 'starcrossed', 'Star-Crossed Lovers', 'Find two words of love whose paths cross', (e) => inS(e.w, LOVE) && P.targets.some((t) => t.w !== e.w && found.has(t.w) && inS(t.w, LOVE) && t.path.some((c) => e.path.includes(c))));
+  tw('bd', 'fishwater', 'Fish Out of Water', 'Trace a sea creature using only tiles on the edge of the board', (e) => inCat(e.w, 'sea') && e.path.every((c) => RING[c] === 2));
+  word('bd', 'snakegrass', 'Snake in the Grass', 'Trace a snake in a zigzag', (e) => inS(e.w, W('snake adder cobra viper mamba python serpent')) && !!e.path && zig(e.path));
+  word('bd', 'circleoflife', 'Circle of Life', 'Trace something round on a path that ends next to where it began', (e) => inS(e.w, W('circle ring loop hoop orbit wheel round disc disk')) && !!e.path && e.path.length >= 4 && hd(e.path[0], e.path.at(-1)) === 1);
+  word('bd', 'straightarrow', 'Straight Arrow', 'Trace an ARROW, SPEAR, LANCE, LASER or the like in a straight line', (e) => inS(e.w, W('arrow line ruler spear lance beam laser')) && !!e.path && straight(e.path));
+  word('bd', 'slicepi', 'Slice of Pi', 'On Pi Day, trace a word whose first tiles show 3, 1, 4', (e) => { if (!e.path || !isDay(3, 14)) return false; const n = nums(e); return n[0] === 3 && n[1] === 1 && n[2] === 4; });
+
+  // craft and timing
+  word('cr', 'wrongpew', 'Right Church, Wrong Pew', 'Trace a bonus word over exactly the tiles of a word you haven’t found yet', (e) => { if (e.tgt || !e.path) return false; const t = leftT().find((x) => x.path.length === e.path.length && sortN(x.path) === sortN(e.path) && x.path.join() !== e.path.join()); return t ? 'Those tiles hold another word' : false; });
+  tw('cr', 'insidejob', 'Inside Job', 'Find a word hidden in the middle of a bonus word you already found', (e) => { const b = bonusFound.find((x) => x.indexOf(e.w) > 0 && !x.endsWith(e.w)); return b && `inside ${b.toUpperCase()}`; });
+  word('cr', 'overshot', 'Overshot', 'Enter a bonus word that’s a five-letter word you need, plus one letter (not just an S)', (e) => !e.tgt && !e.w.endsWith('s') && leftT().some((t) => t.w.length >= 5 && t.w === e.w.slice(0, -1)));
+  tw('cr', 'wrongend', 'Wrong End of the Stick', 'After a hint, find a different word that starts on the hinted tile', (e) => !!pz.lastHint && pz.lastHint !== e.w && !found.has(pz.lastHint) && e.path[0] === pathOf(pz.lastHint)[0]);
+  solve('cr', 'evenmatch', 'Evenly Matched', 'Solve with exactly as many bonus words as words', () => bonusFound.length === P.targets.length);
+  solve('cr', 'bookends', 'Bookends', 'Make your first and last words the puzzle’s first and last in the alphabet', () => { const s = P.targets.map((t) => t.w).sort(), a = order[0], b = order.at(-1); return (a === s[0] && b === s.at(-1)) || (a === s.at(-1) && b === s[0]); });
+  solve('cr', 'bestlast', 'Save the Best for Last', 'Make your last word the puzzle’s longest', () => { const m = maxLen(); return order.at(-1).length === m && P.targets.filter((t) => t.w.length === m).length === 1; });
+  tw('cr', 'movingup', 'Moving Up in the World', 'Find a word you once found as a bonus word, this time as a word you need', (e) => (A.s.bonusSet || []).includes(e.w));
+  word('cr', 'fallenstar', 'Fallen Star', 'Find a bonus word that was a word you needed in an earlier puzzle', (e) => !e.tgt && e.w in A.wm);
+  tw('sp', 'steady', 'Steady Eddie', 'Find a word in each of ten minutes in a row', () => { const m = new Set(tT().map((t) => Math.floor(t / 60))); for (const x of m) { let k = 0; while (m.has(x + k)) k++; if (k >= 10) return true; } return false; });
+  tw('sp', 'secondwind', 'Second Wind', 'After three quiet minutes, find three words in 30 seconds', () => { const t = tT(), n = t.length; return n >= 3 && t[n - 1] - t[n - 3] <= 30 && t[n - 3] - (n > 3 ? t[n - 4] : 0) >= 180; });
+  tw('sp', 'metronome', 'Metronome', 'Find five words in a row at a steady beat (gaps of 5 seconds or more, all within a second)', () => { const t = tT(), n = t.length; if (n < 5) return false; const g = [t[n - 4] - t[n - 5], t[n - 3] - t[n - 4], t[n - 2] - t[n - 3], t[n - 1] - t[n - 2]]; return Math.min(...g) >= 5 && Math.max(...g) - Math.min(...g) <= 1; });
+  solve('sp', 'bynumbers', 'By the Numbers', 'Solve with the seconds on the clock matching the number of words', () => elapsed >= 60 && elapsed % 60 === P.targets.length && `${fmt(elapsed)}, ${P.targets.length} words`);
+
+  // word play
+  word('wp', 'twohalves', 'Game of Two Halves', 'In one puzzle, find a five-letter word all from A–M and another all from N–Z', () => { const ws = F(); return ws.some((w) => w.length >= 5 && /^[a-m]+$/.test(w)) && ws.some((w) => w.length >= 5 && /^[n-z]+$/.test(w)); });
+  word('wp', 'twobytwo', 'Two by Two', 'Find a six-letter word where every letter comes in a pair', (e) => e.w.length >= 6 && Object.values(counts(e.w)).every((n) => n === 2));
+  word('wp', 'solfege', 'The Sound of Music', 'Find a word made of DO, RE, MI, FA, SO, LA and TI', (e) => e.w.length >= 4 && /^(do|re|mi|fa|so|la|ti)+$/.test(e.w) && e.w.match(/../g).join('·').toUpperCase());
+  word('wp', 'coastcoast', 'Coast to Coast', 'Find a six-letter word made of US state abbreviations', (e) => e.w.length >= 6 && e.w.length % 2 === 0 && splits(e.w, STATES, 2) && e.w.match(/../g).join('·').toUpperCase());
+  word('wp', 'deepthought', 'Deep Thought', 'Find a six-letter word whose letters add up to 42 (A=1 … Z=26)', (e) => e.w.length >= 6 && cents(e.w) === 42);
+  word('wp', 'homegrown', 'Homegrown', 'Find a five-letter word spelled only with the letters of HEXALEXAGON', (e) => e.w.length >= 5 && only(e.w, 'hexalgon'));
+  word('wp', 'rightway', 'Right This Way', 'Find a five-letter word whose keys never step left on the keyboard', (e) => e.w.length >= 5 && [...e.w].every((c, i) => !i || KX[c][0] >= KX[e.w[i - 1]][0]));
+  word('wp', 'nextdoor', 'Next Door Neighbours', 'Find a word where every key is right next to the one before', (e) => e.w.length >= 4 && [...e.w].every((c, i) => !i || keyNext(e.w[i - 1], c)));
+  word('wp', 'muchwow', 'Much Wow', 'Spell DOGE', (e) => e.w === 'doge' && 'Such word. Very find.');
+  word('wp', 'itsadate', 'It’s a Date', 'Find today’s date as a word', (e) => NUMW[now().getDate()] === e.w);
+
+  // pairs and sets
+  quest('wr', 'podium', 'Podium Finish', 'Find GOLD, SILVER and BRONZE (any puzzles)', 'gold golds,silver silvers,bronze bronzes', 'First, second, third.');
+  quest('wr', 'brainheart', 'If I Only Had a Brain', 'Find BRAIN, HEART, COURAGE and HOME (any puzzles)', 'brain brains,heart hearts,courage,home homes', 'Follow the yellow brick road.');
+  quest('wr', 'twentyq', 'Twenty Questions', 'Find ANIMAL, VEGETABLE and MINERAL (any puzzles)', 'animal animals,vegetable vegetables,mineral minerals', 'Is it bigger than a breadbox?');
+  quest('wr', 'stopdrop', 'Stop, Drop and Roll', 'Find STOP, DROP and ROLL (any puzzles)', 'stop stops,drop drops,roll rolls', 'If your clothes catch fire.');
+  quest('wr', 'hookline', 'Hook, Line and Sinker', 'Find HOOK, LINE and SINKER (any puzzles)', 'hook hooks,line lines,sinker sinkers', 'Swallowed whole.');
+  quest('wr', 'lightscam', 'Lights, Camera, Action', 'Find LIGHTS, CAMERA and ACTION (any puzzles)', 'light lights,camera cameras,action actions', 'And… scene.');
+  quest('wr', 'bloodsweat', 'Blood, Sweat and Tears', 'Find BLOOD, SWEAT and TEARS (any puzzles)', 'blood,sweat sweats,tears tear', 'All I have to offer.');
+  quest('wr', 'scarborough', 'Scarborough Fair', 'Find PARSLEY, SAGE, ROSEMARY and THYME (any puzzles)', 'parsley,sage,rosemary,thyme', 'Are you going to the fair?');
+  quest('wr', 'shakerattle', 'Shake, Rattle and Roll', 'Find SHAKE, RATTLE and ROLL (any puzzles)', 'shake shakes,rattle rattles,roll rolls', 'One for the jukebox.');
+  quest('wr', 'huffpuff', 'I’ll Huff and I’ll Puff', 'Find STRAW, STICKS and BRICKS (any puzzles)', 'straw straws,stick sticks,brick bricks', 'Three little houses.');
+  quest('wr', 'cluedo', 'In the Library', 'Find ROPE, DAGGER, WRENCH (or SPANNER), REVOLVER and PIPE (any puzzles)', 'rope ropes,dagger daggers,wrench spanner,revolver,pipe pipes', 'It was the professor.');
+  quest('wr', 'spoton', 'Spot On', 'Find STOP, SPOT, POST, POTS, TOPS and OPTS (any puzzles)', 'stop,spot,post,pots,tops,opts', 'Six of one.');
+  quest('wr', 'listening', 'I’m Listening', 'Find LISTEN, SILENT, ENLIST and TINSEL (any puzzles)', 'listen,silent,enlist,tinsel', 'Same letters, quietly rearranged.');
+  quest('wr', 'headtail', 'Heads or Tails', 'Find HEAD, HEAL, TEAL, TELL, TALL and TAIL: Lewis Carroll’s word ladder (any puzzles)', 'head,heal,teal,tell,tall,tail', 'One letter at a time.');
+  word('wr', 'fireice', 'Fire and Ice', 'Find FIRE and FROST (or FREEZE, ICICLE…) in one puzzle', () => hasL('fire') && ['frost', 'freeze', 'frozen', 'icicle', 'iceberg'].some(hasL));
+  word('wr', 'reindeer', 'Reindeer Games', 'Find three of Santa’s reindeer, in December', () => now().getMonth() === 11 && size('deer') >= 3);
+
+  // calendar and clock
+  word('ca', 'sundae', 'Sundae Best', 'Find SUNDAE on a Sunday', (e) => wd() === 0 && inS(e.w, W('sundae')));
+  word('ca', 'freaky', 'Freaky Friday', 'Find FREAK on a Friday', (e) => wd() === 5 && /^freak/.test(e.w));
+  word('ca', 'easypie', 'Easy as Pie', 'Find PIES or a PIECE on Pi Day', (e) => isDay(3, 14) && inS(e.w, W('pies piece pieces')));
+  word('ca', 'shadow', 'Six More Weeks', 'Find SHADOW on Groundhog Day', (e) => isDay(2, 2) && /^shadows?$/.test(e.w));
+  word('ca', 'pancakes', 'Flipping Pancakes', 'Find PANCAKE, BATTER or LEMON on Pancake Day', (e) => shrove() && inS(e.w, W('pancake batter lemon')));
+  word('ca', 'webster', 'Webster’s Birthday', 'Find a bonus word on Dictionary Day, October 16', (e) => !e.tgt && isDay(10, 16));
+  solve('ca', 'goat', 'G.O.A.T.', 'Find GOAT in a puzzle you solve in a new best time', () => has('goat') && cnt('solves') > 1 && A.x.prevBest > 0 && elapsed < A.x.prevBest);
+  solve('ca', 'lantern', 'Lantern Slide', 'Solve on the Lantern Festival', () => within(LNY, 14, 14));
+  solve('ca', 'fibday', 'One, One, Two, Three', 'Solve on Fibonacci Day, November 23', () => isDay(11, 23));
+  solve('ca', 'burns', 'Address to a Haggis', 'Solve on Burns Night, January 25', () => isDay(1, 25));
+  on('ca', 'lights', 'Festival of Lights', 'Switch to light mode during Hanukkah or on Diwali', 'secret', 'scheme', (e) => e.dark === false && (within(HANUKKAH, 0, 8) || within(DIWALI, 0, 0)));
+  on('ca', 'holi', 'Colour Me Happy', 'Change your colours on Holi', 'secret', 'style', (e) => e.k === 'palette' && within(HOLI, 0, 0));
+  on('ca', 'flipping', 'Flipping Marvellous', 'Turn the board upside down on Pancake Day', 'secret', 'rotate', (e) => e.rot === 3 && shrove());
+  solve('hb', 'bothends', 'Burning the Candle at Both Ends', 'Solve before 7 am and after 11 pm on the same day', () => { const h = (A.x.solveHr || {})[day()] || []; return h.some((x) => x < 7) && h.includes(23); });
+  solve('hb', 'appointment', 'Standing Appointment', 'Solve on the same weekday four weeks running', () => [7, 14, 21].every((k) => set('sdays').includes(ago(k))));
+  solve('hb', 'officehours', 'Office Hours', 'Solve during office hours (9 to 5) every weekday from Monday to Friday', () => { if (wd() !== 5) return false; const sh = A.x.solveHr || {}; return [0, 1, 2, 3, 4].every((k) => (sh[ago(k)] || []).some((h) => h >= 9 && h < 17)); });
+  on('hb', 'breakdance', 'Break Dance', 'Take a break of every length', 'secret', 'break', () => size('brk') >= 5);
+  solve('hb', 'fortheroad', 'One for the Road', 'Choose a break after this puzzle, then solve it', () => { if (typeof brk !== 'function') return false; const b = brk(); return 'pend' in b && b.seed === P.seed; });
+  on('hb', 'letmeback', 'Let Me Back In', 'Reload the page while you’re on a break', 'secret', 'load', () => typeof breakOn === 'function' && breakOn());
+  on('hb', 'bull', 'Bull in a China Shop', 'Walk into invisible walls ten times in a Glass Walls puzzle, then solve it', 'secret', 'solve', () => ruleOn('glass') && (pz.knocks || 0) >= 10, { geo: false });
+
+  // curiosities and the interface
+  on('cu', 'opensesame', 'Open Sesame', 'Type OPENSESAME', 'secret', 'keys', () => sx.keys.endsWith('opensesame'));
+  on('cu', 'abcs', 'Now I Know My ABCs', 'Type the whole alphabet', 'secret', 'keys', () => sx.keys.endsWith('abcdefghijklmnopqrstuvwxyz'));
+  on('cu', 'beetlejuice', 'Say It Three Times', 'Type BEETLEJUICE three times', 'secret', 'keys', () => sx.keys.endsWith('beetlejuice'.repeat(3)) && 'It’s showtime!');
+  on('cu', 'mellon', 'Speak, Friend, and Enter', 'Type MELLON, then press Enter', 'secret', 'keys', () => sx.arrows.slice(-7).join(',') === 'm,e,l,l,o,n,Enter');
+  on('cu', 'lumos', 'Lumos', 'Type LUMOS in dark mode', 'secret', 'keys', () => sx.keys.endsWith('lumos') && darkNow());
+  on('cu', 'moneyshow', 'Show Me the Money', 'Type SHOWMETHEMONEY at the capsule machine', 'secret', 'keys', () => sx.keys.endsWith('showmethemoney') && gspOpen() && 'Nice try.');
+  on('cu', 'poppins', 'Practically Perfect', 'Type SUPERCALIFRAGILISTICEXPIALIDOCIOUS', 'secret', 'keys', () => sx.keys.endsWith('supercalifragilisticexpialidocious'));
+  on('cu', 'quickfox', 'Quick Brown Fox', 'Type THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG', 'secret', 'keys', () => sx.keys.endsWith('thequickbrownfoxjumpsoverthelazydog'));
+  on('cu', 'jenny', 'Jenny, I’ve Got Your Number', 'Type 8675309', 'secret', 'keys', () => sx.keys.endsWith('8675309'));
+  on('cu', 'undo', 'No Take-Backs', 'Press Ctrl+Z or Cmd+Z', 'secret', 'undo', () => 'There’s no undo. Only forward.');
+  on('cu', 'hokey', 'Hokey Cokey', 'Turn the board left, right, left, right', 'secret', 'rotate', () => { const d = sx.rd || []; return d.length >= 4 && d.slice(-4).every((x, i, a) => !i || x === -a[i - 1]); });
+  on('cu', 'spindoctor', 'Spin Doctor', 'Turn the board while a hint is showing', 'secret', 'rotate', () => !!pz.lastHint && !found.has(pz.lastHint));
+  solve('cu', 'lazysusan', 'Lazy Susan', 'Solve a puzzle, turning the board between every pair of words', () => !pz.lazyNo && P.targets.length >= 8, 'secret', { geo: false });
+  on('cu', 'emptybonus', 'Nothing to See Here', 'Open the bonus words while there aren’t any', 'secret', 'bonusbox', (e) => e.open && !bonusFound.length);
+  on('cu', 'onehidden', 'And Then There Was One', 'Click a section’s last hidden achievement', 'secret', 'hiddenClick', (e) => e.n === 1);
+  on('cu', 'everydoor', 'Knock on Every Door', 'Click the hidden achievements in ten different sections', 'secret', 'hiddenClick', () => size('hidsec') >= 10);
+  on('cu', 'newcar', 'New Car Smell', 'Click the achievement you unlocked most recently', 'secret', 'cardClick', (e) => e.got && e.id === sx.nw);
+  on('st', 'againagain', 'Again! Again!', 'Replay the celebration ten times on one board', 'secret', 'party', () => (pz.replays || 0) >= 10);
+  on('st', 'stocking', 'Stocking Filler', 'Pull a capsule on Christmas Day', 'secret', 'pull', () => isDay(12, 25));
+  on('st', 'lookbook', 'Look Book', 'Save your look', 'secret', 'styleSave', () => true);
+  on('md', 'ruleslawyer', 'Rules Lawyer', 'Flip the same rule ten times in one visit to Modes', 'secret', 'mode', (e) => e.kind === 'rule' && (sx.rf || {})[e.id] >= 10, { geo: false });
+  word('md', 'bleakhouse', 'Bleak House', 'Find a HOUSE or a HOME under the Blindfold rule', (e) => ruleOn('blind') && inS(e.w, W('house home hovel')), 'secret', { geo: false });
+  on('md', 'crimepun', 'Crime and Punishment', 'Find a CRIME or a THIEF, then take a strike in the same Three Strikes puzzle', 'secret', 'strike', () => ['crime', 'theft', 'thief', 'robber', 'burglar'].some(hasL), { geo: false });
+  word('md', 'lordrings', 'Lord of the Rings', 'Find a RING on a Ring board', (e) => LAYOUT === 'ring' && /^rings?$/.test(e.w), 'secret', { geo: false });
+  on('me', 'caughtact', 'Caught in the Act', 'Unlock an achievement while the achievement list is open', 'secret', '_meta', (e) => e.n > 0 && modal.hidden === false);
+  on('me', 'levelup', 'Level', 'Have a palindromic number of achievements unlocked (101 or more)', 'secret', '_meta', () => { const s = String(nUn()); return nUn() >= 101 && s === rev(s) && `${s} and counting`; });
+
   goal('me', 'nice', 'Nice', 'Unlock 69 achievements', () => nUn(), 69, 'secret');
   goal('me', 'secrets5', 'Secret Keeper', 'Uncover 5 secret achievements', () => nSecret(), 5, 'clue', { clue: 'Not everything here is listed.' });
   lad('secrets', [[25, 'Cryptographer'], [75, 'Spymaster'], [150, 'Keeper of Mysteries']], ([n, nm], x) => goal('me', n === 25 ? 'secrets25' : 'secrets' + n, nm, `Uncover ${n} secret achievements`, () => nSecret(), n, 'open', Object.assign(x, { after: 'secrets5' })));
@@ -15979,6 +16157,16 @@ const AE = (() => {
   const QUIET = new Set(['dictload', 'xcopy', 'rotate', 'corner', 'ui', 'slot', 'knock', 'how', 'bonusbox', 'press', 'cardClick', 'hiddenClick', 'toastClick', 'pclose', 'tick', 'keys', 'vis', 'resize', 'orient', 'zoom', 'stroke', 'tap1', 'context', 'ghost', 'after', 'admire', 'idle', 'twotabs', 'bottom', 'copy', 'print', 'caps', 'nopath', 'panelEnd', 'scheme', 'stylePanel', 'styleLocked', 'party', 'enter', 'snake', 'wall']);
   function stats(e) {
     const d = now();
+    if (pz && e.type === 'rotate') { pz.rotSince = 1; sx.rd = (sx.rd || []).concat(e.dir).slice(-4); }
+    else if (pz && e.type === 'knock') pz.knocks = (pz.knocks || 0) + 1;
+    else if (pz && e.type === 'party' && e.mode === 'replay') pz.replays = (pz.replays || 0) + 1;
+    else if (e.type === 'break') put('brk', e.mins);
+    else if (e.type === 'hiddenClick' && e.sk) put('hidsec', e.sk);
+    else if (e.type === 'modePanel') sx.rf = {};
+    else if (e.type === 'cardClick') sx.nw = newest();   // before this click's own unlocks
+    else if (e.type === 'mode' && e.kind === 'rule') { sx.rf = sx.rf || {}; sx.rf[e.id] = (sx.rf[e.id] || 0) + 1; }
+    else if (pz && e.type === 'word' && e.tgt) { if (found.size > 1 && !pz.rotSince) pz.lazyNo = 1; pz.rotSince = 0; }
+    if (e.type === 'word' && DEER.has(e.w)) put('deer', e.w);
     if (e.type === 'style') { add('st:changes'); A.c['st:same'] = 0; sx.stT = (sx.stT || []).concat(Date.now()).slice(-12); if (e.how === 'random') sx.rand = (sx.rand || []).concat(Date.now()).slice(-12); for (const [id, , , o] of SETS) if (Object.entries(o).every(([k, v]) => look[k] === v)) put('st:sets', id); }
     else if (e.type === 'styleLocked' && !e.secret) put('st:peek', e.k + ':' + e.id, 120);
     else if (e.type === 'pull') { add('tok:spent', e.cost); add('tok:pulls', e.res.length); let back = 0; for (const r of e.res) { if (r.isNew) put('st:own', r.k + ':' + r.id); else { back += r.back; sx.dupRun = (sx.dupRun || 0) + 1; } if (r.isNew) sx.dupRun = 0; put('cap:rar', r.rar); } if (back) add('tok:back', back); X('dry', e.dry); }
@@ -16190,7 +16378,7 @@ const AE = (() => {
       if (sk === 'bd') { const nt = document.createElement('p'); nt.className = 'anote'; nt.textContent = 'These count on the classic board only.'; sec.append(nt); }
       const grid = document.createElement('div'); grid.className = 'agrid';
       for (const [kind, d] of shownC) grid.append(card(d, kind));
-      if (hidden.length) { const c = document.createElement('div'); c.className = 'acard hid'; c.addEventListener('click', () => { sx.hidClicks = (sx.hidClicks || 0) + 1; ev({ type: 'hiddenClick' }); }); c.append(badge(d0, false, true)); const t = document.createElement('div'); t.className = 'at'; const nm = document.createElement('b'); nm.textContent = `${hidden.length} hidden`; const p = document.createElement('p'); p.textContent = sk === 'co' ? 'Collections reveal themselves as you find things.' : sk === 'fi' ? 'Everyone’s first puzzle is a party.' : 'They’ll find you.'; t.append(nm, p); c.append(t); grid.append(c); }
+      if (hidden.length) { const c = document.createElement('div'); c.className = 'acard hid'; c.addEventListener('click', () => { sx.hidClicks = (sx.hidClicks || 0) + 1; ev({ type: 'hiddenClick', n: hidden.length, sk }); }); c.append(badge(d0, false, true)); const t = document.createElement('div'); t.className = 'at'; const nm = document.createElement('b'); nm.textContent = `${hidden.length} hidden`; const p = document.createElement('p'); p.textContent = sk === 'co' ? 'Collections reveal themselves as you find things.' : sk === 'fi' ? 'Everyone’s first puzzle is a party.' : 'They’ll find you.'; t.append(nm, p); c.append(t); grid.append(c); }
       sec.append(grid);
       if (more > 0) { const m = document.createElement('p'); m.className = 'amore'; m.textContent = `Plus ${more} further tier${more > 1 ? 's' : ''} on the ladders above.`; sec.append(m); }
       body.append(sec);
@@ -16246,7 +16434,7 @@ const AE = (() => {
 
   /* keyboard eggs: everything typed, even keys the board rejects */
   function keys(k) {
-    if (/^[a-zA-Z0-9]$/.test(k)) sx.keys = (sx.keys + k.toLowerCase()).slice(-24);
+    if (/^[a-zA-Z0-9]$/.test(k)) sx.keys = (sx.keys + k.toLowerCase()).slice(-40);
     sx.arrows = sx.arrows.concat(k.length === 1 ? k.toLowerCase() : k).slice(-10);
     ev({ type: 'keys' });
   }
