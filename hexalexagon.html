@@ -4385,7 +4385,7 @@ defMedium((() => {
       // offcuts in the corners, placed as fractions of a 712 x 664 tray (the preview's) so they scale with the tray; clear of the rotate buttons
       OFFCUTS = [[96, 22, RAMP[2], 7, 11], [22, 84, RAMP[6], 4, 12], [690, 84, RAMP[0], 6, 13], [672, 612, RAMP[8], 7, 14], [638, 628, RAMP[4], 4, 15], [48, 616, RAMP[5], 5, 16]]
         .map(([x, y, col, sz, sd]) => { const o = offcut(col, sz, sd), w = o.size / 712, h = o.size / 664; return Object.assign(o, { w, px: (x / 712 - w / 2) / (1 - w), py: (y / 664 - h / 2) / (1 - h) }); });
-      WALLURL = blobURL(feltSheet('#2e2b31', 160, U, 31, { light: 0.04 }), 'image/jpeg', 0.9);
+      WALLURL = blobURL(feltSheet('#242127', 160, U, 31, { light: 0.04 }), 'image/jpeg', 0.9);
       // bake the palette in use now, so the first board is ready
       const rp = (H.ramp && H.ramp()) || RAMP; for (const col of rp.slice(0, 9)) for (let v = 0; v < 4; v++) hexPiece(col, v);
       if (fontReady()) countDot('1');   // the count dots too, if the font is already in
@@ -4401,13 +4401,13 @@ defMedium((() => {
       // felt strip: fibrous edge + contact shadow (one filter, shared by every wall run)
       const f = mk('filter', { id: P + 'strip', x: '-10%', y: '-10%', width: '120%', height: '120%' }, defs);
       mk('feTurbulence', { type: 'fractalNoise', baseFrequency: 1.4, numOctaves: 2, seed: 5, result: 'n' }, f);
-      mk('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', scale: 1.6, xChannelSelector: 'R', yChannelSelector: 'G', result: 'fz' }, f);
+      mk('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', scale: 0.7, xChannelSelector: 'R', yChannelSelector: 'G', result: 'fz' }, f);
       mk('feGaussianBlur', { in: 'fz', stdDeviation: 0.5, result: 'b0' }, f);
       mk('feGaussianBlur', { in: 'SourceAlpha', stdDeviation: 2.2, result: 'b1' }, f); mk('feOffset', { in: 'b1', dx: 0.8, dy: 2, result: 'o1' }, f);
-      mk('feFuncA', { type: 'linear', slope: 0.45 }, mk('feComponentTransfer', { in: 'o1', result: 's1' }, f));
+      mk('feFuncA', { type: 'linear', slope: 0.6 }, mk('feComponentTransfer', { in: 'o1', result: 's1' }, f));
       mk('feGaussianBlur', { in: 'SourceAlpha', stdDeviation: 0.5, result: 'b2' }, f); mk('feOffset', { in: 'b2', dx: 0.2, dy: 0.6, result: 'o2' }, f);
-      mk('feFuncA', { type: 'linear', slope: 0.6 }, mk('feComponentTransfer', { in: 'o2', result: 's2' }, f));
-      const m = mk('feMerge', {}, f); ['s1', 's2', 'b0', 'fz'].forEach((i) => mk('feMergeNode', { in: i }, m));
+      mk('feFuncA', { type: 'linear', slope: 0.8 }, mk('feComponentTransfer', { in: 'o2', result: 's2' }, f));
+      const m = mk('feMerge', {}, f); ['s1', 's2', 'fz'].forEach((i) => mk('feMergeNode', { in: i }, m));
       mk('feGaussianBlur', { stdDeviation: 1.8 }, mk('filter', { id: P + 'yarnsh', x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs));
       const yf = mk('filter', { id: P + 'yarnfuzz', x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs);
       mk('feTurbulence', { type: 'fractalNoise', baseFrequency: 1.1, numOctaves: 2, seed: 9, result: 'n' }, yf); mk('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', scale: 4, xChannelSelector: 'R', yChannelSelector: 'G' }, yf);
@@ -4492,11 +4492,11 @@ defMedium((() => {
         const ext = 3.2, a0 = Pt[0], a1 = Pt[1], b0 = Pt[Pt.length - 1], b1 = Pt[Pt.length - 2];
         const e = (p, q) => { const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1; return [p[0] + (p[0] - q[0]) / l * ext, p[1] + (p[1] - q[1]) / l * ext]; };
         Pt[0] = e(a0, a1); Pt[Pt.length - 1] = e(b0, b1);
-        const r = rngOf(Math.round(w[0] * 31 + w[1] * 17 + 77) + hashOf(w.length)), hw = 6, tooth = 2.3, pitch = 5;
+        const r = rngOf(Math.round(w[0] * 31 + w[1] * 17 + 77) + hashOf(w.length)), hw = 6.2, tooth = 3, pitch = 5.4;
         const side = (sg) => { const out = []; let acc = r() * pitch;
           for (let i = 0; i < Pt.length - 1; i++) { const p = Pt[i], q = Pt[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / L, ty = (q[1] - p[1]) / L, nx = -ty * sg, ny = tx * sg;
             const prev = i > 0 ? Pt[i - 1] : null, next = i < Pt.length - 2 ? Pt[i + 2] : null;
-            for (let s = 0; s <= L; s += pitch / 2) { const k = Math.round((acc + s) / (pitch / 2)) % 2, off = hw - (k ? tooth : 0) + (r() - 0.5) * 0.35;
+            for (let s = 0; s <= L; s += pitch / 2) { const k = Math.round((acc + s) / (pitch / 2)) % 2, off = hw - (k ? tooth : 0) + (r() - 0.5) * 0.2;
               let ox = nx * off, oy = ny * off;
               if (s < hw && prev) { const pl = Math.hypot(p[0] - prev[0], p[1] - prev[1]), pnx = -(p[1] - prev[1]) / pl * sg, pny = (p[0] - prev[0]) / pl * sg, mx2 = nx + pnx, my2 = ny + pny, ml = Math.hypot(mx2, my2), dot = (mx2 / ml) * nx + (my2 / ml) * ny; if (s < 0.01) { ox = mx2 / ml * off / dot; oy = my2 / ml * off / dot; } }
               if (s > L - hw && next && L - s < 0.01) continue;
@@ -4506,7 +4506,7 @@ defMedium((() => {
         const A = side(1), B = side(-1).reverse(), d = 'M' + A.concat(B).map((p) => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') + 'Z';
         const gg = mk('g', { filter: `url(#${P}strip)` }, g);
         mk('path', { d, fill: `url(#${P}wall)` }, gg);
-        mk('path', { d, fill: 'none', stroke: 'rgba(255,255,255,.08)', 'stroke-width': 0.8, transform: 'translate(-.3 -.5)' }, gg);
+        mk('path', { d, fill: 'none', stroke: 'rgba(255,255,255,.17)', 'stroke-width': 0.8, 'stroke-linejoin': 'miter', transform: 'translate(-.3 -.5)' }, gg);
         const C = []; for (let i = 0; i < w.length; i += 2) C.push([w[i], w[i + 1]]);
         runStitch(g, C, false, '#77716d', 1.15, r, [3, 3.8], [2.6, 3.4], 0.5);
       },
@@ -15501,6 +15501,10 @@ const AE = (() => {
   ld('stuckkey', 'Stuck Key', 'Get a random puzzle code with the same character three times in a row', () => RAND.test(SEED()) && /(.)\1\1/.test(SEED()));
   ld('sortedcode', 'Sorted Code', 'Get a random puzzle code whose characters are in order', () => RAND.test(SEED()) && SEED() === [...SEED()].sort().join(''));
   on('lk', 'vanity', 'Vanity Plate', 'Play a puzzle code you made up', 'secret', 'load', () => !isDaily(P.seed) && !RAND.test(SEED()));
+  // words spelled by the bare board itself (3 letters is fine here: nobody has to enter them)
+  const spellAt = (w) => { const out = [], go = (p) => { if (p.length === w.length) { out.push(p.slice()); return; } for (const n of NBR[p[p.length - 1]] || []) if (!p.includes(n) && P.letters[n] === w[p.length]) { p.push(n); go(p); p.pop(); } }; P.letters.forEach((c, i) => { if (c === w[0]) go([i]); }); return out; };
+  const sideBySide = (a, b) => { const B = spellAt(b); return spellAt(a).some((x) => B.some((y) => !x.some((c) => y.includes(c)) && x.some((c) => y.some((d) => (NBR[c] || []).includes(d))))); };
+  on('lk', 'bakedalaska', 'Baked Alaska', 'Get a board with ICE and HOT spelled out side by side', 'secret', 'load', () => sideBySide('ice', 'hot'));   // a player's find
   on('lk', 'message', 'Hidden Message', 'Get a random puzzle code with a word hidden in it', 'secret', 'load', () => RAND.test(SEED()) && codeWord(SEED()));
   solve('lk', 'feature', 'Double Feature', 'Solve a puzzle with two nine-letter words', () => P.targets.filter((t) => t.w.length === 9).length >= 2);
   solve('lk', 'catch22', 'Catch-22', 'Solve a puzzle with exactly 22 targets', () => P.targets.length === 22);
