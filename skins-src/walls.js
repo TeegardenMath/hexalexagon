@@ -342,7 +342,7 @@ defSkins((() => {
   //      meets; the true footprint goes into the height field, so the window throws the long comb of picket shadows on the tiles.
   const PAINT = lin('#f6f3eb');
   const PK_CT = 1.0, PK_WX = PK_CT * 0.5, PK_WY = PK_CT * -0.866;   // up, on screen, is up and to the right
-  const PK_PW = 4.8, PK_SP = 6.9, PK_PT = 0.6, PK_HS = 10.2, PK_RISE = 2.6, PK_RT = 1.2, PK_R0 = [2.0, 7.6], PK_R1 = [4.2, 9.8];
+  const PK_PW = 7.6, PK_SP = 10.8, PK_PT = 0.8, PK_HS = 9.6, PK_RISE = 3.6, PK_RT = 1.4, PK_R0 = [1.8, 7.6], PK_R1 = [2.9, 8.7];
   const PK_PH = 2.6, PK_PZ = 12.8, PK_CH = 3.1, PK_CZ = 13.4, PK_CA = 14.6, PK_ZM = 14.7, PK_SL = 2 * PK_RISE / PK_PW;
   let pkG = null, pkS = [], pkP = [];
   function picketGeom(G) {   // the run's own edges, the first edge of each run that meets an end, and a post at every corner
@@ -1405,7 +1405,7 @@ defSkins((() => {
 
   // =====================================================================================================
   const ITEMS = {
-    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 14.7, sha: 0.72, pen: 0.45, aoa: 0.75, nrm: true, pvo: [0, 3.5] },
+    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 14.7, sha: 0.64, pen: 0.6, aoa: 0.75, nrm: true, pvo: [0, 3.5] },
     brick: { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 },
     hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.3, hmax: 8.6 },
     rope: { mat: matRope, mode: 'round', rho: 7, reach: 7.4, hmax: 9.8, sha: 0.56, aoa: 0.56, rechain: 1 },
