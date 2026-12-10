@@ -262,10 +262,14 @@ defSkins((() => {
           R = (cr + (1 - cr) * f) * e; G = (cg + (1 - cg) * f) * e; Bc = (cb + (1 - cb) * f) * e;
           R += cr * 0.08 * ndl * vis; G += cg * 0.08 * ndl * vis; Bc += cb * 0.08 * ndl * vis;
         } else if (mt === 2) {   // velvet: the pile catches light at grazing angles, so the rims glow and the middle is dark
-          const sheen = Math.pow(1 - nz, 1.6) * KS[p], lit = AMB * ao + LD * Math.pow(ndl, 1.4) * vis * 0.8, sl2 = 0.35 + 0.85 * Math.sqrt(ndl) * vis;
-          R = cr * lit * 0.7 + sheen * (cr * 3.2 + 0.07) * sl2;
-          G = cg * lit * 0.7 + sheen * (cg * 3.2 + 0.016) * sl2;
-          Bc = cb * lit * 0.7 + sheen * (cb * 3.2 + 0.03) * sl2;
+          // velvet: (only velvet uses mt 2) the pile stands along the normal: face-on, light falls between the fibres and comes back
+          // deep and saturated; toward the silhouette you see the fibres' sides, which shine pale rose, most toward the window,
+          // a little past the terminator (fibres scatter forward) and faintly from the room on the far side
+          const sn2 = 1 - nz * nz, sheen = KS[p] * Math.pow(sn2, 1.3), wl = c01((nx * LX + ny * LY + nz * LZ + 0.3) / 1.3) * vis;
+          const lit = AMB * ao + LD * ndl * vis, sl2 = 0.4 * ao + 1.1 * wl;
+          R = cr * lit * 0.7 + sheen * (cr * 1.8 + 0.22) * sl2;
+          G = cg * lit * 0.7 + sheen * (cg * 1.8 + 0.11) * sl2;
+          Bc = cb * lit * 0.7 + sheen * (cb * 1.8 + 0.12) * sl2;
         } else if (mt === 3) {   // ice: frost and bubbles scatter; clear ice shows what is under it; the rim reflects and refracts
           const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1, f = 0.03 + 0.97 * Math.pow(1 - nz, 4), rim = sst(0.22, 0.8, 1 - nz);
           const lit = AMB * ao + LD * ndl * vis, e = env(rx, ry, rz, SH[p], vis);
@@ -735,37 +739,88 @@ defSkins((() => {
     }
   }
 
-  // ---- Velvet Rope: crimson velvet over a soft core, sagging between polished brass stanchions, brass ends on the hooks
-  const VELV = lin('#a3122c'), BRASS = [0.92, 0.66, 0.27];
-  function stanchion(q) {
-    const r = hyp(q.px, q.py);
-    if (r > 5.6) return;
-    // the base on the floor, a shaft, a ball finial
-    const Rb = 5.0, Rf = 2.3, zf = 8.3;
-    let h = -1, lo = 0, rough = 260, op = 1;
-    if (r < Rf) { const hh = Math.sqrt(1 - (r / Rf) ** 2) * Rf; h = zf + hh; lo = r < 1.0 ? 0 : zf - hh; rough = 420; }
-    else if (r < 1.05) { h = zf - 1; }
-    else if (r < Rb) { h = 1.25 * Math.pow(1 - (r / Rb) ** 2, 0.6) + 0.15; rough = 160; }
-    if (h < 0) return;
-    if (h <= q.h && q.al >= 1) return;
-    if (r >= Rf && q.al > 0 && q.h > h) return;
-    q.h = Math.max(h, r < Rf ? h : q.h); q.lo = lo; q.al = aa((r < Rf ? Rf : Rb) - r, q.k) || q.al; q.r = BRASS[0]; q.g = BRASS[1]; q.b = BRASS[2]; q.mt = 1; q.sh = rough; q.post = r < Rf; q.op = op;
-    if (r >= Rf && r < Rb) { q.lo = 0; }
+  // ---- Velvet Rope: a plush crimson velvet sleeve over a soft twisted core, hanging in a shallow sag between polished brass
+  // stanchions (ball finial, receiver collar, domed base), its ends crimped into brass ferrules whose snap hooks clip into
+  // the collars. From straight above the sag shows in the shading near the ends and in the shadow, which curves in toward
+  // the rope mid-span. At a three-way junction the ground and the ropes are split by sector like any run (part stays on), so
+  // each shadow falls once; the brass round the post is drawn whole and identically by every run that reaches it.
+  const VELV = lin('#7c0a20'), BRASS = [0.9, 0.58, 0.13];
+  // (board units: a wall edge is 50 long)
+  const VR = 4.7, VZA = 8.8, VSAG = 3.6;                      // rope radius; height of its axis at the hooks; sag mid-span
+  const VBR = 3.6, VBZ = 11.0, VCR = 4.2, VCM = 0.85, VCZ = 8.6, VCUP = 7.6, VBASE = 8.0;   // ball; receiver collar (ring radius, tube, height); its cup's underside; base
+  const VHK = 0.85, VF0 = 6.3, VF1 = 10.4, VFR = 5.05;         // hook rod radius; ferrule from VF0 to VF1 along the rope; its radius
+  function velvetTop(q, cov, h, lo) {   // seen from above the highest surface wins; a faint edge never takes over a solid one
+    if (cov <= 0) return false;
+    const a = q.al, win = a <= 0 || (cov > 0.5 && a <= 0.5) || (h > q.h && (cov > 0.5 || a <= 0.5));
+    q.al = Math.max(a, cov);
+    if (win) { q.h = h; q.lo = lo; }
+    return win;
   }
+  function velvetBrass(q, sh, g) { q.r = BRASS[0] * g; q.g = BRASS[1] * g; q.b = BRASS[2] * g; q.mt = 1; q.sh = sh; q.ks = 0; }
+  function stanchion(q) {
+    const r = hyp(q.px, q.py), k = q.k;
+    if (r > VBASE + 0.5) return;
+    // the base: a polished dome on the tiles, steep enough at its foot to mirror the dim room, a bead round its rim, lightly scuffed
+    const u = r / VBASE, bead = 0.65 * Math.sqrt(c01(1 - ((r - VBASE + 0.65) / 0.65) ** 2));
+    const hb = Math.max(0.25 + 2.9 * Math.pow(c01(1 - u * u), 0.85), bead) + 0.03 * (vn(q.px * 1.8 + 50, q.py * 1.8) - 0.5);
+    if (velvetTop(q, aa(VBASE - r, k), hb, 0)) { velvetBrass(q, 60, 0.95 + 0.06 * vn(q.px * 1.3, q.py * 1.3 + 9)); if (r < VCR + VCM + 0.5) velvetDeep(q); }
+    // the receiver collar under the finial: a ring the hooks clip into
+    const dr = r - VCR;
+    if (Math.abs(dr) < VCM + 0.4) { const hh = Math.sqrt(c01(1 - (dr / VCM) ** 2)) * VCM * 0.6; if (velvetTop(q, aa(VCM - Math.abs(dr), k), VCZ + hh, VCUP)) { velvetBrass(q, 90, 1); if (dr > VCM - 0.3) velvetDeep(q); } }
+    // the ball finial, on a cup over the shaft (the shaft and cup only show in the shadow)
+    if (r < VBR + 0.4) { const hh = Math.sqrt(c01(1 - (r / VBR) ** 2)) * VBR * 0.85; if (velvetTop(q, aa(VBR - r, k), VBZ + hh, r < 1.8 ? 0 : VCUP)) { velvetBrass(q, 110, 1); if (r > VBR - 0.4) velvetDeep(q); } }
+  }
+  // where brass turns its face sideways (the finial's and collar's edges, the base in the collar's lee) it mirrors the
+  // brass and shade beside it, not the bright room: a dark brown line, which also outlines each post on yellow tiles
+  function velvetDeep(q) { q.mt = 0; q.r = BRASS[0] * 0.09; q.g = BRASS[1] * 0.08; q.b = BRASS[2] * 0.07; q.ks = 0.25; q.sh = 30; }
+  // the panel swatch's wall is short (about 30 a side, not 50): draw the whole line there at 0.6 size, so it keeps its proportions
   function matVelvet(q) {
-    const R = 2.9, d = q.d, ad = Math.abs(d), along = q.a, L = q.L, pr = 2.2;
-    if (along > pr - 0.5 && along < L - pr + 0.5 && ad < R + 0.3) {
-      const t = along / L, z = 7.2 - 2.6 * 4 * t * (1 - t), hh = Math.sqrt(c01(1 - (d / R) ** 2)) * R, endD = Math.min(along - pr, L - pr - along);
-      if (endD < 3.4) {   // the brass end cap that clips onto the stanchion
-        const Rc = R * 0.92 + (endD < 0.5 ? -0.6 * (0.5 - endD) : 0), hc = Math.sqrt(c01(1 - (d / Rc) ** 2)) * Rc;
-        if (ad < Rc) { q.h = z + hc + (endD > 3.0 ? 0.3 : 0); q.lo = z - hc; q.al = aa(Rc - ad, q.k) * aa(endD + 0.5, q.k); q.r = BRASS[0]; q.g = BRASS[1]; q.b = BRASS[2]; q.mt = 1; q.sh = endD < 0.6 || endD > 2.9 ? 120 : 340; }
-      } else if (ad < R) {
-        const pile = 0.86 + 0.2 * vn(q.s * 0.3 + d * 0.1, d * 1.6) + 0.16 * (vn(q.x * 7, q.y * 7) - 0.5), crush = vn(q.s * 0.45, d * 0.9);
-        q.h = z + hh + 0.05 * pile; q.lo = z - hh; q.al = aa(R - ad, q.k);
-        q.r = VELV[0] * pile; q.g = VELV[1] * pile; q.b = VELV[2] * pile; q.mt = 2; q.ks = 0.4 + 0.5 * crush; q.h += 0.06 * (vn(q.x * 7, q.y * 7) - 0.5);
+    if (q.k < 3) return velvetRun(q);
+    const vs = 0.6, k0 = q.k;
+    q.d /= vs; q.a /= vs; q.L /= vs; q.s /= vs; q.pd /= vs; q.px /= vs; q.py /= vs; q.k = k0 * vs;
+    velvetRun(q);
+    q.k = k0; q.h *= vs; q.lo *= vs;
+  }
+  function velvetRun(q) {
+    const d = q.d, ad = Math.abs(d), k = q.k, L = q.seg >= 0 ? q.L : q.SL[0], a = q.a;
+    if (a > -1 && a < L + 1 && ad < VFR + 0.5) {
+      // the rope hangs from the ferrule noses: a shallow catenary (a parabola is close enough) between them
+      const ea = Math.min(a, L - a), t = c01((a - VF0) / (L - 2 * VF0)), z = VZA - VSAG * 4 * t * (1 - t);
+      // the snap hook: a brass rod from under the finial, over the collar, into the ferrule's nose
+      if (ea > VBR - 0.6 && ea < VF0 + 0.8 && ad < VHK + 0.4) {
+        const hh = Math.sqrt(c01(1 - (d / VHK) ** 2)) * VHK, zh = VCZ + VCM + 0.1;
+        if (velvetTop(q, aa(VHK - ad, k) * aa(ea - VBR + 0.6, k), zh + hh, zh - hh)) velvetBrass(q, 300, 0.96);
+      }
+      // the ferrule: a brass cup crimped on the rope end, domed nose, one turned groove, a lip where the velvet goes in
+      if (ea > VF0 - 0.3 && ea < VF1 + 0.3) {
+        let rad = VFR;
+        const nose = ea - VF0;
+        if (nose < 1.2) rad *= Math.sqrt(c01(1 - ((1.2 - nose) / 1.2) ** 2)) * 0.55 + 0.45 * c01(nose / 1.2 + 0.35);
+        const gv = (ea - VF0 - 1.8) / 0.4; if (Math.abs(gv) < 1) rad -= 0.4 * (1 - gv * gv);
+        if (ea > VF1 - 0.5) rad += 0.18;
+        const cov = aa(rad - ad, k) * aa(VF1 - ea, k) * aa(nose, k);
+        if (cov > 0) { const hh = Math.sqrt(c01(1 - (d / rad) ** 2)) * rad; if (velvetTop(q, cov, z + hh, z - hh)) { velvetBrass(q, Math.abs(gv) < 1 ? 40 : 140, Math.abs(gv) < 1 ? 0.75 : 1); if (nose < 0.4 || ad > rad - 0.3) velvetDeep(q); } }
+      }
+      // the rope: velvet over a stuffed core, pinched where the ferrule grips it and bunched just past, never quite even
+      if (ea > VF1 - 0.5) {
+        const s = q.seg >= 0 ? q.s : a, pin = Math.exp(-(((ea - VF1) / 1.3) ** 2)), bunch = Math.exp(-(((ea - VF1 - 2.4) / 1.6) ** 2));
+        const R = VR * (1 - 0.08 * pin + 0.045 * bunch + 0.05 * (vn(s * 0.07 + 11, q.seed % 37) - 0.5));
+        if (ad < R + 0.4) {
+          const c = clamp(d / R, -1, 1), hh = Math.sqrt(c01(1 - c * c)) * R, ang = Math.asin(c);
+          const crush = fbm(s * 0.11 + 3.1, ang * 1.1 + q.seed % 31, 2), grain = vn(q.x * 1.6, q.y * 1.6) - 0.5;
+          // the twisted core shows through as a faint spiral; the sleeve creases a little along its length
+          const spiral = Math.sin((s / 9 + ang / TAU) * TAU), crease = vn(s * 0.08 + 7, ang * 0.7);
+          const h = z + hh * (1 + 0.06 * spiral - 0.05 * sst(0.62, 0.85, crease)) + 0.03 * grain;
+          if (velvetTop(q, aa(R - ad, k * 0.65), h, z - hh)) {
+            const g = 0.9 + 0.16 * (crush - 0.5) + 0.07 * grain;
+            q.r = VELV[0] * g; q.g = VELV[1] * g; q.b = VELV[2] * g; q.mt = 2; q.ks = 1.0 + 0.4 * (crush - 0.5) + 0.12 * pin; q.sh = 10;
+          }
+        }
       }
     }
-    if (q.pd < 6) stanchion(q);
+    if (q.pd < VBASE + 0.5) stanchion(q);
+    // brass round a post (base, collar, finial, every rope's hook and ferrule) is drawn whole by each run that reaches it
+    if (q.al > 0 && q.mt !== 2 && q.pd < VBASE + 0.6) q.post = true;
   }
 
   // ---- Washi Tape: kozo-paper masking tape printed with indigo diagonal stripes, one hand-torn piece per edge, overlapping
@@ -863,7 +918,7 @@ defSkins((() => {
     gold: { mat: matGold, mode: 'mitre', reach: 6.2, hmax: 4.6, metal: goldMetal, sha: 0.62 },
     laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 6.8, reach: 4.2, hmax: 14.6, part: false, sha: 0.72, pen: 0.85 },
     lava: { mat: matLava, mode: 'round', rho: 7, reach: 5.8, hmax: 4.2, emissive: true, glow: 5 },
-    velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 5.6, reach: 3.3, hmax: 10.7, part: false },
+    velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 8.0, reach: 5.6, hmax: 14.4, sha: 0.58 },
     field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 1.6, part: false, sha: 0.75 },
   };
 
