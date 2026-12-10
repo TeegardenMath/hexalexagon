@@ -185,6 +185,8 @@ defSkins((() => {
   //  THE MATERIALS. Each model(m, st, v) fills the maps for state st (0 resting, 1 picked) and variant v.
   // =====================================================================================================
   const U = {};
+  // used-up slots: GONEV[id] = how many variants (one is picked per slot by hashing the slot), GONEF[id] = (lt, gv) => image URL to draw that slot yourself
+  const GONEV = { sticker: 3 }, GONEF = {};
 
   // ---- Pillow: a palm-sized knife-edge cushion: two hexagonal panels of dyed cotton twill sewn round a self-fabric
   // piping cord and stuffed firm. The stuffing pushes the middle up into a broad crown, so the seam (shorter than the
@@ -1174,6 +1176,7 @@ defSkins((() => {
   const lightTray = () => { const tr = document.querySelector('.tray'); return !!(tr && tr.classList.contains('lighttray')); };
   function goneImage(id, lt, gv = 0) {
     const key = id + lt + gv; let u = GONE.get(key); if (u) return u;
+    if (GONEF[id]) { u = GONEF[id](lt, gv); GONE.set(key, u); return u; }
     const K = 2, w = Math.round(BW * K), h = Math.round(BH * K), out = new ImageData(w, h), px = out.data, n1 = vnoise(1301), n2 = vnoise(1307), r = rng(1311);
     const put = (j, rgb, a) => { if (a <= 0.003) return; a = Math.min(1, a); const oa = px[j + 3] / 255, na = a + oa * (1 - a); for (let c = 0; c < 3; c++) px[j + c] = (rgb[c] * a + px[j + c] * oa * (1 - a)) / na; px[j + 3] = na * 255; };
     // how deep a dent the tile left in the tray (heavy tiles press in; paper barely)
@@ -1253,7 +1256,7 @@ defSkins((() => {
   const item = (id) => ({
     finish: {
       tile(g, t, H) { if (id === 'gem') GEM.tile(g, t, H); else draw(id, g, t, H); },
-      gone(g, t, H) { if (id === 'gem') return GEM.gone(g, t, H); g.append(H.mk('image', { href: goneImage(id, lightTray(), id === 'sticker' ? hs('stg', t.i, Math.round(t.x), Math.round(t.y)) % 3 : 0), x: f2(t.x + X0), y: f2(t.y + Y0), width: BW, height: BH, preserveAspectRatio: 'none' })); },
+      gone(g, t, H) { if (id === 'gem') return GEM.gone(g, t, H); g.append(H.mk('image', { href: goneImage(id, lightTray(), GONEV[id] > 1 ? hs('stg', t.i, Math.round(t.x), Math.round(t.y)) % GONEV[id] : 0), x: f2(t.x + X0), y: f2(t.y + Y0), width: BW, height: BH, preserveAspectRatio: 'none' })); },
       ink(t, H) { return ink(id, t, H); },
     },
     preview: (H) => (id === 'gem' ? GEM.preview(H) : preview(id, H)),
