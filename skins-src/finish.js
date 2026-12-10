@@ -349,7 +349,7 @@ defSkins((() => {
   // rounded rim, where the colour breaks pale and the clay and its iron specks show through. Its surface is a mirror:
   // the window (glazing bars and all) is seen in it, wobbling over the waves, the rest of the room dim in it. The odd
   // pinhole, faint crazing. Picked: an opaque cream tin glaze, its colour painted round the rim by hand.
-  const GLZ = { body: [0.8, 0.71, 0.56], cream: [0.9, 0.84, 0.7], cam: 150 };
+  const GLZ = { body: [0.8, 0.71, 0.56], cream: [0.9, 0.84, 0.7], cam: 150, fu: 1.8, wh: 4.4, af: AP - 1.5 };   // fu: the face sits this far up the slab; wh: the side wall seen below it
   function glzEnv(rx, ry, rz) {                     // the room as the glaze sees it: dim walls, a paler ceiling, and in it
     let e = rz < 0 ? 0.02 : 0.035 + 0.11 * rz * rz;  // the skylight, up and to the left: a flat glazed panel with bars, so
     if (rz > 0.05) {                                 // its reflection has straight edges (bent only by the glaze)
@@ -368,10 +368,16 @@ defSkins((() => {
     model(m, st, v) {
       const { w, h, K } = m, n = w * h, nU = vnoise(301 + v), nP = vnoise(333 + v), nS = vnoise(347 + v), cr = worley(4049 + v * 31), rr = rng(71 + v);
       const holes = Array.from({ length: 3 }, () => [(rr() - 0.5) * 56, (rr() - 0.5) * 60, 0.45 + rr() * 0.35]);
-      const B = new Float32Array(n), FF = new Float32Array(n), DD = new Float32Array(n), CR = new Float32Array(n), SP = new Float32Array(n), BD = st ? new Float32Array(n) : null;
+      const B = new Float32Array(n), FF = new Float32Array(n), DD = new Float32Array(n), CR = new Float32Array(n), SP = new Float32Array(n), BD = st ? new Float32Array(n) : null, WU = new Float32Array(n).fill(-1), WX = new Float32Array(n), WY = new Float32Array(n);
       pix(m, (x, y, i, bx, by) => {
-        const sd = sdR(bx, by, AP, 4), d = -sd;
-        m.A[i] = sat(0.5 - sd * K * (st ? LIFT.sc : 1)); DD[i] = d; if (d < -1) return;
+        // a slab seen a little from the front: the glazed face, and below its lower edges a strip of the side wall
+        const fy = by + GLZ.fu, sd = sdR(bx, fy, GLZ.af, 4), d = -sd; let su = sd;
+        if (sd > -0.6 && sd < GLZ.wh && fy > -6) for (let k = 1; k <= 16; k++) {
+          const tt = k * GLZ.wh / 16, s2 = sdR(bx, fy - tt, GLZ.af, 4); if (s2 < su) su = s2;
+          if (s2 <= 0 && WU[i] < 0) { WU[i] = tt / GLZ.wh; const gx = sdR(bx + 0.05, fy - tt, GLZ.af, 4) - s2, gy = sdR(bx, fy - tt + 0.05, GLZ.af, 4) - s2, gl = Math.hypot(gx, gy) || 1; WX[i] = gx / gl; WY[i] = gy / gl; break; }
+        }
+        if (WU[i] < 0 && su < 0.6 && sd > -0.6) { WU[i] = 1; WX[i] = 0; WY[i] = 1; }
+        m.A[i] = sat(0.5 - su * K * (st ? LIFT.sc : 1)); DD[i] = d; if (d < -1) return;
         // the hand-pressed face: a low lip, a shallow dish inside it, long low waves; the outer edge rounded off
         const F = 2.4 - 0.45 * ss(3.5, 9, d) - 0.25 * ss(9, 26, d) + 1.3 * (fbm(nU, bx / 20, by / 20, 2) - 0.5) * ss(4, 12, d), e = 3.6;
         FF[i] = F; B[i] = F - (d < e ? 2.4 * (1 - Math.sqrt(Math.max(0, 1 - (1 - d / e) ** 2))) : 0);
@@ -404,12 +410,19 @@ defSkins((() => {
         // the mirror: the room in the glass, seen from a camera a little way above
         const NX = ng.NX[i], NY = ng.NY[i], NZ = ng.NZ[i], vx = -bx / GLZ.cam, vy = -by / GLZ.cam, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
         const vn = Vx * NX + Vy * NY + Vz * NZ, rx = 2 * vn * NX - Vx, ry = 2 * vn * NY - Vy, rz = 2 * vn * NZ - Vz;
-        const gl = ss(0.1, 0.9, d);                      // the cut edge below the glaze is bare clay, matte
+        const gl = ss(-0.4, 0.5, d);                     // the glaze rolls on over the edge
         m.S[i] = gl * fres(0.04, Math.max(0, vn)) * glzEnv(rx, ry, rz) + CR[i] * 0.012 * nl;
+        const u = WU[i]; if (u < 0) continue;
+                // the side wall: bare buff clay in the shade (it faces away from the window), the glaze rolled a little way
+        // over its top in an uneven line, darker where it meets the tray
+        const ww = sat(0.5 + (-d) * K), gz = 1 - ss(0.3, 0.5, u + 0.16 * (nP(bx / 3, by / 3) - 0.5)), wn = WX[i] * LH[0] + WY[i] * LH[1];
+        const dw = (0.3 + 0.2 * wn) * (1 - 0.65 * ss(0.62, 1, u)) * (1 + 0.22 * (nS(bx * 2.4, by * 2.4) - 0.5)) * (1 - 0.1 * gz);
+        const sw = gz * (0.02 + 0.4 * Math.exp(-(((u - 0.05) / 0.07) ** 2)));
+        m.D[i] += (dw - m.D[i]) * ww; m.S[i] += (sw - m.S[i]) * ww; T[i] += ((st ? 0 : 1.3) * gz - T[i]) * ww; if (BD) BD[i] *= 1 - ww;
       }
       m.T = T; m.M = BD;
       if (st) { shadow(m, 7.5, false, 0.85, 4, 0.42, 'glazed' + st); shadow(m, 3, false, 0.8, 1.6, 0.2, 'glazed' + st); }
-      else { shadow(m, 2.5, true, 0.25, 1.5, 0.5); shadow(m, 0.5, false, 0.8, 0.6, 0.35, 'glazed' + st); }
+      else { shadow(m, 6, true, 0.36, 1.8, 0.6); shadow(m, 0.5, false, 0.8, 0.6, 0.35, 'glazed' + st); }
       m.Hg = null;
     },
     // per colour: clay x (fill / clay)^(depth), so the glaze at its usual depth is exactly the palette colour
