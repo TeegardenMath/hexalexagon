@@ -133,6 +133,7 @@ defSkins((() => {
     HH.fill(0, 0, N); LO.fill(0, 0, N); AL.fill(0, 0, N); OWN.fill(0, 0, N); OP.fill(0, 0, N);
     if (it.emissive) { ER.fill(0, 0, N); EG.fill(0, 0, N); EB.fill(0, 0, N); }
     Q.n = n; Q.tot = tot; Q.SL = SL; Q.seed = seedKey; Q.k = k;
+    Q.EN = ends;   // hedge: the run's ends (vertex, direction, whether a junction), read-only, for materials that key texture to a junction
     // blocks of 6×6 pixels: skipped when out of reach; the ground is ray-marched only where a shadow can fall
     const BS = 6, BW = Math.ceil(W / BS), BH = Math.ceil(Hh / BS), BLK = new Uint8Array(BW * BH), bR = BS / k * 0.71;
     const reachB = Math.max(it.reach, it.postR || 0);
@@ -401,35 +402,92 @@ defSkins((() => {
     if (edge < 0.6) q.h -= (0.6 - edge) * 1.2;
   }
 
-  // ---- Hedge: clipped box hedge, small glossy leaves in two layers over a dark interior
-  const LEAF = ['#3c6d29', '#477c31', '#538a37', '#2f5d22', '#5f9439', '#6e9f3c', '#426f2b'].map(lin), DEEP = lin('#14240e'), NEWG = lin('#8db54a');
-  function matHedge(q) {
-    const hw = 6.0, r = bodyR(q), x = q.x, y = q.y, hT = 7.2;
-    if (r > hw + 1.2) return;
-    const canopy = (rr) => (rr < hw ? hT * Math.pow(c01(1 - (rr / hw) ** 4), 0.5) : 0);
-    const hb = canopy(Math.min(r, hw * 0.985)) + 0.45 * (fbm(x * 0.35, y * 0.35, 2) - 0.5);
-    let best = -1, br = 0, bg = 0, bbb = 0, bks = 0;
-    for (let layer = 0; layer < 2; layer++) {
-      const c = layer ? 1.2 : 1.35, ox = layer ? 0.5 : 0, gx = x / c + ox, gy = y / c + ox * 0.7, ix = Math.floor(gx - 0.5), iy = Math.floor(gy - 0.5);
-      for (let dj = 0; dj <= 1; dj++) for (let di = 0; di <= 1; di++) {
-        const cx = ix + di, cy = iy + dj, h1 = hs(cx * 3 + layer * 101, cy * 5 + 7), h2 = hs(cx * 7 + 13, cy * 11 + layer * 37), h3 = hs(cx * 13 + 5, cy * 3 + 91 + layer);
-        const lx0 = (cx + 0.28 + 0.44 * h1 - gx) * c, ly0 = (cy + 0.28 + 0.44 * h2 - gy) * c, th = h3 * Math.PI, cs = Math.cos(th), sn = Math.sin(th);
-        const lx = lx0 * cs + ly0 * sn, ly = -lx0 * sn + ly0 * cs, len = 0.95 + 0.4 * h1, wid = 0.5 + 0.2 * h2;
-        const qq = (lx / len) ** 2 + (ly / wid) ** 2;
-        if (qq >= 1) continue;
-        if (r > hw - 0.2 + 1.1 * h3 - (layer ? 0.5 : 0)) continue;   // a ragged silhouette, leaf by leaf
-        const tilt = (h2 - 0.5) * 0.9, h = hb - layer * 0.75 + 0.42 * Math.sqrt(1 - qq) + tilt * lx * 0.5 + (h1 - 0.5) * 0.5;
-        if (h > best) {
-          best = h; const pick = LEAF[((h1 * 7.3 + h2 * 3.1) * LEAF.length | 0) % LEAF.length], tip = c01(Math.abs(lx) / len) * 0.25, nw = h3 > 0.86 ? 0.55 : 0;
-          const g = (0.9 + 0.2 * h3) * (layer ? 0.72 : 1) * (1 - 0.18 * qq);
-          br = (pick[0] + (NEWG[0] - pick[0]) * Math.max(nw, tip * 0.4)) * g; bg = (pick[1] + (NEWG[1] - pick[1]) * Math.max(nw, tip * 0.4)) * g; bbb = (pick[2] + (NEWG[2] - pick[2]) * Math.max(nw, tip * 0.4)) * g;
-          bks = layer ? 0.1 : 0.28;
-          if (qq > 0.8) { const m = (qq - 0.8) * 2.5 * 0.35; br *= 1 - m; bg *= 1 - m; bbb *= 1 - m; }
-        }
-      }
+  // ---- Hedge: a clipped privet/box hedge from above. Shears cut a flat crown with rounded shoulders; under it the leaves
+  // bunch into sprig clumps whose crowns the shears flattened, with deep crevices between them where the light dies.
+  // Every leaf is a small tilted glossy plane: a few glint, and those tipped away from the window pass light and glow.
+  // Near a three-way junction the clumps are laid out from the junction's own vertex, so all three runs agree across seams.
+  const HEDGE_LEAF = ['#66842d', '#729032', '#819a37', '#5f7f34', '#8ca23e', '#6d8c3e', '#95a942', '#788f34'].map(lin);
+  const HEDGE_OLD = lin('#2b4321'), HEDGE_DEEP = lin('#111b0e'), HEDGE_NEW = lin('#a9c454'), HEDGE_TR = lin('#c9d84c');
+  const HEDGE_HW = 6.5, HEDGE_HT = 7.0, HEDGE_CC = 2.9, HEDGE_LC = 0.88, HEDGE_HUB = 8.5;
+  const hedgeEnv = (r) => { const u = r / HEDGE_HW; return u >= 1 ? 0 : HEDGE_HT * Math.sqrt(1 - u * u * u); };
+  const HEDGE_C = { v: -9, b: 0, lift: 0, id: 0, hub: false, d2: 0 };
+  function hedgeClumps(fx, fy, ox, oy, hub, Vx, Vy, r, best) {   // clumps on a jittered grid in frame (fx, fy); ox, oy: frame origin in run coords
+    const cc = HEDGE_CC, ix = Math.floor(fx / cc), iy = Math.floor(fy / cc);
+    // warped, so the crevices between clumps wander instead of ringing each clump
+    const wx = fx + 1.5 * (vn(fx * 0.55 + 31, fy * 0.55) - 0.5), wy = fy + 1.5 * (vn(fx * 0.55, fy * 0.55 + 57) - 0.5);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const cx = ix + di, cy = iy + dj, h1 = hs(cx * 3 + 11, cy * 5 + 7), h2 = hs(cx * 7 + 13, cy * 11 + 3), h3 = hs(cx * 13 + 5, cy * 3 + 91), h4 = hs(cx * 5 + 77, cy * 7 + 41);
+      const px = (cx + 0.15 + 0.7 * h1) * cc, py = (cy + 0.15 + 0.7 * h2) * cc;
+      // a clump belongs to the hub frame if its centre is within the hub, else to the run's own frame
+      const vd = hyp(px + ox - Vx, py + oy - Vy);
+      if (hub ? vd > HEDGE_HUB : vd < HEDGE_HUB) continue;
+      if (h1 * h2 < 0.03) continue;                                  // a missing clump: a hole into the dark interior
+      const rad = cc * (0.68 + 0.28 * h3), d2 = ((wx - px) ** 2 + (wy - py) ** 2) / (rad * rad);
+      if (d2 > 2.2) continue;
+      const lift = h4 < 0.14 ? -1.0 + h4 : h4 > 0.45 ? 0.25 + 0.5 * (h4 - 0.45) : (h4 - 0.3) * 1.2;   // recessed, overgrown (sheared flat), or in between
+      const b = (h3 - 0.4) * 1.1;                                     // regrowth bulging the sides: the silhouette's lumps
+      const v = Math.min(0.1 + 0.15 * h1, lift - 3.6 * d2 * d2) + hedgeEnv(Math.max(0, r - b)) - hedgeEnv(r);
+      if (v > best.v) { best.v = v; best.b = b; best.lift = lift; best.id = (cx * 73 + cy * 151 + (hub ? 5 : 0)) | 0; best.hub = hub; best.d2 = d2; }
     }
-    if (best > 0) { q.h = best; q.al = aa(0.6, q.k) * c01((hw + 1.1 - r) * 3); q.r = br; q.g = bg; q.b = bbb; q.ks = bks; q.sh = 42; }
-    else if (r < hw - 0.3) { q.h = Math.max(0.5, hb - 1.6); q.al = 1; q.r = DEEP[0]; q.g = DEEP[1]; q.b = DEEP[2]; q.ks = 0; }
+  }
+  function matHedge(q) {
+    const hw = HEDGE_HW, x = q.x, y = q.y, ad = Math.abs(q.d);
+    // clipped square at a free end, its corners rounded (a superellipse), not a hemispherical cap
+    const r = q.e > 0 && !q.jend ? Math.pow(q.e ** 4 + ad ** 4, 0.25) : ad;
+    if (r > hw + 1.9) return;
+    // the run's own frame (shifted by its seed) and, near a junction, the junction's frame
+    const sx = (q.seed % 997) * 0.731, sy = ((q.seed / 997) | 0) % 991 * 0.519;
+    let Vx = 1e9, Vy = 1e9, vd = 1e9;
+    if (q.EN) for (const E of q.EN) if (E.j) { const dd = hyp(x - E.vx, y - E.vy); if (dd < vd) { vd = dd; Vx = E.vx; Vy = E.vy; } }
+    const C = HEDGE_C; C.v = -9; C.b = 0; C.lift = 0; C.id = 0; C.hub = false; C.d2 = 1;
+    if (vd > HEDGE_HUB - 3.5) hedgeClumps(x + sx, y + sy, -sx, -sy, false, Vx, Vy, r, C);
+    if (vd < HEDGE_HUB + 3.5) hedgeClumps(x - Vx, y - Vy, Vx, Vy, true, Vx, Vy, r, C);
+    const env = hedgeEnv(r), envB = hedgeEnv(Math.max(0, r - C.b));
+    let base = env + C.v;                                                       // the clump surface
+    const floor = r < hw - 0.4 ? Math.max(0.4, env - 3.4) : 0;                  // the dark interior under the clumps
+    // leaves: in the same frame as the leaf pattern around them
+    const hubL = vd < HEDGE_HUB, lx0 = hubL ? x - Vx : x + sx, ly0 = hubL ? y - Vy : y + sy, lc = HEDGE_LC;
+    const ix = Math.floor(lx0 / lc), iy = Math.floor(ly0 / lc);
+    let top = -1e9, lh = 0, ltx = 0, lty = 0, lid = 0, lq = 1, sprig = false;
+    const edgeBand = r > hw + C.b - 0.6;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const cx = ix + di, cy = iy + dj, h1 = hs(cx * 17 + 3, cy * 19 + 29), h2 = hs(cx * 23 + 61, cy * 7 + 13), h3 = hs(cx * 29 + 7, cy * 31 + 101), h4 = hs(cx * 37 + 43, cy * 11 + 59);
+      const ex = lx0 - (cx + 0.1 + 0.8 * h1) * lc, ey = ly0 - (cy + 0.1 + 0.8 * h2) * lc, th = h3 * Math.PI, cs = Math.cos(th), sn = Math.sin(th);
+      const u = ex * cs + ey * sn, w = -ex * sn + ey * cs, len = 0.6 + 0.16 * h4, wid = 0.34 + 0.08 * h1;
+      const qq = (u / len) ** 2 + (w / wid) ** 2;
+      if (qq >= 1) continue;
+      const isSprig = h4 > 0.93 && h2 > 0.55;
+      if (edgeBand && !isSprig && base <= 0) continue;
+      const tx = (h2 - 0.5) * 1.3, ty = (hs(cx * 41 + 5, cy * 43 + 17) - 0.5) * 1.3;
+      const z = 0.12 * h4 + 0.1 * (1 - qq) + tx * ex + ty * ey;               // a tilted, slightly cupped plane, stacked over its neighbours
+      if (z > top) { top = z; ltx = tx; lty = ty; lid = (cx * 131 + cy * 17) | 0; lq = qq; sprig = isSprig && (base <= 0.3 || edgeBand); lh = h4; }
+    }
+    let h, cover = 1, gap = false;
+    if (top > -1e8) h = base + top;
+    else { h = base - 0.35; gap = true; }                                     // between leaves: the layer below
+    if (sprig && r < hw + 0.7 + 0.9 * lh) { h = Math.max(h, 1.5 + 1.6 * lh + top); cover = c01((1 - lq) * 4); }   // a new shoot, past the clip line
+    else cover = c01(0.5 + (hw + C.b - r) * q.k) * c01(base * 3);
+    if (h < floor) { h = floor; gap = true; }
+    if (cover <= 0 || h <= 0) {
+      if (floor > 0) { q.h = floor; q.al = 1; q.r = HEDGE_DEEP[0]; q.g = HEDGE_DEEP[1]; q.b = HEDGE_DEEP[2]; }
+      return;
+    }
+    // colour: the leaf's own, darkened and aged with depth below the crown (light dies through the canopy)
+    const depth = Math.max(0, (sprig ? h : envB + 0.2) - h) + (gap ? 0.6 : 0);
+    const pk = HEDGE_LEAF[((hs(lid, 7) * 9.1 + hs(C.id, 3) * 2.3) * 8 | 0) % 8], gl = 0.82 + 0.3 * hs(lid, 23) + 0.12 * (fbm(x * 0.21 + 5, y * 0.21, 2) - 0.5);
+    const age = c01(depth / 2.6), ext = Math.exp(-depth * 0.5);
+    let cr = (pk[0] + (HEDGE_OLD[0] - pk[0]) * age) * gl, cg = (pk[1] + (HEDGE_OLD[1] - pk[1]) * age) * gl, cb = (pk[2] + (HEDGE_OLD[2] - pk[2]) * age) * gl;
+    // whole stretches differ a little: some plants yellower and more vigorous, some darker and bluer
+    const pt = fbm(x * 0.07 + sx * 0.1 + 3, y * 0.07 + 11, 2) - 0.5; cr *= 1 + 0.5 * pt; cg *= 1 + 0.18 * pt; cb *= 1 - 0.3 * pt;
+    // new growth since the last clip: soft lime leaves on overgrown clumps and on shoots
+    const nw = sprig ? 0.3 : c01((C.lift - 0.15) / 0.4) * (lh > 0.5 ? 0.55 : 0.12) * (1 - age);
+    cr += (HEDGE_NEW[0] - cr) * nw; cg += (HEDGE_NEW[1] - cg) * nw; cb += (HEDGE_NEW[2] - cb) * nw;
+    // translucency: a leaf tipped away from the window is lit through from behind and glows yellow-green instead of greying
+    const nl = Math.sqrt(ltx * ltx + lty * lty + 1), ndl = (ltx * LX + lty * LY + LZ) / nl, tr = c01((LZ - ndl) / 0.3) * Math.exp(-depth * 1.2) * (gap ? 0 : 1);
+    cr += (HEDGE_TR[0] * 0.75 - cr) * tr * 0.5; cg += (HEDGE_TR[1] * 0.75 - cg) * tr * 0.5; cb += (HEDGE_TR[2] * 0.75 - cb) * tr * 0.5;
+    const dk = ext * (gap ? 0.7 : 1);
+    q.h = h; q.al = cover; q.r = cr * dk; q.g = cg * dk; q.b = cb * dk;
+    q.ks = gap ? 0 : (0.3 + 0.5 * hs(lid, 41)) * ext * (1 - 0.6 * nw); q.sh = 48;
   }
 
   // ---- Rope: three-strand manila, right-hand (Z) laid, whipped at the ends
@@ -659,7 +717,7 @@ defSkins((() => {
   const ITEMS = {
     picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 4.2, reach: 4.6, hmax: 10.5, sha: 0.68, pen: 0.7 },
     brick: { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 },
-    hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 7.2, hmax: 8.2 },
+    hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.3, hmax: 8.6 },
     rope: { mat: matRope, mode: 'round', rho: 6, reach: 4.4, hmax: 4.7, part: false },
     ice: { mat: matIce, mode: 'round', rho: 6, reach: 5.0, hmax: 4.9, caustic: 1 },
     gold: { mat: matGold, mode: 'mitre', reach: 4.4, hmax: 4.1 },
