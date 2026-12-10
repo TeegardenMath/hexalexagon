@@ -1382,57 +1382,68 @@ defSkins((() => {
     if (q.al > 0 && q.mt !== 2 && q.pd < VBASE + 0.6) q.post = true;
   }
 
-  // ---- Washi Tape: a coordinated set of blue kozo-paper masking tapes, dyed in the body and printed tone on tone (raindrops,
-  // seigaiha waves, a fine grid, chevrons, a torn mountain edge). Each run is laid from one roll of the set, so neighbouring
-  // walls differ; each edge is one hand-torn piece, overlapping at the corners. Each piece is a translucent paper layer
-  // (cloudy formation, long paler fibres) with a pale ink on it; pieces laid later sit on top, and what lies under a piece is
-  // seen through it filtered twice and softened by its scatter. The print stays quiet: the dyed body, a slightly darker
-  // slit edge and the paper's own lift carry the wall.
-  // the set: cobalt (raindrops), cerulean (seigaiha), ultramarine (grid), steel blue (chevrons), navy (mountain edge); all
-  // mid-to-deep, so the body holds against cream, pastel and warm tiles and its blue still shows on near-black ones
-  const FTAPES = ['#2f66b3', '#1f72a8', '#2b4a9a', '#2f6496', '#22408a'].map((d) => {
-    const B = lin(d), PL = lin('#dfeef7');
-    return { B, PC: B.map((v, i) => v + (PL[i] - v) * 0.6), T: B.map((v) => 0.8 * Math.sqrt(v)) };
+  // ---- Washi Tape: a coordinated set of five kozo-paper masking tapes in sky, cobalt, mint, lavender and blue-violet, each dyed in
+  // the body, printed in white (raindrops, seigaiha waves, a fine grid, little dots) or gold foil (stars), and ruled with a
+  // fine deeper line along each slit edge. Each run is laid from one roll of the set, so neighbouring walls differ;
+  // each edge is one hand-torn piece, overlapping at the corners. Each piece is a translucent paper layer (cloudy formation,
+  // long paler fibres); pieces laid later sit on top, and what lies under a piece is seen through it filtered twice and
+  // softened by its scatter, so corners deepen and the colours of two tapes mix where runs meet. The light bodies glow on
+  // dark tiles; the ruled lines, the deeper overlaps and the paper's lift shadow hold them on light ones.
+  // [body, ruled line, print]: sky with white raindrops, cobalt with white seigaiha, mint with a white grid, lavender with
+  // white dots, and blue-violet with gold-foil stars; the lines are each body's own deep tone
+  const FSET = [['#8ec6ee', '#2a5fb4', '#ffffff'], ['#6f98de', '#243f96', '#f4f8ff'], ['#86d2bd', '#13605e', '#ffffff'], ['#aba6ea', '#3f3a9c', '#ffffff'], ['#5f83d2', '#22357f', '#e2c06a']];
+  const FTAPES = FSET.map(([b, e, p], i) => {
+    const B = lin(b);
+    return { B, E: lin(e), PC: lin(p), T: B.map((v) => 0.82 * Math.sqrt(v)), foil: i === 4 };
   });
   const fieldCV = new Float64Array(64), fieldA = new Float64Array(64), fieldC = new Float64Array(64), fieldT = new Float64Array(64);
   // the print of tape `kd` at (u along, c across): coverage 0..1, edges softened over `sf`
   function fieldPrint(kd, u, c, o, sf) {
     const st = (d) => c01(0.5 + d / sf);
     if (kd === 0) {   // raindrops, tips pointing across the tape, scattered loosely
-      const P = 3.7, col = Math.floor(u / P);
+      const P = 3.9, col = Math.floor(u / P);
       let best = -9;
       for (let dc = -1; dc <= 1; dc++) for (let rr = -1; rr <= 1; rr++) {
         const cc = col + dc, h1 = hs(cc * 13 + rr * 7 + o, 31), h2 = hs(cc * 5 + rr * 11 + o, 32), h3 = hs(cc * 3 + rr * 17 + o, 33);
         if (h3 < 0.2) continue;
-        const x = u - (cc + 0.2 + 0.6 * h1 + (rr & 1) * 0.5) * P, y = c - (rr * 3.7 + (h2 - 0.5) * 1.6), R = 0.72 + 0.3 * h3;
+        const x = u - (cc + 0.2 + 0.6 * h1 + (rr & 1) * 0.5) * P, y = c - (rr * 3.3 + (h2 - 0.5) * 1.2), R = 0.62 + 0.22 * h3;
         best = Math.max(best, y > 0 ? R - Math.hypot(x, y) : Math.min(R * (1 + y / (2.6 * R)) - Math.abs(x), y + 2.6 * R) * 0.8);
       }
       return st(best);
     }
     if (kd === 1) {   // seigaiha: rows of overlapping fans of concentric arcs, the lower row in front
-      const P = 5.8, R = P / 2, dy = P / 4, j1 = Math.floor((c + R) / dy);
+      const P = 5.2, R = P / 2, dy = P / 4, j1 = Math.floor((c + R) / dy);
       for (let j = j1; j > j1 - 5; j--) {
         const sh = (j & 1) * P / 2, cx = Math.round((u - sh) / P) * P + sh, d = Math.hypot(u - cx, c - j * dy);
-        if (d < R) { const rg = Math.abs(fr(d / (R / 2.5) + 0.5) - 0.5) * R / 2.5; return st(0.22 - rg) * (d > R * 0.2 ? 1 : 0.6); }
+        if (d < R) { const rg = Math.abs(fr(d / (R / 2.5) + 0.5) - 0.5) * R / 2.5; return st(0.2 - rg) * (d > R * 0.2 ? 1 : 0.7); }
       }
       return 0;
     }
     if (kd === 2) {   // a fine grid, every fourth line a little heavier
-      const g = 1.85, ga = Math.abs(fr(u / g + 0.5) - 0.5) * g, gc = Math.abs(fr(c / g + 0.5) - 0.5) * g;
-      const wa = Math.round(u / g) % 4 ? 0.1 : 0.17, wc = Math.round(c / g) % 4 ? 0.1 : 0.17;
+      const g = 1.8, ga = Math.abs(fr(u / g + 0.5) - 0.5) * g, gc = Math.abs(fr(c / g + 0.5) - 0.5) * g;
+      const wa = Math.round(u / g) % 4 ? 0.09 : 0.16, wc = Math.round(c / g) % 4 ? 0.09 : 0.16;
       return Math.max(st(wa - ga), st(wc - gc));
     }
-    if (kd === 3) {   // rows of small chevrons
-      const P = 2.4, v = c + 1.1 * Math.abs(fr(u / P) - 0.5) * P, rw = Math.floor(v / 2.6), lv = Math.abs(fr(v / 2.6) - 0.5) * 2.6;
-      return st(0.28 - lv) * (hs(Math.floor(u / P) + o, rw + 40) < 0.85 ? 1 : 0);
+    if (kd === 3) {   // little dots on a half-drop lattice
+      const P = 2.9, col = Math.round(u / P);
+      let best = -9;
+      for (let dc = -1; dc <= 1; dc++) { const cc = col + dc, sh = (cc & 1) * 1.25, cy = Math.round((c - sh) / 2.5) * 2.5 + sh; best = Math.max(best, 0.5 - Math.hypot(u - cc * P, c - cy)); }
+      return st(best);
     }
-    // a torn-paper mountain edge: the upper part a paler tone, its ragged ridge rimmed paler still
-    const cb = -0.6 + 2.2 * Math.abs(fr(u / 7.3) - 0.5) + 1.2 * (fbm(u * 0.35 + o, 4.4, 3) - 0.5), dd = cb - c;
-    return st(dd) * 0.38 + st(0.3 - Math.abs(dd)) * 0.5;
+    // gold-foil stars, scattered, each its own size and turn
+    const P = 4.6, col = Math.floor(u / P);
+    let best = -9;
+    for (let dc = -1; dc <= 1; dc++) for (let rr = 0; rr <= 1; rr++) {
+      const cc = col + dc, h1 = hs(cc * 13 + rr * 7 + o, 41), h2 = hs(cc * 5 + rr * 11 + o, 42), h3 = hs(cc * 3 + rr * 17 + o, 43);
+      const x = u - (cc + 0.15 + 0.7 * h1 + rr * 0.5) * P, y = c - ((rr ? 2.2 : -2.2) + (h2 - 0.5) * 1.4), R = 0.8 + 0.4 * h3;
+      const an = Math.atan2(y, x) + h1 * 6.3, rad = R * (0.45 + 0.55 * Math.pow(Math.abs(Math.cos(an * 2.5)), 3));
+      best = Math.max(best, (rad - Math.hypot(x, y)) * 0.7);
+    }
+    return st(best);
   }
   function matWashi(q) {
     const hw = 5.9, n = q.n, kd = q.VR ? q.VR[0] : q.seed % 5, TP = FTAPES[kd];
-    let any = 0;
+    let any = 0, foil = 0;
     // pass 1: where each piece lies, and how much paper is there
     for (let i = 0; i < n; i++) {
       fieldCV[i] = 0;
@@ -1480,16 +1491,19 @@ defSkins((() => {
       const fib = Math.min(1, f1 + f2 * 0.8), grain = vn(a * 3.1 + o, c * 3.1);
       let pa, pr, pg, pb;
       if (te >= 0) {
-        pa = cov * clamp(0.92 + 0.1 * (form - 0.5) + 0.08 * fib, 0.8, 0.98) * (0.8 + 0.2 * sst(0, 0.9, te));
+        pa = cov * clamp(0.86 + 0.12 * (form - 0.5) + 0.1 * fib, 0.74, 0.97) * (0.8 + 0.2 * sst(0, 0.9, te));
         pa += (cov - pa) * 0.6 * air;
         const w = 0.95 + 0.06 * (grain - 0.5) + 0.06 * fib - 0.04 * (form - 0.5) + 0.05 * air;
         // the cut slit edge is compressed by the blade and holds a little more dye: a faint darker hairline
         const wd = w * (1 - 0.2 * sst(0.7, 0.1, hw - Math.abs(c)));
         pr = TP.B[0] * wd; pg = TP.B[1] * wd; pb = TP.B[2] * wd;
-        // the print: pale ink, tone on tone, its laydown a little uneven and thinning where the paper is torn; softened when
-        // seen through a piece above
-        const mw = 0.75 * fieldPrint(kd, a + hs(sd, 5) * 40, c, o, 0.2 + 1.1 * above) * (0.8 + 0.25 * vn(a * 0.9 + o, c * 0.9)) * sst(-0.1, 0.5, te) * (1 - 0.3 * above);
-        if (mw > 0) { pr += (TP.PC[0] * w - pr) * mw; pg += (TP.PC[1] * w - pg) * mw; pb += (TP.PC[2] * w - pb) * mw; }
+        // the print, its laydown a little uneven and thinning where the paper is torn, softened when seen through a piece
+        // above: a fine deeper line ruled just inside each slit edge, then the motif in white ink or gold foil
+        const ink = sst(-0.1, 0.5, te) * (1 - 0.3 * above), sf = 0.2 + 1.1 * above, lay8 = 0.82 + 0.2 * vn(a * 0.9 + o, c * 0.9);
+        const me = c01(0.5 + (0.5 - Math.abs(hw - Math.abs(c) - 0.68)) / sf) * ink * (0.88 + 0.1 * lay8);
+        if (me > 0) { pr += (TP.E[0] * w - pr) * me; pg += (TP.E[1] * w - pg) * me; pb += (TP.E[2] * w - pb) * me; pa += (cov - pa) * 0.6 * me; }
+        const mw = (TP.foil ? 0.95 : 0.8) * fieldPrint(kd, a + hs(sd, 5) * 40, c, o, sf) * lay8 * ink * c01((hw - Math.abs(c) - 1.5) / 0.2 + 0.5);
+        if (mw > 0) { pr += (TP.PC[0] * w - pr) * mw; pg += (TP.PC[1] * w - pg) * mw; pb += (TP.PC[2] * w - pb) * mw; pa += (cov - pa) * 0.6 * mw; if (TP.foil) foil = Math.max(foil, mw * (1 - above)); }
       } else {
         // the torn fringe: loose fibres pulled out past the tear, paler than the sheet and unprinted
         const wisp = Math.pow(1 - Math.abs(2 * vn(c * 2.2 + o, a * 0.45) - 1), 5);
@@ -1504,7 +1518,8 @@ defSkins((() => {
     q.al = c01(A); q.r = r / A; q.g = g / A; q.b = b / A;
     q.h = 0.2 + 0.08 * Math.max(0, lay - 1) + lift + crease;
     if (lift > 0.06) q.lo = q.h - 0.08;
-    q.ks = 0.02; q.sh = 6; q.op = lift > 0.06 ? 0.55 : 0.32;
+    // gold foil is a metal leaf: it catches the window where the matte paper does not
+    q.ks = 0.02 + 0.55 * foil; q.sh = 6 + 34 * foil; q.op = lift > 0.06 ? 0.55 : 0.32;
   }
 
   // =====================================================================================================
