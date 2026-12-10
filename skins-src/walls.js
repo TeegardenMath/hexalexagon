@@ -1148,10 +1148,12 @@ defSkins((() => {
     if (q.pd < LASER_RH + 0.3) pin(q);
   }
 
-  // ---- Lava: lava running down a seam of black rock as a braided network of streams. A main stream wanders along the
-  // band; branches peel off it, fan out downstream and rejoin it round dark islands of rock, or run out as thin fingers.
-  // Each stream is ragged and dull red at its edge, orange in its body, yellow-white in the middle of the thickest; the
-  // colour follows temperature (Planck). The rock is rough and matte, glassy in facets, scorched brown beside the lava.
+  // ---- Lava: lava running down a seam of black rock as a braided network of streams. A main stream meanders back and
+  // forth across the seam; branches fork off it and spread out over the tiles either side, round dark ground, then draw
+  // back in, and thin fingers reach on outward. Each stream is ragged and dull red at its edge, orange in its body,
+  // yellow-white in the middle of the thickest; the colour follows temperature (Planck). The ground is rough, matte black
+  // rock, glassy in facets and scorched brown beside the lava: a band of it always runs along the seam, and it spreads
+  // wherever the lava does.
   // The melt's light ripples downstream: three baked layers whose opacities swing 120° apart sum exactly to a travelling
   // wave (Σ (½+½cos(ωt−2πi/3))(1+cos(φ−2πi/3)) = 3/2 + 3/4·cos(φ−ωt)); φ runs with arc length, so it flows round every bend.
   const LAVA_T0 = 850, LAVA_T1 = 1500, LAVA_LAM = 8, LAVA_RIP = 0.7;
@@ -1173,64 +1175,120 @@ defSkins((() => {
     for (let c = 0; c < 3; c++) LV_E[c] += k * (L[i * 3 + c] * (1 - u) + L[i * 3 + 3 + c] * u);
   }
   const LV_ROCK = [0.021, 0.02, 0.021], LV_OX = [0.05, 0.016, 0.006], LV_MELT = [0.03, 0.015, 0.01];
-  const LAVA_CELL = 30;   // mean length of a reach of the braid, board units (a tile edge is 50)
+  const LAVA_CELL = 48;   // mean length of a reach of the braid, board units (a tile edge is 50)
   const lavaSmax = (a, b, k) => { const h = c01(0.5 + 0.5 * (a - b) / k); return b + (a - b) * h + k * h * (1 - h); };
+  // how far from the seam the lava may spread on each side, as a function of arc length: it fans out from each end of the
+  // run, and from each bend on the bend's inner side (where the run's across-coordinate folds), so it rounds corners cleanly
+  let LV_G = null, LV_GT = 0;
+  const LV_BS = [], LV_BT = [];
+  function lavaCap(q, s, sg) {
+    const G = q.G;
+    if (G !== LV_G || q.tot !== LV_GT) {
+      LV_G = G; LV_GT = q.tot; LV_BS.length = 0; LV_BT.length = 0;
+      let sum = 0; for (let i = 0; i < G.n; i++) sum += G.SL[i];
+      let cum = 0;
+      for (let k = 0; k < G.n; k++) {
+        if (k > 0 || G.closed) {
+          const p = (k + G.n - 1) % G.n, cr = G.UX[p] * G.UY[k] - G.UY[p] * G.UX[k];
+          if (Math.abs(cr) > 0.05) { LV_BS.push(q.tot * cum / sum); LV_BT.push(cr > 0 ? 1 : -1); }
+        }
+        cum += G.SL[k];
+      }
+    }
+    let c = 99;
+    if (!G.closed) for (let k = 0; k < 2; k++) {   // a free end fans out quickly; a junction only once well clear of it
+      const ds = k ? q.tot - s : s;
+      c = Math.min(c, G.ends[k] && G.ends[k].j ? Math.max(1.2, 1.5 * ds - 4) : 1.2 + 0.75 * ds);   // (at a junction: inside its own 120° sector)
+    }
+    for (let i = 0; i < LV_BS.length; i++) {
+      if (LV_BT[i] !== sg) continue;
+      let ds = Math.abs(s - LV_BS[i]);
+      if (G.closed) ds = Math.min(ds, q.tot - ds);
+      c = Math.min(c, 1.2 + 0.75 * ds);
+    }
+    return c;
+  }
+  // everything about a cross-section of the run that depends only on how far along it is (the streams' centres, widths and
+  // margins, the width of the seam's band, how far anything can reach to each side) is worked out once per eighth of a unit
+  // of arc length and kept, so each pixel only measures itself against it
+  const LV_N = 4096, LV_TAG = new Int32Array(LV_N), LV_EPK = new Int32Array(LV_N), LV_R = new Float64Array(LV_N * 24);
+  let LV_EP = 1, LV_KG = null, LV_KT = 0, LV_KS = 0;
+  function lavaRow(q, s, o) {
+    const tot = q.tot, sd = (q.seed % 997) * 0.731, si = q.seed % 241;
+    // which way this run flows, and how far downstream this is; near its ends it settles to one stream down the middle,
+    // so it meets the walls it joins (and its own cap) cleanly
+    const dir = hs(si, 61) < 0.5 ? 1 : -1, sf = dir > 0 ? s : tot - s, me = Math.min(s, tot - s), endT = sst(0.5, 6.5, me);
+    const EN = q.G.ends, endS = q.G.closed ? 1 : sst(...(EN[0] && EN[0].j ? [3, 12] : [2, 11]), s) * sst(...(EN[1] && EN[1].j ? [3, 12] : [2, 11]), tot - s);   // no forking close to an end
+    const capP = lavaCap(q, s, 1), capN = lavaCap(q, s, -1);
+    const capF = (sg, ext) => sst(0.3, 1, (sg > 0 ? capP : capN) / (ext + 1.5));   // how much of an excursion of ext fits here
+    // the streams. The main stream meanders back and forth across the seam but never leaves it. The flow runs in reaches
+    // of uneven length; in most, a branch leaves the main stream at a slant, downstream, and spreads out over the tiles to
+    // one side (now and then one goes the other way too). Most run on, often fork once more, and thin out into tendrils;
+    // some swing back and rejoin it round an island of dark ground. A point's depth into the lava is the smooth union of
+    // its depth into each stream, so where they merge they swell into one wider, hotter stream.
+    const wig = (f, z) => endT * (fbm(sf * f + sd + z, z * 0.37, 2) - 0.5);
+    let ns = 0;
+    const add = (yc, w, m) => { if (w > 0.03 && ns < 6) { LV_R[o + 2 + ns * 3] = yc; LV_R[o + 3 + ns * 3] = w; LV_R[o + 4 + ns++ * 3] = m; } };   // a stream of half-width w, with a margin m of dark ground round it
+    const wm = 2.6 + 1.6 * wig(0.07, 3.3) + 0.5 * wig(0.23, 4.1), ym = 7 * wig(0.03, 7.7) + 1.4 * wig(0.15, 2.9);
+    add(clamp(ym, 0.5 - wm, wm - 0.5), wm, 1.4);
+    const eo = (v) => { const z = c01(v); return z * (2 - z); };   // leaves at a slant and bends round to run alongside
+    const psi = sf / LAVA_CELL + 0.3 * fbm(sf * 0.015 + sd, 1.3, 2), n = Math.floor(psi), u = psi - n, kc = (n * 7 + si * 13) & 1023;
+    const flip = hs(kc, 3) < 0.5 ? -1 : 1;
+    for (let j = 0; j < 2 && endS > 0; j++) {
+      const kb = kc + 131 * j;
+      if (hs(kb, 1) > (j ? 0.3 : 0.85)) continue;
+      const a0 = 0.04 + 0.22 * hs(kb, 2) + 0.15 * j, av = (1 - a0) * LAVA_CELL, t = (u - a0) * LAVA_CELL;
+      if (t <= 0) continue;
+      const sg = j ? -flip : flip, rj = hs(kb, 4) < 0.35, D = (5 + 8 * hs(kb, 3)) * (j ? 0.7 : 1);
+      const Lr = Math.min(2.6 * D + 5, rj ? av * 0.42 : av * 0.6), wb = 1.4 + 0.8 * hs(kb, 7);
+      const pr = eo(t / Lr) * (rj ? eo((av - t) / Lr) : 1);
+      const w = wb * (rj ? sst(av, av - 3, t) : Math.pow(1 - sst(0.6 * Lr, av, t), 0.7));
+      const f = capF(sg, D) * endS, wf = w * sst(0.3, 0.75, f);   // where it cannot spread (near a bend or an end) it thins away
+      const yb = ym + sg * D * pr * f;
+      add(yb, wf, 1.2 * Math.min(1, wf));
+      if (!rj && hs(kb, 5) < 0.3 && t > 0.7 * Lr) {   // its end forks: a second tendril peels off it
+        const s2 = hs(kb, 6) < 0.6 ? sg : -sg, X = Math.min((2.5 + 2.5 * hs(kb, 8)) * f, s2 === sg ? Math.max(0, 13.5 - Math.abs(yb)) : 9), t2 = (t - 0.7 * Lr) / (av - 0.7 * Lr);
+        add(yb + s2 * X * eo(t2 * 1.6), wf * 0.75 * Math.min(1, t2 * 6), 0.8 * Math.min(1, wf));
+      }
+    }
+    LV_R[o] = ns; LV_R[o + 1] = 4.3 + 0.35 * (fbm(sf * 0.12 + sd, 2.1, 2) - 0.5);   // the seam's band
+    // a bound on how far anything here can reach to each side
+    const bd = (cp) => Math.max(9, endS > 0 && cp > 0.6 ? Math.min(13.5, Math.min(13, cp / 0.3 - 1.5) + 7.6) + 6 : 0);
+    LV_R[o + 22] = bd(capP); LV_R[o + 23] = bd(capN);
+  }
   function matLava(q) {
     const d = q.d, s = q.s, tot = q.tot, sd = (q.seed % 997) * 0.731, si = q.seed % 241, x = q.x, y = q.y;
-    // which way this run flows, and how far downstream a point is; near its ends it settles to one stream down the middle,
-    // so it meets the walls it joins (and its own cap) cleanly
-    const dir = hs(si, 61) < 0.5 ? 1 : -1, sf = dir > 0 ? s : tot - s, endT = sst(0.5, 6.5, Math.min(s, tot - s));
-    const free = q.e > -1e8 && !q.jend, ee = free ? Math.max(0, q.e) : 0;
-    // the band of black rock the lava runs in: rough, its edge broken at a small scale but never gapped
-    const hw = 5.5 + 0.35 * (fbm(sf * 0.12 + sd, 2.1, 2) - 0.5) + 0.22 * (fbm(x * 0.9 + sd, y * 0.9, 2) - 0.5);
-    const bandE = hw - hyp(ee, d);
+    if (Math.abs(d) > 18) return;
+    if (q.stub && q.seam > 3) return;   // deep in a neighbour's sector at a junction: that run draws it (and its shading), not this one
+    if (q.G !== LV_KG || tot !== LV_KT || q.seed !== LV_KS) { LV_KG = q.G; LV_KT = tot; LV_KS = q.seed; LV_EP++; }
+    const qs = Math.round(s * 8), sl = qs & (LV_N - 1), o = sl * 24;
+    if (LV_TAG[sl] !== qs || LV_EPK[sl] !== LV_EP) { lavaRow(q, qs / 8, o); LV_TAG[sl] = qs; LV_EPK[sl] = LV_EP; }
+    if (Math.abs(d) > LV_R[o + (d > 0 ? 22 : 23)]) return;
+    const dir = hs(si, 61) < 0.5 ? 1 : -1, sf = dir > 0 ? s : tot - s;
+    const free = q.e > -1e8 && !q.jend, ee = free ? Math.max(0, q.e) : 0, fe = free ? Math.max(0, q.e + 1.7) : 0;
+    const ns = LV_R[o], coreE = LV_R[o + 1] - hyp(ee, d);
+    // the dark ground: a band along the seam that is always there, and a margin round every stream; far from both, nothing
+    let far = 1e9;
+    for (let i = 0; i < ns; i++) far = Math.min(far, hyp(fe, d - LV_R[o + 2 + i * 3]) - LV_R[o + 3 + i * 3] - LV_R[o + 4 + i * 3]);
+    if (far > 2.6 && coreE < -2.6) return;
+    const rag = 0.4 * (fbm(x * 0.8 + sd, y * 0.8, 2) - 0.5) + 0.12 * (vn(x * 2.7, y * 2.7) - 0.5);   // ragged edges
+    let best = -9, rk = -9;
+    for (let i = 0; i < ns; i++) {
+      const w = LV_R[o + 3 + i * 3], r = hyp(fe, d - LV_R[o + 2 + i * 3]), v = w - r + rag * Math.min(1, w * 1.5), g = w + LV_R[o + 4 + i * 3] - r;
+      best = i ? lavaSmax(best, v, 0.45) : v;
+      rk = i ? lavaSmax(rk, g, 2.6) : g;   // margins close to each other run together into dark islands
+    }
+    // its edge ragged
+    const bandE = lavaSmax(coreE, rk, 1.2) + 1.1 * rag;
     if (bandE < -0.5) return;
-    // the streams. The flow runs in reaches of uneven length. In each, side strands peel off the main stream (quickly, at
-    // different places), wander across the band round dark islands of rock, thinner and cooler than it, and draw slowly back
-    // in; now and then a thin finger leaves a strand and fans out toward the edge, downstream. A point's depth into the
-    // lava is the smooth union of its depth into each strand, so where strands merge they swell into a wider, hotter stream.
-    const lim = hw - 0.95, fe = free ? Math.max(0, q.e + 1.7) : 0;
-    const wig = (f, o) => endT * (fbm(sf * f + sd + o, o * 0.37, 2) - 0.5);
-    const ym = 2.4 * wig(0.03, 7.7) + 0.5 * wig(0.16, 2.9), wm = 2.2 + 1.6 * wig(0.07, 3.3) + 0.5 * wig(0.23, 4.1);
-    const rag = 0.5 * (fbm(x * 0.8 + sd, y * 0.8, 2) - 0.5) + 0.14 * (vn(x * 2.7, y * 2.7) - 0.5);   // ragged edges
-    let best = -9;
-    const add = (yc, w) => {
-      if (w <= 0.03) return;
-      const yy = clamp(yc, -lim + w, lim - w), v = w - hyp(fe, d - yy) + rag * Math.min(1, w * 1.5);
-      best = best < -8 ? v : lavaSmax(best, v, 0.45);
-    };
-    const psi = sf / LAVA_CELL + 0.4 * fbm(sf * 0.02 + sd, 1.3, 2), n = Math.floor(psi), u = psi - n, kc = (n * 7 + si * 13) & 1023;
-    const ns = hs(kc, 1) < 0.12 ? 0 : hs(kc, 2) < 0.55 ? 1 : 2;   // side strands in this reach
-    const flip = hs(kc, 3) < 0.5 ? -1 : 1, yo = [ym, ym], wo = [0, 0];
-    let em = 0;
-    for (let j = 0; j < ns; j++) {
-      const kj = kc + 31 * j, a0 = 0.35 * hs(kj, 4) * j, a1 = 1 - 0.3 * hs(kj, 5) * (1 - j), t = (u - a0) / (a1 - a0);
-      if (t <= 0 || t >= 1) continue;
-      const e = Math.sin(Math.PI * Math.pow(t, 0.5)) * endT, sg = j ? -flip : flip;
-      if (!j) em = e;
-      const w = wm * (0.5 + 0.3 * hs(kj, 6)) * (0.85 + 0.6 * wig(0.11, 9 + j)) * Math.min(1, e * 4);
-      const yc = ym + sg * e * (0.75 + 0.25 * hs(kj, 7) + 0.5 * wig(0.09, 5 + j)) * (lim - w - sg * ym) + 0.9 * e * wig(0.21, 13 + j);
-      add(yc, w); yo[j] = yc; wo[j] = w;
-    }
-    // the main stream gives way to the first side strand, so an island of rock opens between them
-    const wM = wm * (1 - 0.35 * em), yM = ym - flip * em * (0.35 + 0.3 * hs(kc, 8)) * (lim - wM + flip * ym);
-    add(yM, wM);
-    // fingers: two chances per reach, each off a side strand, reaching downstream toward the rim and thinning to nothing
-    for (let j = 0; j < 2; j++) {
-      const kf = kc + 97 * (j + 1);
-      if (hs(kf, 1) > 0.5 || wo[j] <= 0.03) continue;
-      const u0 = 0.15 + 0.45 * hs(kf, 2), t = (u - u0) / (0.15 + 0.2 * hs(kf, 3));
-      if (t <= 0 || t >= 1) continue;
-      const sg = Math.sign(yo[j] - ym) || 1, D = Math.max(0, lim - Math.abs(yo[j]));
-      add(yo[j] + sg * D * Math.pow(t, 1.4), (0.3 + 0.2 * hs(kf, 4)) * Math.pow(1 - t, 0.7) * endT);
-    }
     LV_E[0] = LV_E[1] = LV_E[2] = 0;
     q.u = 0; q.v = 0;
-    // the rock: rough at two scales, a little lower and scorched brown where the lava has run past it
+    // the rock: rough at two scales, standing up along the seam and lying low where the lava has spread, scorched brown
+    // beside the lava
     const n1 = fbm(x * 0.65 + sd, y * 0.65, 3), n2 = vn(x * 2.4 + 3, y * 2.4);
-    const near = sst(-1.4, 0, best);
-    let h = (1.55 + 0.55 * n1 + 0.14 * (n2 - 0.5)) * Math.sqrt(c01(bandE / 1.3)) + 0.25;
-    h = h * (1 - 0.45 * near) + 1.0 * 0.45 * near;
+    const near = sst(-1.4, 0, best), hr = 0.7 + 1.05 * sst(-1, 2.5, coreE);
+    let h = (hr + 0.5 * n1 + 0.14 * (n2 - 0.5)) * Math.sqrt(c01(bandE / 1.3)) + 0.2;
+    h = h * (1 - 0.4 * near) + 0.4 * near * 0.85 * hr;
     const g = 0.6 + 0.9 * fbm(x * 0.4 + sd + 7, y * 0.4, 2), ox = near * near * 0.8;
     let cr = (LV_ROCK[0] + LV_OX[0] * ox) * g, cg = (LV_ROCK[1] + LV_OX[1] * ox) * g, cb = (LV_ROCK[2] + LV_OX[2] * ox) * g;
     let ks = 0.1, sh = 22;
@@ -1241,13 +1299,13 @@ defSkins((() => {
     // the melt: dull red at its ragged edge, orange, then yellow-white in the middle of the thickest streams
     const a = sst(-0.1, 0.14, best);
     if (a > 0) {
-      const core = c01((best - 0.3) / 1.4), body = c01(best / 0.32), sw = fbm(sf * 0.22 + sd + 5, d * 0.9, 2);
-      const T = 960 + 150 * body + 340 * core - 110 * sst(0.45, 0.8, sw) * (1 - core);
+      const core = c01((best - 0.6) / 1.6), body = c01(best / 0.45), sw = fbm(sf * 0.22 + sd + 5, d * 0.9, 2);
+      const T = 990 + 210 * body + 300 * core - 110 * sst(0.45, 0.8, sw) * (1 - core);
       lavaGlow(T, a);
-      h = h * (1 - a) + (1.05 + 0.12 * core + 0.03 * (sw - 0.5)) * a;
+      h = h * (1 - a) + (0.8 * hr + 0.2 + 0.12 * core + 0.03 * (sw - 0.5)) * a;
       cr = cr * (1 - a) + LV_MELT[0] * a; cg = cg * (1 - a) + LV_MELT[1] * a; cb = cb * (1 - a) + LV_MELT[2] * a;
       ks = ks * (1 - a) + 0.12 * a; sh = a > 0.5 ? 60 : sh;
-      q.u = TAU * (sf / LAVA_LAM + 1.1 * fbm(sf * 0.05 + sd, 0.3 * d, 2)); q.v = LAVA_RIP * a * (0.3 + 0.7 * body);
+      q.u = TAU * (sf / LAVA_LAM + 1.1 * fbm(sf * 0.05 + sd, 0.3 * d, 2)); q.v = LAVA_RIP * a * (0.3 + 0.7 * body) * sst(9, 6.5, Math.abs(d));   // (the ripple runs down the seam's streams, not out along the branches)
     }
     q.h = h; q.al = aa(bandE, q.k * 1.8); q.r = cr; q.g = cg; q.b = cb; q.ks = ks; q.sh = sh;
     q.er = LV_E[0]; q.eg = LV_E[1]; q.eb = LV_E[2];
@@ -1516,7 +1574,7 @@ defSkins((() => {
     ice: { mat: matIce, prep: icePrep, mode: 'round', rho: 4, reach: 9.8, hmax: 2.6, sha: 0.65, aoa: 1.0 },
     gold: { mat: matGold, mode: 'mitre', reach: 6.6, hmax: 4.9, metal: goldMetal, sha: 0.62, rechain: true },
     laser: { mat: matThread, shade: laserLight, mode: 'mitre', posts: 1, postR: 4.9, reach: 3.9, hmax: 15.6, part: false, sha: 0.65, pen: 0.4 },
-    lava: { mat: matLava, mode: 'round', rho: 7, reach: 6.4, hmax: 2.9, emissive: true, glow: 8, layers: lavaLayers, anim: lavaAnim },
+    lava: { mat: matLava, mode: 'round', rho: 7, reach: 16, hmax: 2.9, emissive: true, glow: 6, layers: lavaLayers, anim: lavaAnim },
     velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 6.0, reach: 4.4, hmax: 13.2, sha: 0.6 },
     field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 1.6, part: false, sha: 0.75, vary: 5 },
   };
