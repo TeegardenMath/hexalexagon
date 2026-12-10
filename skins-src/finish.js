@@ -528,17 +528,43 @@ defSkins((() => {
   // skylight as a glare with a crisp, wandering edge (the vinyl is never laid quite flat, and the laminate has a fine
   // orange peel), the cut edge rolled over into a hairline of light on the window side and a dark contact line on the
   // other, no shadow where it is stuck. Some have a corner starting to lift (a curl that catches the window as a streak,
-  // shades the vinyl under it and throws a soft shadow) or a little air trapped under the film. Picked: peeled off and
+  // shades the vinyl under it and throws a soft shadow); trapped air is laid over each tile (stickerBubbles). Picked: peeled off and
   // held up, printed the other way about: white face, coloured border, bowed a little.
+  // trapped air: one small lit dome baked once and laid over each tile at spots hashed from the tile, 0 to 2 of them,
+  // their sizes running from a pinhead to a few millimetres (so no two stickers share a bubble)
+  const STK_CK = [-1, -1, 3, 2];                    // each variant's lifting corner (none, none, bottom, lower right)
+  let STKB = null;
+  function stickerBubble() {
+    if (STKB) return STKB;
+    if (!ENC) encInit();
+    const R = 4, K = 6, n = 2 * R * K, out = new ImageData(n, n), px = out.data, c = n / 2;
+    for (let y = 0, j = 0; y < n; y++) for (let x = 0; x < n; x++, j += 4) {
+      const u = (x + 0.5 - c) / K, v = (y + 0.5 - c) / K, q = (u * u + v * v) / (R * R); if (q >= 1) continue;
+      const gr = -4 * 0.7 * (1 - q) / (R * R), gx = gr * u, gy = gr * v, l = Math.hypot(gx, gy, 1), nx = -gx / l, ny = -gy / l, nz = 1 / l;
+      const dl = (nx * LV[0] + ny * LV[1] + nz * LV[2]) / LV[2] - 1, nh = nx * HV[0] + ny * HV[1] + nz * HV[2], gl = ss(0.955, 0.99, nh);
+      const a = sat(Math.abs(dl) * 0.95 + gl * 0.8), wv = dl > 0 || gl > 0.2 ? 255 : 0;   // lit side lighter, far side in shade, a pin glint
+      px[j] = px[j + 1] = px[j + 2] = wv; px[j + 3] = Math.round(a * 255 * ss(1, 0.8, q));
+    }
+    return (STKB = bmpURL(out));
+  }
+  function stickerBubbles(g, t, H, st) {
+    const r = rng(hs('stb', t.i, Math.round(t.x), Math.round(t.y))), nb = [0, 0, 1, 1, 1, 2][(r() * 6) | 0]; if (!nb) return;
+    const ck = st ? -1 : STK_CK[VAR('sticker', t)], cd = ck < 0 ? null : CORN[ck], got = [];
+    for (let tries = 0; got.length < nb && tries < 14; tries++) {
+      const a = r() * 6.2832, rr = 23 + r() * 14, x = Math.cos(a) * rr, y = Math.sin(a) * rr, R = 1.5 + r() * r() * 2.8;
+      if ((Math.abs(x) < 18 && y > 4) || sdR(x, y, AP + 1.2, 6) > -(R + 1.2) || (cd && x * cd[0] + y * cd[1] > 30) || got.some((b) => Math.hypot(x - b[0], y - b[1]) < b[2] + R + 3)) continue;   // clear of the count, the cut, a lifting flap, each other
+      got.push([x, y, R]);
+      const s = st ? LIFT.sc : 1, cx = t.x + (st ? LIFT.ox : 0) + x * s, cy = t.y + (st ? LIFT.oy : 0) + y * s, rs = R * s;
+      g.append(H.mk('image', { href: stickerBubble(), x: f2(cx - rs), y: f2(cy - rs), width: f2(2 * rs), height: f2(2 * rs), preserveAspectRatio: 'none' }));
+    }
+  }
   U.sticker = {
     V: 4, mul: false, other: () => linOf('#f7f8f5'),
     model(m, st, v) {
       const { K, w } = m, kk = K * (st ? LIFT.sc : 1), n = m.A.length, nW = vnoise(701 + v), nO = vnoise(719 + v), r = rng(733 + v * 17);
       const AC = AP + 1.2, RC = 6, BD = 3.7, HC = 150, tanE = LV[2] / Math.hypot(LV[0], LV[1]);
       // the lifting corner: past a straight peel line the vinyl bends up on an arc of radius CR (resting variants 2, 3)
-      const ck = st ? -1 : [-1, -1, 3, 2][v], cd = ck < 0 ? null : CORN[ck], PL = 35.5 + r() * 1.5, CR = 16.5 + r() * 2, tx = (r() - 0.5) * 0.03, ty = (r() - 0.5) * 0.03;
-      // trapped air: a low dome under the film, clear of the letter and the count
-      const ba = [-2.5, -0.65, 0.35, 2.8][(r() * 4) | 0] + (r() - 0.5) * 0.4, br = 28 + r() * 4, B0 = v === 1 ? [Math.cos(ba) * br, Math.sin(ba) * br, 3.2 + r() * 0.8] : null;
+      const ck = st ? -1 : STK_CK[v], cd = ck < 0 ? null : CORN[ck], PL = 35 + r() * 2, CR = 16 + r() * 3, tx = (r() - 0.5) * 0.03, ty = (r() - 0.5) * 0.03;
       const ED = new Float32Array(n);
       pix(m, (x, y, i, bx, by) => {
         let ux = bx, uy = by, hh = 0.14;
@@ -549,7 +575,6 @@ defSkins((() => {
         m.M[i] = st ? 1 - print : print;
         if (st) { const u = bx * 0.94 + by * 0.34; hh += 2.2 * (u / 46) ** 2 + 1.2 * ss(30, 50, by); }   // held up: bowed, the bottom corner sagging back
         hh += 0.12 * (nW(bx / 15, by / 15) - 0.5) + 0.025 * (nW(bx / 6 + 31, by / 6 + 7) - 0.5) + 0.0012 * (nO(bx * 1.2, by * 1.2) - 0.5);   // laid by hand, never quite flat; orange peel
-        if (B0) { const q = ((bx - B0[0]) ** 2 + (by - B0[1]) ** 2) / (B0[2] * B0[2]); if (q < 1) hh += 0.32 * (1 - q) ** 2; }
         m.Hg[i] = hh; ED[i] = d;
       });
       const { NX, NY, NZ } = normals(m), Hg = m.Hg;
@@ -1085,6 +1110,7 @@ defSkins((() => {
     if (!(id in stats.first)) { stats.first[id] = 0; stats.open = id; setTimeout(() => { stats.open = null; }, 0); }   // the first board drawn in an item: what it cost
     const im = H.mk('image', { href: sprite(id, st, v, fill), x: f2(t.x + X0), y: f2(t.y + Y0), width: BW, height: BH, preserveAspectRatio: 'none' });
     g.append(im);
+    if (id === 'sticker') stickerBubbles(g, t, H, st);
     if (stats.open === id) stats.first[id] += performance.now() - t0;
     if (st) {
       t.bg = id === 'wire' ? hexOf(linOf(PAPER)) : CREAM;
@@ -1108,8 +1134,8 @@ defSkins((() => {
 
   // ---------- the used-up slot: what the tile leaves behind, baked once (colour-free), for dark and light trays ----------
   const lightTray = () => { const tr = document.querySelector('.tray'); return !!(tr && tr.classList.contains('lighttray')); };
-  function goneImage(id, lt) {
-    const key = id + lt; let u = GONE.get(key); if (u) return u;
+  function goneImage(id, lt, gv = 0) {
+    const key = id + lt + gv; let u = GONE.get(key); if (u) return u;
     const K = 2, w = Math.round(BW * K), h = Math.round(BH * K), out = new ImageData(w, h), px = out.data, n1 = vnoise(1301), n2 = vnoise(1307), r = rng(1311);
     const put = (j, rgb, a) => { if (a <= 0.003) return; a = Math.min(1, a); const oa = px[j + 3] / 255, na = a + oa * (1 - a); for (let c = 0; c < 3; c++) px[j + c] = (rgb[c] * a + px[j + c] * oa * (1 - a)) / na; px[j + 3] = na * 255; };
     // how deep a dent the tile left in the tray (heavy tiles press in; paper barely)
@@ -1117,6 +1143,9 @@ defSkins((() => {
     const deep = { pillow: 0.7, bevel: 1, glazed: 0.6, wire: 0.35, sticker: 0.25, stamp: 0.35, gem: 0.35, wood: 0.85 }[id];
     // a few loose bits: lint threads (pillow), sawdust (wood)
     const bits = Array.from({ length: id === 'pillow' ? 3 : 6 }, () => { const a = r() * 6.28, q = 8 + r() * 28; return { x: Math.cos(a) * q, y: Math.sin(a) * q, a: r() * 6.28, l: id === 'pillow' ? 2.5 + r() * 2.5 : 0.6 + r() * 1, c: id === 'pillow' ? (r() - 0.5) * 0.6 : 0 }; });
+    // sticker: which way this one was peeled (from a corner across), its patches, its lint
+    const SP = id === 'sticker' ? CORN[[4, 0, 5][gv]].map((c) => -c) : null, nS = vnoise(1331 + gv), nP = vnoise(1339 + gv * 5), rf = rng(1347 + gv * 13);
+    const fib = id === 'sticker' ? Array.from({ length: 2 + gv % 2 }, () => { const a = rf() * 6.28, q = 10 + rf() * 22, an = rf() * 6.28; return { x: Math.cos(a) * q, y: Math.sin(a) * q, c: Math.cos(an), s: Math.sin(an), l: 1.6 + rf() * 2.4, k: (rf() - 0.5) * 0.25 }; }) : [];
     for (let py = 0, j = 0; py < h; py++) for (let qx = 0; qx < w; qx++, j += 4) {
       const x = X0 + (qx + 0.5) / K, y = Y0 + (py + 0.5) / K, sd = sdR(x, y, AP, id === 'bevel' ? 1.4 : 4), d = -sd;
       if (d < -2.5) continue;
@@ -1143,16 +1172,22 @@ defSkins((() => {
         }
         continue;
       }
-      if (id === 'sticker') {   // peeled off: no dent, a film of adhesive in its shape: tacky and faintly glossy, a bead
-        // where the glue stops, its sheen towards the window, grey with lint and dust; a scrap of white vinyl where it tore
-        const ds = -sdR(x, y, AP + 1.2, 6), gin = sat(0.5 + ds * K); if (gin <= 0) continue;
-        const patch = 0.6 + 0.4 * ss(0.3, 0.7, fbm(n2, x / 6, y / 6, 2)), bead = Math.exp(-(((ds - 0.5) / 0.55) ** 2)), sheen = ss(-5, 30, -(x * LH[0] + y * LH[1]));
-        put(j, lt ? [118, 108, 84] : [178, 180, 176], gin * patch * (lt ? 0.1 : 0.085));
-        put(j, lt ? [80, 72, 58] : [215, 216, 210], bead * (lt ? 0.2 : 0.16) * (0.75 + 0.25 * k));
-        put(j, [255, 255, 255], gin * patch * sheen * (lt ? 0.14 : 0.07));
-        if (ph(Math.round(x * 1.2), Math.round(y * 1.2), 1321) > 0.9985) put(j, lt ? [96, 90, 82] : [196, 192, 184], gin * 0.4);   // dust caught in it
-        const cx = x - CORN[4][0] * 46, cy = y - CORN[4][1] * 46, tear = ss(0.56, 0.6, fbm(n1, x / 2.2, y / 2.2, 3) + 0.62 - Math.hypot(cx, cy) / 7) * (1 - ss(1.2, 2.6, ds));
-        put(j, [240, 241, 236], gin * tear * 0.9);
+      if (id === 'sticker') {   // peeled off: the adhesive split, and part stayed: a sticky grey ghost in the sticker's shape,
+        // its outer edge the crisp cut line, patchy where the glue let go, its fringes drawn out in strings along the way it
+        // was peeled, faint stick-slip bands across that, the strings catching the light; dust banked against the old edge,
+        // the footprint fresher than the aged tray round it, a few lint fibres caught in the tack
+        const ds = -sdR(x, y, AP + 1.2, 6); if (ds < -2) continue;
+        const gin = sat(0.5 + ds * K), al = x * SP[0] + y * SP[1], ac = x * -SP[1] + y * SP[0];
+        put(j, lt ? [74, 66, 52] : [190, 192, 196], Math.exp(-(((ds + 0.55) / 0.5) ** 2)) * (0.45 + 0.55 * n2(x / 3 + 40, y / 3)) * (lt ? 0.2 : 0.13));   // dust along the edge
+        if (gin <= 0) continue;
+        put(j, lt ? [255, 255, 252] : [10, 12, 18], gin * (lt ? 0.16 : 0.045));   // the protected footprint
+        const str = nS(al / 7, ac / 1.3), cf = ss(0.36, 0.5, fbm(nP, x / 17 + gv * 7, y / 17, 2) + 0.12 * Math.exp(-ds / 4) + 0.1 * (str - 0.5)), cov = cf * gin, fr = 4 * cf * (1 - cf);   // fr: the torn fringe
+        if (cov > 0) {
+          const band = 0.88 + 0.12 * Math.sin(al * 1.1 + 3 * nP(al / 8, ac / 8)), lum = ss(0.58, 0.72, nS(al / 10 + 9, ac / 0.7)) * fr * ss(-25, 25, -(x * LH[0] + y * LH[1]));
+          put(j, lt ? [128, 118, 98] : [158, 161, 166], cov * band * (1 - 0.3 * fr * str) * (lt ? 0.12 : 0.11));
+          put(j, [255, 255, 255], gin * lum * (lt ? 0.45 : 0.22));
+        }
+        for (const f of fib) { const dx = x - f.x, dy = y - f.y, a2 = dx * f.c + dy * f.s, pe = -dx * f.s + dy * f.c - f.k * a2 * a2; if (Math.abs(a2) < f.l && Math.abs(pe) < 0.7) put(j, lt ? [92, 88, 84] : [205, 203, 198], sat((0.32 - Math.abs(pe)) * K + 0.5) * (1 - ss(f.l - 0.8, f.l, Math.abs(a2))) * 0.75); }
         continue;
       }
       if (k > 0) put(j, [0, 0, 0], 0.6 * k * wall * deep * (lt ? 0.5 : 0.8));
@@ -1184,7 +1219,7 @@ defSkins((() => {
   const item = (id) => ({
     finish: {
       tile(g, t, H) { draw(id, g, t, H); },
-      gone(g, t, H) { g.append(H.mk('image', { href: goneImage(id, lightTray()), x: f2(t.x + X0), y: f2(t.y + Y0), width: BW, height: BH, preserveAspectRatio: 'none' })); },
+      gone(g, t, H) { g.append(H.mk('image', { href: goneImage(id, lightTray(), id === 'sticker' ? hs('stg', t.i, Math.round(t.x), Math.round(t.y)) % 3 : 0), x: f2(t.x + X0), y: f2(t.y + Y0), width: BW, height: BH, preserveAspectRatio: 'none' })); },
       ink(t, H) { return ink(id, t, H); },
     },
     preview: (H) => preview(id, H),
