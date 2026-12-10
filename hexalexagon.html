@@ -34,6 +34,8 @@ button.primary:hover{opacity:.9}
 .wordbar{height:56px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:var(--panel);border:1px solid var(--line);font:600 26px Fredoka,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;overflow:hidden;white-space:nowrap}
 .wordbar .msg{font:500 15px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;color:var(--mute)}
 .wordbar .msg.good{color:var(--ok);font-weight:600}.wordbar .msg.bad{color:var(--acc);font-weight:600}.wordbar .msg.bonus{color:#b77a12;font-weight:600}
+.speclabel{display:none;position:absolute;left:50%;bottom:8px;transform:translateX(-50%);padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1.4 Inter,system-ui,sans-serif;letter-spacing:.02em;pointer-events:none;z-index:3}
+body.styling .speclabel{display:block}body.styling #board{pointer-events:none}
 .tray{position:relative;background:radial-gradient(120% 90% at 30% 20%,var(--tray2),var(--tray));border-radius:22px;padding:14px;box-shadow:inset 0 2px 0 rgba(255,255,255,.06),inset 0 -3px 0 rgba(0,0,0,.25)}
 #board{display:block;width:100%;height:auto;max-height:74vh;touch-action:none;user-select:none;-webkit-user-select:none}
 .tile{cursor:pointer}
@@ -297,6 +299,7 @@ body.gsp-open{overflow:hidden}
         <button class="rotbtn" id="rotL" aria-label="Rotate board left" title="Rotate left ( [ )"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
         <button class="rotbtn" id="rotR" aria-label="Rotate board right" title="Rotate right ( ] )"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button>
         <svg id="board" viewBox="0 0 100 100" aria-label="Letter board"></svg>
+        <div class="speclabel" aria-hidden="true">Sample board</div>
         <div class="loading" id="loading">Loading dictionary…</div>
       </div>
       <div class="actions">
@@ -13666,20 +13669,26 @@ document.getElementById('stNext').addEventListener('click', (e) => {
   else if (t.id === 'gPull') { if (!Splash.open(1)) crank(1); } else if (t.id === 'gPull10') { if (!Splash.open(10)) crank(10); }
   else if (t.classList.contains('gwear')) { if (peekLook) { peekLook = null; clearTimeout(peekT); applyLook(); } setLook(t.dataset.k, t.dataset.id, 'wear'); }
 });
-function openStyle() { if (mdOpen) closeModes(); for (const it of STYLE.find((g) => g.k === 'font').items) if (it.mix) RANSOM.forEach(needFont); else needFont(it.fam); stOpen = true; stPanel.hidden = false; document.body.classList.add('styling'); renderStyle(); Splash.warm(); fire({ type: 'stylePanel' }); document.getElementById('stClose').focus(); }
-function closeStyle() { stOpen = false; gRes = gOut = null; stPanel.hidden = true; document.body.classList.remove('styling'); if (peekLook) { peekLook = null; applyLook(); } document.getElementById('styleBtn').focus(); }
+function openStyle() { if (mdOpen) closeModes(); for (const it of STYLE.find((g) => g.k === 'font').items) if (it.mix) RANSOM.forEach(needFont); else needFont(it.fam); stOpen = true; stPanel.hidden = false; document.body.classList.add('styling'); if (P) drawBoard(); renderStyle(); if (matchMedia('(max-width:820px)').matches) { const tb = document.querySelector('.tray').getBoundingClientRect(); if (tb.top < 0 || tb.bottom > stPanel.getBoundingClientRect().top) scrollTo({ top: scrollY + tb.top - 8, behavior: 'smooth' }); } /* phone: lift the sample board clear of the panel */ Splash.warm(); fire({ type: 'stylePanel' }); document.getElementById('stClose').focus(); }
+function closeStyle() { stOpen = false; gRes = gOut = null; stPanel.hidden = true; document.body.classList.remove('styling'); if (peekLook) { peekLook = null; applyLook(); } else if (P) drawBoard(); document.getElementById('styleBtn').focus(); }
 document.getElementById('styleBtn').onclick = () => (stOpen ? closeStyle() : openStyle());
 document.getElementById('stClose').onclick = closeStyle;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stOpen && !AE.isOpen()) closeStyle(); });
+// show a celebration when one is picked or tried on: never while one is still going, and not again for a few seconds after
+let demoAt = -1e9;
+function demoParty(delay) {
+  const now = performance.now(); if (now - demoAt < 6000) return false;
+  demoAt = now; setTimeout(() => celebrate('peek'), delay || 0); return true;
+}
 stBody.addEventListener('click', (e) => {
   const b = e.target.closest('.stitem'); if (!b) return;
   const it = SBY[b.dataset.k][b.dataset.id];
-  if (isOpenItem(it)) { if (peekLook) { peekLook = null; clearTimeout(peekT); applyLook(); renderStyle(); } setLook(it.k, it.id, 'pick'); return; }   // end any preview first: if this is already worn, setLook changes nothing
+  if (isOpenItem(it)) { if (peekLook) { peekLook = null; clearTimeout(peekT); applyLook(); renderStyle(); } setLook(it.k, it.id, 'pick'); if ((it.k === 'party' && it.id !== 'quiet') || it.whole) demoParty(it.med ? 120 : 0); return; }   // end any preview first: if this is already worn, setLook changes nothing
   fire({ type: 'styleLocked', k: it.k, id: it.id, secret: !!it.ach });
   if (it.ach) { say('That one is unlocked by a secret achievement'); return; }
   clearTimeout(peekT); peekLook = Object.assign({}, look, it.whole ? Object.fromEntries(MCATS.map((c) => [c, mid(it.med)])) : { [it.k]: it.id }); applyLook();
   say(`Trying on ${it.name}: a ${RAR[rarOf(it)].name.toLowerCase()} capsule`);
-  if (it.k === 'party' || it.whole) setTimeout(() => celebrate('peek'), it.med ? 120 : 0);
+  if (it.k === 'party' || it.whole) demoParty(it.med ? 120 : 0);
   peekT = setTimeout(() => { peekLook = null; applyLook(); }, it.med ? 4200 : 2600);
 });
 document.getElementById('stRand').onclick = () => randomLook('random');
@@ -14569,7 +14578,40 @@ function drawTile(g, i) {
   else letterMark(g, x, y, i, P.letters[i], t.tc);
   if (CM) { if (!t.blind) CM.counts.count(g, t, H); } else countMarks(g, x, y, n, t.tc);
 }
-function drawBoard() {
+/* ---------- the sample board: while the Style panel is open the board shows a fixed specimen instead of your puzzle,
+   with every count colour, used-up tiles, a bent wall and a lone one, and DEMO being traced, so any style can be judged.
+   Your puzzle is untouched: its state is swapped out only for the length of a redraw, and its own redraws wait. */
+let specNow = false, SPEC = null;
+const specOn = () => stOpen && !!P;
+function specState() {
+  if (SPEC && SPEC.lay === LAYOUT && SPEC.nc === NC) return SPEC;
+  const ro = CELLS.map((_, i) => i).sort((a, b) => CEN[a][1] - CEN[b][1] || CEN[a][0] - CEN[b][0]);   // reading order
+  const path = [ro[0]];   // DEMO from the top-left, along the row where it can, then down
+  while (path.length < 4) {
+    const c = path[path.length - 1], nb = NBR[c].filter((n) => !path.includes(n)).sort((a, b) => Math.abs(CEN[a][1] - CEN[c][1]) - Math.abs(CEN[b][1] - CEN[c][1]) || CEN[b][0] - CEN[a][0]);
+    if (!nb.length) break; path.push(nb[0]);
+  }
+  const FILL = 'stylehexagonwordpuzlcrafinkbtvq', letters = [], rem = new Array(NC).fill(0), SEQ = [4, 9, 2, 6, 1, 8, 3, 7, 5];
+  ro.forEach((c, k) => { letters[c] = FILL[(k * 7) % FILL.length]; rem[c] = SEQ[k % SEQ.length]; });
+  path.forEach((c, k) => (letters[c] = 'demo'[k]));
+  const gone = [ro[NC - 1], ro[Math.floor(NC * 0.62)]].filter((c) => !path.includes(c)); for (const c of gone) rem[c] = 0;
+  const live = (c) => rem[c] > 0, onPath = (a, b) => path.some((c, k) => k && ((path[k - 1] === a && c === b) || (path[k - 1] === b && c === a)));
+  const walls = new Set(), mid = ro[Math.floor(NC / 2)], around = NBR[mid].filter((n) => live(n) && !onPath(mid, n)).slice(0, 3);
+  for (const n of around) walls.add(EID[mid][n]);   // a wall bent round one tile, so joins show
+  const lone = EDGES.findIndex(([a, b], e) => live(a) && live(b) && !walls.has(e) && !onPath(a, b) && a !== mid && b !== mid && (CEN[a][1] + CEN[b][1]) / 2 > CEN[mid][1] + 1);
+  if (lone >= 0) walls.add(lone);
+  const targets = EDGES.map(([a, b], e) => (walls.has(e) ? null : { w: '\u0000' + e, path: [a, b] })).filter(Boolean);   // stand-ins that keep every other edge open
+  return (SPEC = { lay: LAYOUT, nc: NC, letters, rem, path, targets });
+}
+function drawSpecimen() {
+  const S0 = { P, rem, sel, found, pz, solved, hintWord, hintN, shownWalls, order }, sp = specState();
+  P = Object.assign({}, S0.P, { letters: sp.letters, targets: sp.targets, walls: [] }); rem = sp.rem.slice(); sel = sp.path.slice();
+  found = new Set(); pz = { rules: [], fog: null }; solved = false; hintWord = null; hintN = 0; shownWalls = null; order = [];
+  specNow = true;
+  try { drawBoardNow(); } finally { specNow = false; ({ P, rem, sel, found, pz, solved, hintWord, hintN, shownWalls, order } = S0); openSet = remainingEdges(); }
+}
+function drawBoard() { if (specOn() && !specNow) { drawSpecimen(); return; } drawBoardNow(); }
+function drawBoardNow() {
   openSet = remainingEdges();
   svg.innerHTML = ''; tileEls = [];
   const under = mk('g', { class: 'munder' }), gone = mk('g', {}), tiles = mk('g', {}), halos = mk('g', {}), walls = mk('g', {});
@@ -14605,14 +14647,15 @@ function drawArt() {
 }
 function trail(path, cls) { if (cls === 'cur' && pm('trail')) { const g = mk('g', { class: 'mtrail cur' }); pm('trail').trail.trail(g, path.map((c) => CEN[c].slice()), medH(), { cells: path.slice() }); trailG.append(g); return g; } if (cls === 'cur' && cur('trail').seg) { const g = segTrail(path, cls); trailG.append(g); return g; } const el = mk('polyline', { points: path.map((c) => CEN[c].join(',')).join(' '), class: 'trail ' + cls }); trailG.append(el); if (cls.startsWith('flash')) setTimeout(() => el.remove(), cls === 'flash-bad' ? 800 : 1000); return el; }
 function renderSel() {
-  if (!trailG) return;
+  if (!trailG || (specOn() && !specNow)) return;
   trailG.querySelectorAll('.cur').forEach((e) => e.remove());
   const redraw = P && medTiles();
   tileEls.forEach((g, i) => { if (!g) return; const on = sel.includes(i); if (g.classList.contains('sel') === on) return; g.classList.toggle('sel', on); if (redraw) { g.replaceChildren(); drawTile(g, i); } });
   if (sel.length > 1) trail(sel, 'cur');
-  if (sel.length) { clearTimeout(msgTimer); $('wordbar').textContent = fogText(sel); }
+  if (sel.length && !specNow) { clearTimeout(msgTimer); $('wordbar').textContent = fogText(sel); }
 }
 function renderHint() {
+  if (specOn() && !specNow) return;
   hintG.innerHTML = '';
   const t = hintWord && !found.has(hintWord) && P.targets.find((x) => x.w === hintWord);
   if (!t || hintN < 1) return;
@@ -14768,7 +14811,7 @@ function pathFor(word, prefix, thru) {
   return null;
 }
 document.addEventListener('keydown', (ev) => {
-  if (!P || solved || ev.metaKey || ev.ctrlKey || ev.altKey || AE.isOpen()) return;
+  if (!P || solved || stOpen || ev.metaKey || ev.ctrlKey || ev.altKey || AE.isOpen()) return;
   if (ev.target.closest && ev.target.closest('input,textarea,summary')) return;
   const k = ev.key;
   if (/^[a-zA-Z]$/.test(k)) {
