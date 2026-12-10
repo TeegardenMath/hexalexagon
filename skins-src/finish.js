@@ -1332,9 +1332,7 @@ defSkins((() => {
     const put = (j, rgb, a) => { if (a <= 0.003) return; a = Math.min(1, a); const oa = px[j + 3] / 255, na = a + oa * (1 - a); for (let c = 0; c < 3; c++) px[j + c] = (rgb[c] * a + px[j + c] * oa * (1 - a)) / na; px[j + 3] = na * 255; };
     // how deep a dent the tile left in the tray (heavy tiles press in; paper barely)
     const drops = id === 'bubble' ? Array.from({ length: 9 }, (_, q) => { const a = r() * 6.28, rr = q < 6 ? 28 + r() * 14 : 6 + r() * 20; return { x: Math.cos(a) * rr, y: Math.sin(a) * rr, r: 0.5 + r() * (q < 6 ? 0.9 : 0.6) }; }) : [];
-    const deep = { pillow: 0.7, bevel: 1, glazed: 0.6, wire: 0.35, sticker: 0.25, stamp: 0.35, gem: 0.35, wood: 0.85 }[id];
-    // a few loose bits: lint threads (pillow), sawdust (wood)
-    const bits = Array.from({ length: id === 'pillow' ? 3 : 6 }, () => { const a = r() * 6.28, q = 8 + r() * 28; return { x: Math.cos(a) * q, y: Math.sin(a) * q, a: r() * 6.28, l: id === 'pillow' ? 2.5 + r() * 2.5 : 0.6 + r() * 1, c: id === 'pillow' ? (r() - 0.5) * 0.6 : 0 }; });
+    const deep = { bevel: 1, wire: 0.35, stamp: 0.35 }[id];   // (pillow, glazed, sticker, gem and wood draw their own slots)
     // sticker: which way this one was peeled (from a corner across), its patches, its lint
     const SP = id === 'sticker' ? CORN[[4, 0, 5][gv]].map((c) => -c) : null, nS = vnoise(1331 + gv), nP = vnoise(1339 + gv * 5), rf = rng(1347 + gv * 13);
     const fib = id === 'sticker' ? Array.from({ length: 2 + gv % 2 }, () => { const a = rf() * 6.28, q = 10 + rf() * 22, an = rf() * 6.28; return { x: Math.cos(a) * q, y: Math.sin(a) * q, c: Math.cos(an), s: Math.sin(an), l: 1.6 + rf() * 2.4, k: (rf() - 0.5) * 0.25 }; }) : [];
@@ -1353,14 +1351,6 @@ defSkins((() => {
           const cov = sat((b.r - q) * K + 0.5), rim = ss(b.r * 0.45, b.r, q), gl = Math.exp(-(((x - b.x + b.r * 0.35) ** 2 + (y - b.y + b.r * 0.4) ** 2) / (b.r * b.r * 0.07)));
           put(j, lt ? [20, 24, 32] : [0, 0, 0], cov * (0.12 + 0.3 * rim));
           put(j, [255, 255, 255], cov * gl * 0.85);
-        }
-        continue;
-      }
-      if (id === 'glazed') {   // the setting bed left behind: grey thinset, combed into low ridges by the notched trowel
-        if (inside > 0) {
-          const u2 = (x + y) * 0.7071, rid = 0.5 + 0.5 * Math.sin(u2 * 1.15 + 0.6 * n2(x / 8, y / 8)), grit = n1(x * 1.8, y * 1.8);
-          const lit = 1 + 0.16 * (rid - 0.5) * 2 * Math.sign(Math.cos(u2 * 1.15)) + 0.06 * (grit - 0.5) - 0.3 * Math.exp(-(((d - 0.6) / 1.4) ** 2)) * Math.max(0, k);
-          const g0 = lt ? 150 * lit : 60 * (1 + (lit - 1) * 1.6); put(j, [g0, g0 * 0.97, g0 * 0.94], inside * (lt ? 0.5 : 0.5));   // on a dark tray: a dark bed, close to the tray, the combing just showing
         }
         continue;
       }
@@ -1387,12 +1377,6 @@ defSkins((() => {
       put(j, [0, 0, 0], inside * (lt ? 0.045 : 0.07) * deep);
       if (id === 'stamp') { const dm = -sdR(x, y, 37.2, 2.6), ring = Math.exp(-((dm / 0.6) ** 2)) * ss(0.4, 0.7, n1(x / 2, y / 2)); put(j, lt ? [70, 70, 80] : [205, 205, 215], ring * 0.18); }
       if (id === 'wire') { const dl = Math.abs(-sdHex(x, y, 36.6)), g0 = (1 - ss(0.4, 1.2, dl)) * ss(0.5, 0.75, n1(x * 1.1, y * 1.1)) * ss(0.35, 0.6, n2(x / 10, y / 10)); put(j, lt ? [80, 80, 86] : [225, 225, 232], g0 * 0.28); }
-      if (id === 'pillow' || id === 'wood') for (const b of bits) {
-        const dx = x - b.x, dy = y - b.y, ca = Math.cos(b.a), sa = Math.sin(b.a), al = dx * ca + dy * sa, pe = -dx * sa + dy * ca - b.c * al * al / 3;
-        if (Math.abs(al) > b.l + 1) continue;
-        const wdt = id === 'pillow' ? 0.32 : id === 'wood' ? 0.55 : 0.6, cov = sat((wdt - Math.abs(pe)) * K + 0.5) * (1 - ss(b.l - 0.5, b.l + 0.5, Math.abs(al)));
-        if (cov > 0) put(j, id === 'pillow' ? (lt ? [150, 140, 125] : [225, 218, 200]) : id === 'wood' ? [214, 186, 140] : [226, 214, 200], cov * 0.85);
-      }
     }
     u = bmpURL(out); GONE.set(key, u); return u;
   }
