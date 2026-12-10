@@ -197,7 +197,7 @@ defSkins((() => {
   const pillowBase = new Map();                       // what every variant shares (outline, pad, piping, weave), per state and scale
   function pillowShared(m, st) {
     const key = st + '|' + m.K, got = pillowBase.get(key); if (got) { if (++got.uses >= U.pillow.V) pillowBase.delete(key); return got; }
-    const n = m.w * m.h, K = m.K, nB = vnoise(23), A = new Float32Array(n), D = new Float32Array(n).fill(-99), UU = new Float32Array(n), SK = new Uint8Array(n), HB = new Float32Array(n), WV = new Float32Array(n), TW = new Float32Array(n);
+    const n = m.w * m.h, K = m.K, nB = vnoise(23), A = new Float32Array(n), D = new Float32Array(n).fill(-99), UU = new Float32Array(n), SK = new Uint8Array(n), HB = new Float32Array(n), WV = new Float32Array(n), TW = new Float32Array(n), NP = new Float32Array(n);
     const RC = 5.5, BOW = 2, HL = 24, SEAM = 3.25, PC = 1.55, PD = 1.65, CB = 1.8;   // corner radius, pull-in, half side, stitch line, cord radius, centre, seat
     const P = 1.3, wf = ss(2.1, 3.2, P * K), L6 = Math.log(6) / 0.16;   // the twill's wale pitch (units), faded where the sprite can't hold it
     pix(m, (x, y, i, bx, by) => {
@@ -205,75 +205,81 @@ defSkins((() => {
       // the seam drawn in between the corners
       let sk = 0, best = -1e9; for (let q = 0; q < 6; q++) { const p = bx * SIDE[q][0] + by * SIDE[q][1]; if (p > best) { best = p; sk = q; } }
       const u = bx * -SIDE[sk][1] + by * SIDE[sk][0], sd = sh + (Math.abs(u) < HL ? BOW * (1 - (u / HL) ** 2) : 0), d = -sd;
-      const fz = d < 1.5 ? 0.35 * ss(1.8, 2.3, K) * (nB(bx * 1.7 + 50, by * 1.7) - 0.5) * (1 - ss(0, 1.5, d)) : 0;   // fibre fuzz on the outline
-      A[i] = sat(0.5 - (sd + fz) * K * (st ? LIFT.sc : 1));
+      // the nap: loose fibre ends standing off the cloth. At the outline they make a soft, ragged halo, not a cut edge
+      const fz = d < 2 ? (0.45 * (nB(bx * 2.4 + 50, by * 2.4) - 0.5) + 0.22 * (ph(Math.round(bx * K), Math.round(by * K), 9) - 0.5)) * ss(1.8, 2.3, K) * (1 - ss(0, 2, d)) : 0;
+      A[i] = sat(0.5 - (sd + fz) * K * 0.6 * (st ? LIFT.sc : 1));
       if (d < -1.2) return;
       D[i] = d; UU[i] = u; SK[i] = sk;
       // the pad: an inflated shape. A soft maximum over the six sides gives contours that are the hexagon at the seam
       // and round off towards the middle (no ridges to the corners), and leaves the corners lower: dog ears
       let se = 0; for (let k = 0; k < 6; k++) se += Math.exp(0.16 * (bx * SIDE[k][0] + by * SIDE[k][1] - AP));
       const tc = sat((-Math.log(se) / 0.16) / (AP - L6)), dd = Math.max(0, d - SEAM);
-      const hp = CB - 0.25 + 15.5 * Math.pow(1 - (1 - tc) ** 1.7, 0.68) * (1 - Math.exp(-dd / 1.4));
-      // the piping cord, a round bead seated in the seam; the panel is stitched hard against it (the crease)
-      const pd = d - PD, cord = Math.abs(pd) < PC ? CB + 0.9 * Math.sqrt(PC * PC - pd * pd) : 0;
-      HB[i] = d < SEAM - 0.2 ? Math.max(cord, d < 0.1 ? 0 : CB * ss(-1, 0.4, d)) : Math.max(cord, hp);
+      const hp = CB - 0.4 + 12 * Math.pow(1 - (1 - tc) ** 2.2, 0.6) * (1 - Math.exp(-dd / 2.4));   // a soft fill: lower, and the cover rolls into the seam
+      // the piping cord, half sunk in the seam; the stitching pulls the panel down into a soft valley against it
+      const pd = d - PD, cord = Math.abs(pd) < PC ? CB * 0.8 + 0.75 * Math.sqrt(PC * PC - pd * pd) : 0;
+      const lo = d < SEAM - 0.2 ? (d < 0.1 ? 0 : CB * ss(-1, 0.4, d)) : hp, df = cord - lo;
+      HB[i] = (cord + lo + Math.sqrt(df * df + 0.5)) / 2;
       // the twill: diagonal wales of yarn floats, broken where the crossing yarn ties them down
       const q = (bx * 0.75 - by * 0.66) / P + 0.35 * nB(bx * 0.09, by * 0.09), fq = Math.floor(q), fr = q - fq, wale = 1 - Math.abs(fr - 0.5) * 2;
       const al = (bx * 0.66 + by * 0.75) / (P * 1.7) + fq * 0.37;
       WV[i] = wf * (wale * wale * (3 - 2 * wale)) * (0.88 + 0.12 * Math.cos(al * 6.2832));
       // yarn: thread-to-thread shade (streaks along the warp and the weft), the odd slub, loose fibre
-      TW[i] = 0.05 * (nB(bx * 2.3, by * 0.11) - 0.5) + 0.04 * (nB(bx * 0.12 + 40, by * 2.1) - 0.5) + 0.05 * ss(0.8, 0.9, nB(bx * 1.3 + 90, by * 0.16)) + 0.04 * (ph(Math.round(bx * K), Math.round(by * K), 5) - 0.5);
+      TW[i] = 0.035 * (nB(bx * 2.3, by * 0.11) - 0.5) + 0.03 * (nB(bx * 0.12 + 40, by * 2.1) - 0.5) + 0.04 * ss(0.8, 0.9, nB(bx * 1.3 + 90, by * 0.16));
+      // the brushed nap over it: a fine soft mottle, tufts that lie this way or that
+      NP[i] = 0.6 * (nB(bx * 0.9 + 7, by * 0.9 + 3) - 0.5) + 0.4 * (ph(Math.round(bx * K), Math.round(by * K), 5) - 0.5);
     });
-    const b = { A, D, UU, SK, HB, WV, TW, uses: 1, SEAM, HL };
+    const b = { A, D, UU, SK, HB, WV, TW, NP, uses: 1, SEAM, HL };
     pillowBase.set(key, b); return b;
   }
   U.pillow = {
     V: 2, mul: false, other: (st) => linOf(st ? '#f2ead8' : '#ffffff'),
     model(m, st, v) {
-      const n = m.w * m.h, B = pillowShared(m, st), { D, UU, SK, WV, TW, SEAM, HL } = B, nA = vnoise(11 + v), nC = vnoise(29 + v), nS = vnoise(37 + v), r = rng(91 + v * 7);
+      const n = m.w * m.h, B = pillowShared(m, st), { D, UU, SK, WV, TW, NP, SEAM, HL } = B, nA = vnoise(11 + v), nC = vnoise(29 + v), nS = vnoise(37 + v), r = rng(91 + v * 7);
       m.A.set(B.A);
       // the corner gathers: two or three tension folds fanning in from each corner
-      const folds = CORN.map(() => { const c = 2 + (r() < 0.6 ? 1 : 0), out = []; for (let j = 0; j < c; j++) out.push({ th: (j - (c - 1) / 2) * (0.62 + r() * 0.2) + (r() - 0.5) * 0.22, a: 0.9 + r() * 0.8, l: 10 + r() * 9 }); return out; });
+      const folds = CORN.map(() => { const c = 2 + (r() < 0.6 ? 1 : 0), out = []; for (let j = 0; j < c; j++) out.push({ th: (j - (c - 1) / 2) * (0.62 + r() * 0.2) + (r() - 0.5) * 0.22, a: 0.55 + r() * 0.5, l: 11 + r() * 9 }); return out; });
       pix(m, (x, y, i, bx, by) => {
         const d = D[i]; if (d < -1.2) return;
         const dd = Math.max(0, d - SEAM); let hp = 0;
         if (dd > 0) {
-          // gathers fanning in from each corner (ridges, widening as they go)
+          // gathers fanning in from each corner: soft rolls of cloth, widening as they go
           for (let k = 0; k < 6; k++) {
             const s = 46.5 - (bx * CORN[k][0] + by * CORN[k][1]); if (s > 26 || s < 0) continue;
             const w = bx * -CORN[k][1] + by * CORN[k][0];
             for (const f of folds[k]) {
               const along = s * Math.cos(f.th) + w * Math.sin(f.th); if (along < 1.5) continue;
-              const pe = -s * Math.sin(f.th) + w * Math.cos(f.th), wd = 0.9 + along * 0.11;
+              const pe = -s * Math.sin(f.th) + w * Math.cos(f.th), wd = 1.7 + along * 0.16;
               hp += f.a * Math.exp(-((pe / wd) ** 2)) * ss(1.5, 5, along) * (1 - ss(f.l * 0.55, f.l, along)) * ss(0, 2.5, dd);
             }
           }
           // puckers just inside the seam: the side drawn in, its cloth crowded into small ripples across it
           if (dd < 10) {
             const u = UU[i], sk = SK[i], pv = nS(u * 0.3 + sk * 13, 4.5), pk = Math.sin(u * 1.6 + 3.2 * pv) * ss(0.3, 0.65, nC(u * 0.22 + sk * 7, dd * 0.15 + 2)) * (0.3 + 0.7 * (Math.abs(u) < HL ? 1 - (u / HL) ** 2 : 0));
-            hp += 0.5 * pk * Math.exp(-dd / (1.2 + 1.6 * pv)) * ss(0, 0.9, dd);
+            hp += 0.32 * pk * Math.exp(-dd / (1.2 + 1.6 * pv)) * ss(0, 0.9, dd);
           }
-          hp += 0.9 * (fbm(nA, bx / 13, by / 13, 2) - 0.5) * ss(0, 4, dd);          // the stuffing is not quite even
+          // a soft cover over a soft fill slumps: the stuffing is uneven and the cloth lies in broad, shallow rumples
+          const rg = ss(0.45, 0.7, nS(bx / 10, by / 10));
+          hp += (0.9 * (fbm(nA, bx / 13, by / 13, 2) - 0.5) + (rg > 0 ? 0.45 * rg * Math.sin((bx * 0.8 + by * 0.6) / 3.4 + 5 * nC(bx / 16, by / 16)) : 0)) * ss(0, 4, dd);
         }
-        m.Hg[i] = B.HB[i] + hp + 0.08 * WV[i];
+        m.Hg[i] = B.HB[i] + hp + 0.03 * WV[i];
         m.M[i] = st ? 1 - ss(SEAM - 0.35, SEAM + 0.1, d) : 1;
       });
       const { NX, NY, NZ } = normals(m), cav = cavity(m, 3), cv2 = cavity(m, 0.9);
       m.T = new Float32Array(n);
       for (let i = 0; i < n; i++) {
         if (m.A[i] <= 0) continue;
-        const nl = NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2], wrap = Math.max(0, (nl + 0.3) / 1.3);
-        const ao = sat(1 - cav[i] * 0.16) * sat(1 - cv2[i] * 0.45);
-        const nh = Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]), gz = 1 - NZ[i], n4 = nh * nh * nh * nh;
-        // broad cloth sheen: a wide lobe round the mirror direction, grown at grazing slopes (fibres catch the light),
-        // plus the weave's own floats glinting where they face the window
-        const sheen = 0.11 * n4 * n4 * nh + 0.3 * gz * gz * Math.max(0, nl + 0.1) + 0.03 * WV[i] * n4;
-        m.D[i] = (0.2 * ao * (0.75 + 0.25 * NZ[i]) + 0.92 * wrap * ao) * (1 + TW[i]);
-        m.S[i] = sheen * ao;
-        m.T[i] = 1 + 0.38 * (1 - sat(wrap * 1.25)) + 0.25 * (1 - ao) - 0.12 * sat(sheen * 6) + (st ? 0.9 * m.M[i] : 0);   // deeper, richer dye in the shade and the creases; a picked cushion's piping a deeper shade, so it reads even on pastels
+        // loose cotton scatters light many times: it wraps far round the form, and the shade stays soft and coloured
+        const nl = NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2], wrap = Math.max(0, (nl + 0.45) / 1.45);
+        const ao = sat(1 - cav[i] * 0.13) * sat(1 - cv2[i] * 0.25), gz = 1 - NZ[i], np = NP[i];
+        // no surface lobe (that is a coating). The nap: fibre ends seen side-on where the cloth turns away from the eye
+        // scatter the room's light back, a pale soft haze on every steep slope, more on the window's side
+        const haze = (0.018 + 0.5 * ss(0.05, 0.45, gz) * (0.09 + 0.22 * Math.max(0, nl + 0.2))) * (1 + 0.6 * np) + 0.012 * WV[i] * Math.max(0, nl);
+        m.D[i] = (0.25 * ao + 0.78 * wrap * ao) * (1 + TW[i] + 0.09 * np);
+        m.S[i] = haze * (0.5 + 0.5 * ao);
+        m.T[i] = 1 + 0.26 * (1 - sat(wrap * 1.3)) + 0.18 * (1 - ao) - 0.35 * sat(haze * 5) + (st ? 0.9 * m.M[i] : 0);   // richer dye in the shade and creases, washed out under the nap's haze; a picked cushion's piping a deeper shade, so it reads even on pastels
       }
       if (st) { shadow(m, 6, true, 0.85, 4.2, 0.4); shadow(m, 2, false, 0.8, 1.6, 0.2, 'pillow' + st); }
-      else { shadow(m, 1.4, true, 0.32, 2.1, 0.45); shadow(m, 0.35, false, 0.8, 0.7, 0.4, 'pillow' + st); }
+      else { shadow(m, 1.2, true, 0.32, 2.6, 0.42); shadow(m, 0.35, false, 0.8, 0.7, 0.4, 'pillow' + st); }
     },
   };
 
