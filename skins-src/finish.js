@@ -733,45 +733,123 @@ defSkins((() => {
     },
   };
 
-  // ---- Woodgrain: a tile of sycamore, flat-sawn and dyed. The growth rings, cut at a shallow angle, show as nested
-  // arches (earlywood pale, latewood a darker band), with fine pores streaking along the grain. The edges are rounded
-  // over: on the two that cross the grain the cut opens end grain, which drinks more dye and goes dark. Satin lacquer
-  // on top. Picked: turned to its natural, undyed face; the edges keep the dye.
+  // ---- Woodgrain: a tile of flat-sawn ash, eased edges, dyed, satin lacquer. The log's pith runs nearly along the
+  // board a little way under this face and not quite parallel to it, so the face cuts the growth rings (cones round the
+  // pith, never quite round) into nested cathedral arches that flatten into stripes at the sides. Ash is ring-porous:
+  // each ring opens with a band of big earlywood vessels, then dense latewood. Dye is a filter over pale cream wood
+  // (Beer-Lambert): the open earlywood floods with it (dark, saturated, its pores as dashes along the fibres), the
+  // latewood takes less and stays pale; fibre streaks and the odd medullary ray fleck run with the grain; the dye
+  // blotches a little. The eased edges cut end grain where they cross the fibres: it drinks dye, goes dark and dull.
+  // Satin lacquer: a broad sheen (the room seen through a rough coat), the window a soft streak on the lit edges,
+  // pores breaking it. Picked: the face is the bare, undyed ash; the eased edge keeps the dye.
+  let WENV = null; const WEN = 32, fr = (x) => x - Math.floor(x);
+  function woodEnv() {                                 // the room as satin lacquer sees it: env() blurred over a cone
+    WENV = new Float32Array(WEN * WEN); const r = rng(1291), sm = [];
+    for (let q = 0; q < 18; q++) { const a = r() * 6.2832, s = 0.34 * Math.sqrt(-2 * Math.log(1 - r() * 0.995)); sm.push([Math.cos(a) * s, Math.sin(a) * s]); }
+    for (let j = 0, o = 0; j < WEN; j++) for (let i = 0; i < WEN; i++, o++) {
+      let gx = i / (WEN - 1) * 2 - 1, gy = j / (WEN - 1) * 2 - 1; const g = Math.hypot(gx, gy); if (g > 0.999) { gx *= 0.999 / g; gy *= 0.999 / g; }
+      const gz = Math.sqrt(Math.max(0, 1 - gx * gx - gy * gy)), hl = Math.hypot(gx, gy) || 1e-6, t1 = [-gy / hl, gx / hl, 0], t2 = [-gz * gx / hl, -gz * gy / hl, hl];
+      let s = 0; for (const [a, b] of sm) { const d = n3(gx + a * t1[0] + b * t2[0], gy + a * t1[1] + b * t2[1], gz + b * t2[2]); s += env(d[0], d[1], d[2]); }
+      WENV[o] = s / sm.length;
+    }
+  }
+  const wenv = (rx, ry, rz) => { if (rz <= 0) return 0.04; const fx = clamp((rx + 1) * 0.5 * (WEN - 1), 0, WEN - 1.001), fy = clamp((ry + 1) * 0.5 * (WEN - 1), 0, WEN - 1.001), ix = fx | 0, iy = fy | 0, u = fx - ix, v = fy - iy, o = iy * WEN + ix;
+    return (WENV[o] * (1 - u) + WENV[o + 1] * u) * (1 - v) + (WENV[o + WEN] * (1 - u) + WENV[o + WEN + 1] * u) * v; };
+  // per variant: grain angle, pith offset across the grain, pith depth under the face, its tilt (arch tips point the
+  // other way), ring spacing (all in board units, ~0.5 mm)
+  const woodSd = (x, y) => {                          // sdR(x, y, AP, 3.2), with sqrt for hypot (hot loop)
+    let px = Math.abs(y), py = Math.abs(x); const dt = -0.866025404 * px + 0.5 * py, a = AP - 3.2;
+    if (dt < 0) { px += 2 * dt * 0.866025404; py -= dt; }
+    const lim = 0.577350269 * a, qx = px - (px < -lim ? -lim : px > lim ? lim : px), qy = py - a;
+    return Math.sqrt(qx * qx + qy * qy) * (qy < 0 ? -1 : 1) - 3.2;
+  };
+  const WOODV = [[0.06, 5, 30, 0.2, 5.4], [1.63, -24, 40, -0.15, 4.8], [1.0, -6, 52, 0.17, 4.4]];
   U.wood = {
-    V: 3, mul: true, other: (st) => linOf(st ? '#e9d6b0' : '#fbf3e2'), tint: [0.92, 0.8, 0.66],
+    V: 6,
     model(m, st, v) {
-      const r = rng(1201 + v * 17), nW = vnoise(1211 + v), nP = vnoise(1223 + v), nR = vnoise(1231 + v);
-      // the log's pith runs nearly along the board, a little way under this face and not quite parallel to it: rings
-      // cut by the face open into nested cathedral arches where the pith comes closest, and run as stripes elsewhere
-      const ang = (r() - 0.5) * 0.3, gc = Math.cos(ang), gs = Math.sin(ang), py0 = [8, -22, 40, -6][v] + (r() - 0.5) * 10, D0 = [14, 22, 30, 10][v] + r() * 6, tilt = (r() < 0.5 ? -1 : 1) * (0.16 + r() * 0.12), spc = 3.9 + r() * 1.4;
-      m.T = new Float32Array(m.w * m.h); m.TN = new Float32Array(m.w * m.h);
-      const G = new Float32Array(m.w * m.h), EG = new Float32Array(m.w * m.h);
+      if (!WENV) woodEnv();
+      const ro = 2.9, K = m.K, n = m.w * m.h;
+      const W3 = m.W3 = new Float32Array(n * 3), DY = m.DY = new Float32Array(n), PO = m.PO = new Float32Array(n), EG = m.EG = new Float32Array(n), LW = m.LW = new Float32Array(n), MH = m.MH = new Float32Array(n);
+      if (v >= 3) {
+        // more tiles from the same three boards: a piece turned half round (the outline is symmetric), and relit
+        const b = getMaps('wood', 0, v - 3, K), ox = Math.round(-2 * X0 * K - 1), oy = Math.round(-2 * Y0 * K - 1), w = m.w, h = m.h;
+        pix(m, (x, y, i, bx, by) => {
+          const sd = woodSd(bx, by), d = -sd;
+          m.A[i] = sat(0.5 - sd * K); if (d < -1) return;
+          const q = 1 - Math.min(1, Math.max(0, d) / ro), j = clamp(oy - ((i / w) | 0), 0, h - 1) * w + clamp(ox - i % w, 0, w - 1);
+          MH[i] = b.MH[j]; m.Hg[i] = ro * Math.sqrt(1 - q * q) + MH[i];
+          W3[i * 3] = b.W3[j * 3]; W3[i * 3 + 1] = b.W3[j * 3 + 1]; W3[i * 3 + 2] = b.W3[j * 3 + 2]; DY[i] = b.DY[j]; PO[i] = b.PO[j]; EG[i] = b.EG[j]; LW[i] = b.LW[j];
+        });
+      } else {
+      const [ang, w0, D0, tilt, spc] = WOODV[v], gc = Math.cos(ang), gs = Math.sin(ang);
+      const nA = vnoise(1211 + v), nB = vnoise(1223 + v), nC = vnoise(1231 + v);
+      // 1D tables for the slow wanderings: the fibres' sideways drift along the board, the uneven years
+      const WT = new Float32Array(322), RT = new Float32Array(802);
+      for (let j = 0; j < 322; j++) { const u = j * 0.5 - 80; WT[j] = 1.8 * (nA(u / 55, 7.3) - 0.5) + 0.6 * (nA(u / 17, 2.1) - 0.5); }
+      for (let j = 0; j < 802; j++) RT[j] = 0.55 * (nC(j * 0.25 / (spc * 2.4), 3.7 + v) - 0.5);
+      const lut = (T, x) => { x = clamp(x, 0, T.length - 2.001); const j = x | 0; return T[j] + (T[j + 1] - T[j]) * (x - j); };
       pix(m, (x, y, i, bx, by) => {
-        const sd = sdR(bx, by, AP, 3.2), d = -sd;
-        m.A[i] = sat(0.5 - sd * m.K); if (d < -1) return;
-        const ro = 3.4, hh = d < ro ? ro * Math.sqrt(Math.max(0, 1 - (1 - Math.max(0, d) / ro) ** 2)) : ro;
-        const u = bx * gc + by * gs, w = -bx * gs + by * gc;
-        const warp = 6 * (fbm(nW, u / 40, w / 16, 3) - 0.5) + 1.2 * (nW(u / 7 + 3, w / 2.5) - 0.5);
-        const dp = Math.max(2, D0 + tilt * u), rr = Math.sqrt((w - py0 + warp) ** 2 + dp * dp) + 0.6 * (nR(u / 14, w / 14) - 0.5), f = rr / spc - Math.floor(rr / spc);
-        const lw = ss(0.55, 0.9, f) * (1 - ss(0.93, 0.995, f)) * (0.75 + 0.5 * nW(rr / spc, 3.3));
-        const pore = ss(0.62, 0.9, nP(u / 9, w * 1.9)) * 0.7 + ss(0.75, 0.95, nP(u / 3 + 40, w * 3.1)) * 0.5;
-        const ray = ss(0.86, 0.97, nR(u * 1.4, w / 5)) * 0.25;
-        const o = edgeN(bx, by), endg = Math.abs(o[0] * gc + o[1] * gs) ** 3 * (1 - ss(0.3, ro + 0.5, d));
-        m.Hg[i] = hh + 0.035 * lw;
-        G[i] = lw; EG[i] = endg;
-        m.M[i] = st ? 1 - ss(2.2, 3.4, d) : 1;
-        m.T[i] = 0.82 + 0.42 * lw + 0.25 * pore + 0.85 * endg - 0.1 * ray;
-        m.TN[i] = 0.35 * lw + 0.25 * pore + 0.5 * endg;
+        const sd = woodSd(bx, by), d = -sd;
+        m.A[i] = sat(0.5 - sd * K); if (d < -1) return;
+        const q = 1 - Math.min(1, Math.max(0, d) / ro), hh = ro * Math.sqrt(1 - q * q);   // the eased edge: a quarter round; q = how far it leans out
+        // grain coordinates; the fibres are not dead straight
+        const u = bx * gc + by * gs, w = -bx * gs + by * gc + lut(WT, (u + 80) * 2);
+        // the rings, in 3D (so they bend over the eased edge): distance to the pith, the rings lobed and wandering
+        const dp = Math.max(1.5, D0 + tilt * u + hh - ro), wy = w - w0, rr = Math.sqrt(wy * wy + dp * dp), th = 1.15 * wy / rr;   // ~ the angle round the pith
+        const re = rr + 3.4 * (nB(th * 1.7 + 4, u / 60 + 1) - 0.5) + 0.9 * (nB(th * 5 + 9, u / 21) - 0.5);
+        const t = re / spc + lut(RT, re * 4), k = Math.floor(t), f = t - k;   // uneven years
+        const hk = ph(k, v, 5), ew = 0.2 + 0.12 * hk;
+        const E = ss(0, 0.07, f) * (1 - ss(ew * 0.75, ew + 0.17, f)) * (0.8 + 0.3 * fr(hk * 97.3));   // earlywood: sharp start, fading out
+        const L = ss(0.5, 0.97, f) + (1 - ss(0, 0.05, f));                                           // latewood, densest at the year's end
+        // earlywood vessels: dashes along the fibres, in staggered rows; small scattered ones in the latewood
+        const cw = 1.05, iw = Math.floor(w / cw), cu = 7, uo = u + ph(iw, 31, v) * cu, iu = Math.floor(uo / cu), hp = ph(iu, iw, 37 + v), h1 = fr(hp * 61.7);
+        const pl = 0.8 + 3.6 * hp * Math.sqrt(hp), hw = 0.17 + 0.12 * h1, uc = iu * cu + 0.3 + pl / 2 + fr(hp * 137.1) * (cu - pl - 0.6), wc = (iw + 0.25 + 0.5 * fr(hp * 251.3)) * cw;
+        const du = Math.max(0, Math.abs(uo - uc) - pl / 2 + hw), dw = w - wc, pc = sat((hw - Math.sqrt(du * du + dw * dw)) * K + 0.5);
+        const po = pc * sat(1.1 * E + (fr(hp * 389.9) < 0.05 ? 0.35 : 0)) * (0.55 + 0.45 * fr(hp * 521.7));
+        // medullary rays: tiny pale spindles along the grain
+        const rw = 0.95, jw = Math.floor(w / rw), ru = 3.1, ur = u + ph(jw, 61, v) * ru, ju = Math.floor(ur / ru), rh = ph(ju, jw, 67 + v);
+        let ry = 0; if (rh < 0.4) { const a = Math.max(0, Math.abs(ur - (ju + 0.5) * ru) - 0.5 - rh), b = w - (jw + 0.5) * rw; ry = sat((0.16 - Math.sqrt(a * a + b * b)) * K + 0.5); }
+        const fib = nC(u / 6, w * 2.3) - 0.5 + 0.5 * (nC(u / 2.2 + 30, w * 5.1) - 0.5), bl = nA(u / 24 + 40, w / 10) - 0.5;
+        // end grain on the eased edge: the outward normal of the outline against the fibres, times how far the edge leans
+        let eg = 0;
+        if (q > 0) { const gx = woodSd(bx + 0.05, by) - sd, gy = woodSd(bx, by + 0.05) - sd, gl = Math.hypot(gx, gy) || 1; eg = (Math.abs(gx * gc + gy * gs) / gl) ** 1.3 * q; }
+        MH[i] = -0.05 * E - 0.12 * po + 0.02 * fib; m.Hg[i] = hh + MH[i];
+        // pale cream ash, latewood a little browner; pores, rays, end grain
+        const lw = 0.2 + 0.6 * L * (1 - E), wr = (0.83 - 0.12 * lw) * (1 + 0.07 * fib), wg = (0.70 - 0.16 * lw) * (1 + 0.08 * fib), wb = (0.49 - 0.17 * lw) * (1 + 0.1 * fib);
+        // under dye the wood's cream mostly washes out (the dye is the colour); bare, it is pale cream ash
+        const dm = st ? 1 - ss(ro * 0.75, ro * 1.05, d) : 1, dk = (1 - (0.2 + 0.22 * dm) * po) * (1 - 0.13 * (1 - dm) * E) * (1 - 0.3 * eg), lt = 0.12 * ry, sr = 1.12 + 0.15 * dm, sg = 1.23 + 0.22 * dm, sb = 1.45 + 0.45 * dm;
+        W3[i * 3] = (wr * dk + (0.87 - wr * dk) * lt) * sr; W3[i * 3 + 1] = (wg * dk * (1 - 0.1 * po) + (0.77 - wg * dk) * lt) * sg; W3[i * 3 + 2] = (wb * dk * (1 - 0.25 * po) + (0.6 - wb * dk) * lt) * sb;
+        DY[i] = Math.max(0, 0.8 + 0.62 * E - 0.1 * L + 0.55 * po - 0.15 * ry + 0.2 * bl + 0.14 * fib + 1.3 * eg) * dm * (st ? 1.35 : 1);
+        PO[i] = po; EG[i] = eg; LW[i] = L * (1 - E);
       });
+      }
       const { NX, NY, NZ } = normals(m);
-      for (let i = 0; i < m.A.length; i++) {
+      for (let i = 0; i < n; i++) {
         if (m.A[i] <= 0) continue;
-        const nl = Math.max(0, NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2]), nh = Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]);
-        m.D[i] = (0.36 + 0.92 * nl) * (1 - 0.1 * G[i] - 0.12 * EG[i]);
-        m.S[i] = 0.05 * nh ** 18 + 0.35 * nh ** 260 + 0.012 * (1 - G[i]);
+        const px = i % m.w, py = (i / m.w) | 0, bx = X0 + (px + 0.5) / K, by = Y0 + (py + 0.5) / K, nx = NX[i], ny = NY[i], nz = NZ[i];
+        const nl = nx * LV[0] + ny * LV[1] + nz * LV[2], wrap = Math.max(0, (nl + 0.12) / 1.12);
+        m.D[i] = (0.32 + 0.95 * wrap) * (1 - 0.15 * PO[i]);
+        const vx = -bx / CAMH, vy = -by / CAMH, vl = Math.sqrt(vx * vx + vy * vy + 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
+        const vn = Vx * nx + Vy * ny + Vz * nz, rx = 2 * vn * nx - Vx, ry = 2 * vn * ny - Vy, rz = 2 * vn * nz - Vz;
+        const F = fres(0.04, Math.max(0, vn)), dull = (1 - 0.8 * PO[i]) * (1 - 0.6 * EG[i]) * (0.9 + 0.15 * LW[i]);
+        m.S[i] = F * 2.6 * wenv(rx, ry, rz) * dull + 0.012 * (1 - 0.5 * EG[i]);   // satin: the blurred room, and a little haze
       }
       if (st) { shadow(m, 7.5, false, 0.85, 4, 0.42, 'wood' + st); shadow(m, 3, false, 0.8, 1.6, 0.2, 'wood' + st); }
       else { shadow(m, 2.4, false, 0.85, 1.4, 0.5, 'wood' + st); shadow(m, 0.5, false, 0.8, 0.6, 0.35, 'wood' + st); }
+    },
+    // colour = the wood under it x the dye's transmission (fill ^ uptake), lit, plus the lacquer's sheen
+    compose(m, fill, st) {
+      if (!ENC) encInit();
+      const fl = linOf(fill), { w, h, A, D, S, SH, W3, DY } = m, n = w * h, out = new ImageData(w, h), px = out.data;
+      const tab = [0, 1, 2].map((c) => { const t = new Float32Array(513), lf = Math.log(Math.max(2e-4, fl[c])); for (let q = 0; q <= 512; q++) t[q] = Math.exp(lf * q / 128); return t; });
+      for (let i = 0, j = 0; i < n; i++, j += 4) {
+        const a = A[i], sh = SH[i];
+        if (a <= 0.002) { if (sh > 0.002) px[j + 3] = Math.round(sh * 255); continue; }
+        const q = Math.min(512, DY[i] * 128) | 0, d = D[i], s = S[i], k = i * 3;
+        const oa = a + sh * (1 - a), f = a / oa;
+        px[j] = enc(W3[k] * tab[0][q] * d + s) * f; px[j + 1] = enc(W3[k + 1] * tab[1][q] * d + s) * f; px[j + 2] = enc(W3[k + 2] * tab[2][q] * d + s) * f; px[j + 3] = Math.round(oa * 255);
+      }
+      return out;
     },
   };
 
