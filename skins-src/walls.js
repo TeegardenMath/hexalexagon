@@ -123,6 +123,7 @@ defSkins((() => {
       ends.push({ vx: pts[vi][0], vy: pts[vi][1], ux, uy, dirs, j: dirs.length > 0 });
     }
     const jR = it.reach + it.hmax / TANE + 4;
+    if (it.prep) it.prep({ pts, n, closed, ends, lines, arcs, seed: seedKey });   // ice: opt-in, once per run before its pixels (frost grows here)
     const posts = it.posts ? pts.slice(0, closed ? n : n + 1) : [];
     // the image's extent, in board units
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -645,34 +646,176 @@ defSkins((() => {
     if (K && K.rv < 2.2 && q.al < 1) { q.h = Math.max(q.h, 2.6); q.al = 1; q.r = MANILA2[0] * 0.3; q.g = MANILA2[1] * 0.3; q.b = MANILA2[2] * 0.3; q.ks = 0; q.post = true; }   // deep in the knot's heart
   }
 
-  // ---- Ice: a bar of clear ice, rounded by melting, with a cloudy core of trapped air, bubbles, frost and a crack or two
-  const ICE = lin('#e4f4ff');
+  // ---- Ice: frost grown out of the seam. The deep joint holds a bead of clear ice (dark: you look through it into the gap);
+  // a ridge of white hoarfrost rime sits along its middle, bristling with needles; frost ferns (stems branching at 60°) have
+  // grown out across both tiles from the bead's rims, thinning outward, each stopping where it met a neighbour; then a
+  // dusting of single grains. The frost is grown once per run (icePrep, via the renderer's opt-in prep hook), then drawn.
+  const ICE_RIME = lin('#e8eff6'), ICE_FERN = lin('#d0dcea'), ICE_GLAZE = lin('#0e2134');
+  const ICE_RC = 2.5, ICE_RG = 4.3, ICE_MAX = 9.5, ICE_CS = 1.2;
+  let iceG = null;   // the frost grown for the run being baked: crystals (tapered segments) and rime clumps, binned in a grid
+  const iceKey = (ix, iy) => (ix + 1000) * 4096 + iy + 1000;
+  // the ridge's and the bead's half-widths wander along the run, and settle to one width near a junction (jw → 1)
+  const iceRc = (s, sd, jw) => ICE_RC + (1 - jw) * 0.9 * (vn(s * 0.11 + sd, 1.5) - 0.5);
+  const iceRg = (s, sd, jw) => iceRc(s, sd, jw) + 1.8 + (1 - jw) * 0.4 * (vn(s * 0.23 + sd, 7.5) - 0.5);
+  function icePrep(R) {
+    const { closed, ends, lines, arcs, seed } = R;
+    let st = (seed * 2654435761 + 12345) >>> 0;
+    const rnd = () => { st = (st + 0x6D2B79F5) >>> 0; let t = st; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    // the seam's centre line (filleted), its distance and its sectors
+    const skel = (x, y) => {
+      let m = 1e9;
+      for (const l of lines) { const wx = x - l.ax, wy = y - l.ay, t = clamp(wx * l.ux + wy * l.uy, 0, l.L); m = Math.min(m, hyp(wx - l.ux * t, wy - l.uy * t)); }
+      for (const a of arcs) { const wx = x - a.cx, wy = y - a.cy, an = Math.atan2(a.sg * (a.rx * wy - a.ry * wx), a.rx * wx + a.ry * wy); if (an >= 0 && an <= a.sw) m = Math.min(m, Math.abs(hyp(wx, wy) - a.rho)); }
+      return m;
+    };
+    const owns = (x, y) => {
+      for (const E of ends) {
+        if (!E.j) continue;
+        const wx = x - E.vx, wy = y - E.vy; if (wx * wx + wy * wy > 300) continue;
+        const own = wx * E.ux + wy * E.uy;
+        for (const D of E.dirs) if ((own - (wx * D[0] + wy * D[1])) / hyp(E.ux - D[0], E.uy - D[1]) < 0.3) return false;
+      }
+      return true;
+    };
+    const S = [], grid = new Map(), sd0 = seed % 89, tot = lines.length ? lines[lines.length - 1].s0 + lines[lines.length - 1].L : 0;
+    const jwAt = (s) => closed ? 0 : Math.max(ends[0] && ends[0].j ? sst(6, 1.5, s) : 0, ends[1] && ends[1].j ? sst(6, 1.5, tot - s) : 0);
+    const RC = (s) => iceRc(s, sd0, jwAt(s)), RG = (s) => (s < 0 ? ICE_RG : iceRg(s, sd0, jwAt(s)));
+    const add = (sg) => {
+      const r = Math.max(sg.w0, sg.w1) + 0.25, i0 = Math.floor((Math.min(sg.ax, sg.bx) - r) / ICE_CS), i1 = Math.floor((Math.max(sg.ax, sg.bx) + r) / ICE_CS);
+      const j0 = Math.floor((Math.min(sg.ay, sg.by) - r) / ICE_CS), j1 = Math.floor((Math.max(sg.ay, sg.by) + r) / ICE_CS), id = S.length;
+      S.push(sg);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const kk = iceKey(i, j); let c = grid.get(kk); if (!c) grid.set(kk, (c = [])); c.push(id); }
+    };
+    const segD = (sg, x, y) => { const vx = sg.bx - sg.ax, vy = sg.by - sg.ay, l2 = vx * vx + vy * vy || 1e-9, t = c01(((x - sg.ax) * vx + (y - sg.ay) * vy) / l2); return hyp(x - sg.ax - vx * t, y - sg.ay - vy * t) - (sg.w0 + (sg.w1 - sg.w0) * t); };
+    const blocked = (x, y, w, br, par, fern) => {   // a fern is stopped only by ferns: the low mat round its root doesn't stop it
+      const r = w + 0.14, i0 = Math.floor((x - r) / ICE_CS), i1 = Math.floor((x + r) / ICE_CS), j0 = Math.floor((y - r) / ICE_CS), j1 = Math.floor((y + r) / ICE_CS);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const c = grid.get(iceKey(i, j)); if (!c) continue;
+        for (const id of c) { const sg = S[id]; if (sg.br === br || sg.br === par || sg.par === br || (par >= 0 && sg.par === par) || sg.kind >= 2 || (fern && !sg.fern)) continue; if (segD(sg, x, y) < r) return true; }
+      }
+      return false;
+    };
+    // nucleation along both rims of the clear bead
+    const sites = [];
+    const site = (px, py, nx, ny, s) => { for (const sd of [-1, 1]) sites.push({ px, py, nx: nx * sd, ny: ny * sd, s }); };
+    const ds = 0.72;
+    for (const l of lines) for (let t = rnd() * ds; t < l.L; t += ds * (0.75 + 0.5 * rnd())) site(l.ax + l.ux * t, l.ay + l.uy * t, -l.uy, l.ux, l.s0 + t);
+    for (const a of arcs) for (let an = 0; an < a.sw; an += ds / a.rho) { const c = Math.cos(a.sg * an), sn = Math.sin(a.sg * an), dx = a.rx * c - a.ry * sn, dy = a.rx * sn + a.ry * c; site(a.cx + dx * a.rho, a.cy + dy * a.rho, dx, dy, a.s0 + an * a.rho); }
+    for (const E of closed ? [] : ends) if (!E.j) for (let f = -2; f <= 2; f++) { const an = f * 0.62 + (rnd() - 0.5) * 0.3, c = Math.cos(an), sn = Math.sin(an), dx = -(E.ux * c - E.uy * sn), dy = -(E.ux * sn + E.uy * c); sites.push({ px: E.vx, py: E.vy, nx: dx, ny: dy, s: -1 }); }
+    // the frost: every tip advances together, round by round. A few long ferns (a stem with side branches at ±60°, shorter
+    // toward its tip) among many short crystals near the joint; growth slows away from the cold joint, and a tip stops
+    // where it would touch another crystal (they compete for the vapour)
+    let tips = [], nb = 0;
+    const roots = [], room = (x, y) => roots.every((p) => (p[0] - x) ** 2 + (p[1] - y) ** 2 > 5);   // ferns nucleate a little apart
+    for (const z of sites) {
+      const patch = 0.35 + 1.0 * vn(z.s * 0.09 + seed % 97, 3.7 + (z.nx > 0 ? 9 : 0)), u = rnd();
+      const a0 = Math.atan2(z.ny, z.nx) + (rnd() - 0.5) * 1.9, r0 = RG(z.s) - 0.15 + 0.25 * rnd(), x = z.px + z.nx * r0, y = z.py + z.ny * r0;
+      if (!owns(x, y)) continue;
+      const lum = 0.84 + 0.2 * rnd(), curl = (rnd() - 0.5) * 0.09, tl = [(rnd() - 0.5) * 1.6, (rnd() - 0.5) * 1.6];   // each crystal is one plane, tilted
+      if (u < 0.4 * patch && room(x, y)) roots.push([x, y]), tips.push({ x, y, an: Math.atan2(z.ny, z.nx) + (rnd() - 0.5) * 1.1, len: (3 + 5.6 * rnd()) * (0.75 + 0.3 * patch), done: 0, w: 0.5 + 0.16 * rnd(), gen: 0, fern: 1, br: nb++, par: -1, lum, curl, tl });
+      else if (u < 0.95) tips.push({ x, y, an: a0, len: 0.6 + 2.4 * Math.pow(rnd(), 1.2) * patch, done: 0, w: 0.3 + 0.1 * rnd(), gen: 0, fern: 0, br: nb++, par: -1, lum, tl });
+    }
+    const step = 0.4;
+    const advance = (T, next) => {   // one step of one tip; false once it has stopped
+      if (T.done >= T.len) return false;
+      T.an += (rnd() - 0.5) * 0.1 + (T.curl || 0);
+      const nx = T.x + Math.cos(T.an) * step, ny = T.y + Math.sin(T.an) * step, dk = skel(nx, ny);
+      const w0 = T.w * (1 - 0.6 * T.done / T.len), w1 = T.w * (1 - 0.6 * Math.min(1, (T.done + step) / T.len));
+      if (dk > ICE_MAX - w1 || dk < 3.3 || !owns(nx, ny) || ((T.gen || T.done > 0.5 + 0.5 * !T.fern) && blocked(nx, ny, w1, T.br, T.par, T.fern))) return false;   // roots crowd into a mat
+      add({ kind: 0, ax: T.x, ay: T.y, bx: nx, by: ny, w0, w1, br: T.br, par: T.par, fern: T.fern, tx: T.tl[0] + (rnd() - 0.5) * 0.14, ty: T.tl[1] + (rnd() - 0.5) * 0.14, lum: T.lum });
+      T.x = nx; T.y = ny; T.done += step * (1 + 0.1 * Math.max(0, dk - ICE_RG));   // supersaturation falls away from the joint
+      const pb = T.fern ? [0.48, 0.26, 0][T.gen] : [0.45, 0.2, 0][T.gen];
+      if (T.done > (T.fern && !T.gen ? 1.1 : 0.35) && rnd() < pb) {
+        const rem = T.len - T.done;
+        for (const sg of rnd() < 0.6 ? [-1, 1] : [rnd() < 0.5 ? -1 : 1]) {
+          const L = (T.gen ? rem * 0.45 : Math.min(3.2, rem * 0.65)) * (0.55 + 0.45 * rnd());
+          if (L > 0.45) next.push({ x: T.x, y: T.y, an: T.an + sg * Math.PI / 3, len: L, done: 0, w: T.w * (T.gen ? 0.72 : 0.62), gen: T.gen + 1, fern: T.fern, br: nb++, par: T.br, lum: T.lum, tl: T.tl });
+        }
+      }
+      return true;
+    };
+    for (let round = 0; round < 40 && tips.length; round++) {
+      const next = [];
+      for (let i = tips.length - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0, t = tips[i]; tips[i] = tips[j]; tips[j] = t; }
+      // a fern's stem sticks out furthest into the vapour, so it grows fastest (the tip instability that makes dendrites)
+      for (const T of tips) if (advance(T, next) && (!(T.fern && !T.gen) || advance(T, next))) next.push(T);
+      tips = next;
+    }
+    // hoarfrost needles on the ridge's flanks, leaning out over the clear bead
+    for (const l of lines) for (let t = rnd() * 0.5; t < l.L; t += 0.35 + 0.5 * rnd()) {
+      const sd = rnd() < 0.5 ? -1 : 1, nx = -l.uy * sd, ny = l.ux * sd, an = Math.atan2(ny, nx) + (rnd() - 0.5) * 1.5, L = 0.4 + 1.3 * Math.pow(rnd(), 1.8);
+      const rc = RC(l.s0 + t), x0 = l.ax + l.ux * t + nx * (rc - 0.15), y0 = l.ay + l.uy * t + ny * (rc - 0.15);
+      if (!owns(x0, y0)) continue;
+      add({ kind: 2, ax: x0, ay: y0, bx: x0 + Math.cos(an) * L, by: y0 + Math.sin(an) * L, w0: 0.15 + 0.06 * rnd(), w1: 0.04, br: -2, par: -2, tx: (rnd() - 0.5) * 1.6, ty: (rnd() - 0.5) * 1.6, lum: 0.95 + 0.08 * rnd() });
+    }
+    // the rime ridge: clumps heaped along the middle of the bead, so its edge is lumpy but never breaks
+    const clump = (px, py, nx, ny, s) => {
+      const rc = RC(s), d = (rnd() * 2 - 1) * (rc - 0.45), rad = 0.3 + 0.38 * rnd(), x0 = px + nx * d, y0 = py + ny * d;
+      if (owns(x0, y0)) add({ kind: 3, ax: x0, ay: y0, bx: x0, by: y0, w0: rad, w1: rad, h: 0.35 + 0.45 * (1 - (d / rc) ** 2) + 0.25 * rnd(), br: -3, par: -3 });
+    };
+    for (const l of lines) for (let t = 0; t <= l.L; t += 0.16) clump(l.ax + l.ux * t, l.ay + l.uy * t, -l.uy, l.ux, l.s0 + t);
+    for (const a of arcs) for (let an = 0; an < a.sw; an += 0.16 / a.rho) { const c = Math.cos(a.sg * an), sn = Math.sin(a.sg * an), dx = a.rx * c - a.ry * sn, dy = a.rx * sn + a.ry * c; clump(a.cx + dx * a.rho, a.cy + dy * a.rho, dx, dy, a.s0 + an * a.rho); }
+    iceG = { S, grid };
+  }
+  // a crystal facet's glint: its normal against the half-vector between the window and the eye (a sharp lobe: few facets line up)
+  const iceGlint = (tx, ty) => { const l = Math.sqrt(tx * tx + ty * ty + 1), c = (-tx * HV[0] - ty * HV[1] + HV[2]) / l; return c > 0.9 ? Math.pow(c, 45) : 0; };
   function matIce(q) {
-    const hw = 4.5, r = bodyR(q), x = q.x, y = q.y;
-    const hwv = hw + 0.35 * (fbm(q.s * 0.12 + 4, 0.5, 2) - 0.5);
-    if (r > hwv + 0.4) return;
-    const pr = c01(1 - (r / hwv) ** 2.4);
-    let h = 4.3 * Math.pow(pr, 0.42) + 0.34 * (fbm(x * 0.3, y * 0.3, 3) - 0.5) * pr + 0.05 * vn(x * 2.2, y * 2.2) * pr;
-    // what scatters inside: a feathery cloudy core of trapped air, a few bubbles, frost on the skin
-    const endF = q.e > -1.5 && !q.jend ? c01(-q.e * 0.4) : 1;
-    const core = Math.exp(-(q.d * q.d) / 1.8) * sst(0.3, 0.75, fbm(x * 0.22, y * 0.22, 3)) * (0.7 + 0.3 * vn(x * 1.6, y * 1.6)) * endF;
-    let bub = 0;
-    { const c = 1.3, gx = x / c, gy = y / c, ix = Math.floor(gx), iy = Math.floor(gy);
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        const cx = ix + di, cy = iy + dj, h1 = hs(cx * 5 + 3, cy * 7 + 1);
-        if (h1 > 0.17) continue;
-        const bx = (cx + hs(cx, cy + 50) - gx) * c, by = (cy + hs(cx + 50, cy) - gy) * c, rb = 0.09 + 0.2 * hs(cx + 9, cy + 9), dd = hyp(bx, by);
-        if (dd < rb + 0.06) { const ring = sst(rb * 0.55, rb, dd) * (1 - sst(rb, rb + 0.06, dd)), lit = c01(0.5 - (bx * DX + by * DY) / rb); bub = Math.max(bub, ring * (0.45 + 0.55 * lit), dd < rb * 0.5 ? 0.08 : 0); }
-      } }
-    bub *= c01(1.1 - r / hwv);
-    const frost = sst(0.56, 0.74, fbm(x * 0.3 + 7, y * 0.3, 3)) * (0.45 + 0.55 * sst(0.4, 0.7, vn(x * 6.5, y * 6.5))) * (0.45 + 0.55 * (1 - pr));
-    let crack = 0;
-    { const cp = 15, ci = Math.floor(q.s / cp), cs = (hs(ci, 77) - 0.5) * 1.6, cpos = ci * cp + cp * (0.25 + 0.5 * hs(ci, 78));
-      if (hs(ci, 79) < 0.6) { const dist = Math.abs(q.s - cpos - q.d * cs); crack = c01(1 - dist / 0.13) * c01(1 - Math.abs(q.d) / (hw * (0.45 + 0.4 * hs(ci, 80)))); } }
-    const sc = Math.min(1, core * 0.6 + bub + frost * 0.85 + crack * 0.75);
-    q.h = h - crack * 0.1; q.al = c01(0.28 + 0.12 * pr + sc * 0.66) * aa(hwv - r, q.k);
-    q.r = 0.48 + 0.44 * sc; q.g = 0.78 + 0.17 * sc; q.b = 0.95 + 0.05 * sc;
-    q.mt = 3; q.ks = 1.0 - frost * 0.7; q.sh = 240 - frost * 200; q.op = 0.5 + 0.45 * sc;
+    const G = iceG, r = bodyR(q), x = q.x, y = q.y;
+    if (r > ICE_MAX + 1.2 || !G) return;
+    // the bead keeps one width near junctions, so the three runs meet cleanly
+    const jw = q.jend ? sst(-6, -1.5, q.e) : 0;
+    const sd0 = q.seed % 89, rc = iceRc(q.s, sd0, jw), rg = iceRg(q.s, sd0, jw) + (1 - jw) * 0.12 * (vn(x * 1.3, y * 1.3) - 0.5);
+    const cell = G.grid.get(iceKey(Math.floor(x / ICE_CS), Math.floor(y / ICE_CS)));
+    let A = 0, R = 0, Gc = 0, Bc = 0, h = 0, ks = 0.04, sh = 10, op = 0;
+    const over = (a, cr, cg, cb, hh, k2, s2, o2) => { if (a <= 0) return; R = cr * a + R * (1 - a); Gc = cg * a + Gc * (1 - a); Bc = cb * a + Bc * (1 - a); A = a + A * (1 - a); h += Math.max(0, hh) * a; if (a > 0.4) { ks = k2; sh = s2; } op = Math.max(op, o2 * a); };
+    // haze and single grains on the tiles, thinning with distance from the joint
+    if (r > rg - 0.5) {
+      const out = r - rg, haze = 0.3 * Math.exp(-out / 1.5) * (0.6 + 0.6 * fbm(x * 0.35, y * 0.35, 2));
+      const dens = 0.5 * Math.exp(-out / 2.6), gr = vn(x * 2.7 + 31, y * 2.7), grain = sst(1 - dens * 0.3, 1 - dens * 0.3 + 0.05, gr);
+      over(c01(haze), ICE_FERN[0], ICE_FERN[1], ICE_FERN[2], 0.05, 0.02, 8, 0.2);
+      if (grain > 0) over(grain * 0.8, ICE_FERN[0], ICE_FERN[1], ICE_FERN[2], 0.2 + 0.3 * grain, 0.05, 8, 0.4);
+    }
+    // the clear bead in the joint: dark (you see into the gap), glossy, with a rounded meniscus
+    const cg = aa(rg - r, q.k);
+    // (its rim thins over the tiles' rounded arrises, so there the tile shows through; it mirrors the big window softly)
+    if (cg > 0) { const m = c01((rg - r) / 1.1), hg = 0.55 * Math.sqrt(m * (2 - m)), lt = 1 + 2.2 * (1 - m) ** 2; over(cg * (0.95 - 0.3 * (1 - m) ** 2), ICE_GLAZE[0] * lt, ICE_GLAZE[1] * lt, ICE_GLAZE[2] * lt, hg, 0.4, 30, 0.15); }
+    // the ferns, short crystals and needles grown in icePrep: translucent where thin; a facet that lines up glints
+    let best = -1e9, bs = null, bt = 0;
+    for (const id of cell || []) {
+      const sg = G.S[id]; if (sg.kind === 3) continue;
+      const vx = sg.bx - sg.ax, vy = sg.by - sg.ay, l2 = vx * vx + vy * vy || 1e-9, t = c01(((x - sg.ax) * vx + (y - sg.ay) * vy) / l2);
+      const sd = (sg.w0 + (sg.w1 - sg.w0) * t) - hyp(x - sg.ax - vx * t, y - sg.ay - vy * t);
+      if (sd > best) { best = sd; bs = sg; bt = t; }
+    }
+    if (bs) {
+      const cv = aa(best, q.k * 1.3);
+      if (cv > 0) {
+        const w = bs.w0 + (bs.w1 - bs.w0) * bt, thick = c01(w / 0.34), a = cv * (bs.kind === 2 ? 0.9 : 0.55 + 0.4 * thick);
+        const L = bs.lum + iceGlint(bs.tx, bs.ty) * 4;
+        over(a, ICE_FERN[0] * L, ICE_FERN[1] * L, ICE_FERN[2] * L, bs.kind === 2 ? 1.0 : 0.3 + 0.5 * thick, 0.06, 14, 0.5);
+      }
+    }
+    // the ridge of packed rime: a core and the clumps heaped on it
+    let hb = 0, cov = 0;
+    if (r < rc + 1.3) {
+      cov = aa(rc - 0.5 - r, q.k); hb = cov > 0 ? 0.7 * Math.sqrt(c01(1 - (r / (rc - 0.3)) ** 2)) : 0;
+      for (const id of cell || []) {
+        const c = G.S[id]; if (c.kind !== 3) continue;
+        const dd = hyp(x - c.ax, y - c.ay); if (dd > c.w0 + 0.3) continue;
+        cov = Math.max(cov, aa(c.w0 - dd, q.k));
+        if (dd < c.w0) hb = Math.max(hb, c.h + c.w0 * 0.6 * Math.sqrt(1 - (dd / c.w0) ** 2));
+      }
+    }
+    if (cov > 0) {
+      // matte white, made of tiny crystal facets at random tilts, so a few catch the window
+      const fc = 0.5, gx = x / fc, gy = y / fc, ix = Math.floor(gx), iy = Math.floor(gy);
+      let bd = 1e9, fi = 0, fj = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const cx = ix + di, cy = iy + dj, dd = (cx + hs(cx * 3 + 7, cy * 5 + 1) - gx) ** 2 + (cy + hs(cx * 5 + 2, cy * 3 + 9) - gy) ** 2; if (dd < bd) { bd = dd; fi = cx; fj = cy; } }
+      const fh = hs(fi * 7 + 3, fj * 11 + 5), g = 0.86 + 0.14 * fh + iceGlint((hs(fi * 13 + 1, fj * 17 + 4) - 0.5) * 1.7, (hs(fi * 19 + 6, fj * 7 + 2) - 0.5) * 1.7) * 5 * c01(1 - Math.sqrt(bd) * fc / 0.3);   // the facet: a small flat face at the cell's heart
+      over(cov, ICE_RIME[0] * g, ICE_RIME[1] * g, ICE_RIME[2] * g, hb + 0.06 * fh, 0.05, 12, 0.9);
+    }
+    if (A <= 0.002) return;
+    q.al = A; q.r = R / A; q.g = Gc / A; q.b = Bc / A; q.h = Math.max(0.02, h); q.ks = ks; q.sh = sh; q.op = Math.max(0.05, op);
   }
 
   // ---- Gold Bar: kilo cast ingots laid end to end, touching at the foot. Each is a frustum, stamped top smaller than the foot,
@@ -1125,7 +1268,7 @@ defSkins((() => {
     brick: { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 },
     hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.3, hmax: 8.6 },
     rope: { mat: matRope, mode: 'round', rho: 7, reach: 7.4, hmax: 9.8, sha: 0.56, aoa: 0.56, rechain: 1 },
-    ice: { mat: matIce, mode: 'round', rho: 6, reach: 5.0, hmax: 4.9, caustic: 1 },
+    ice: { mat: matIce, prep: icePrep, mode: 'round', rho: 4, reach: 10.2, hmax: 3.6, sha: 0.55 },
     gold: { mat: matGold, mode: 'mitre', reach: 6.2, hmax: 4.6, metal: goldMetal, sha: 0.62 },
     laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 6.8, reach: 4.2, hmax: 14.6, part: false, sha: 0.72, pen: 0.85 },
     lava: { mat: matLava, mode: 'round', rho: 7, reach: 6.3, hmax: 3.4, emissive: true, glow: 8, layers: lavaLayers, anim: lavaAnim },
