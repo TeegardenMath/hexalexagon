@@ -1100,6 +1100,9 @@ defSkins((() => {
   // ---- Lava: a small channelised pāhoehoe flow seen from above. Black glassy levees, wrinkled into ropes and cracked
   // into plates whose cracks glow dull red; between them an open channel of melt, hottest (yellow) down the middle and
   // cooling to orange-red at the banks, with rafts of thin dark skin floating on it. Colour follows temperature (Planck).
+  // Each run flows one way and arrives in surges: lobes that swell to one side toward a blunt front and pinch behind the
+  // next, so the width and banks wander; hot and torn at a pinch, a bend or a junction, crusting over toward each front into
+  // a lid of ropes bowed downstream; now and then a toe breaks out over a thin bank.
   // The melt's light ripples downstream: three baked layers whose opacities swing 120° apart sum exactly to a travelling
   // wave (Σ (½+½cos(ωt−2πi/3))(1+cos(φ−2πi/3)) = 3/2 + 3/4·cos(φ−ωt)); φ runs with arc length, so it flows round every bend.
   const LAVA_T0 = 850, LAVA_T1 = 1500, LAVA_LAM = 6, LAVA_RIP = 0.8;
@@ -1132,58 +1135,108 @@ defSkins((() => {
     LV_C.w = 0.5 * (Math.sqrt(f2) - Math.sqrt(f1)); LV_C.id = id; LV_C.id2 = id2; LV_C.nu = nu; LV_C.nv = nv;
     return LV_C;
   }
+  const LAVA_LOBE = 32;   // mean length of a surge lobe, board units (a tile edge is 50)
+  const lavaSmax = (a, b, k) => { const h = c01(0.5 + 0.5 * (a - b) / k); return b + (a - b) * h + k * h * (1 - h); };
   function matLava(q) {
-    const d = q.d, s = q.s, sd = (q.seed % 997) * 0.731, r = bodyR(q);
-    const hw = 5.7 + 0.3 * (fbm(s * 0.09 + sd, 0.7, 2) - 0.5);
-    if (r > hw + 0.5) return;
-    const free = q.e > -1e8 && !q.jend, front = free ? sst(-4, 1, q.e) : 0;     // a free end is the flow front: the channel stops short, under a crusted lobe
-    const ch = 2.55 + 0.5 * (fbm(s * 0.1 + sd, 4.1, 2) - 0.5), rc = free ? hyp(Math.max(0, q.e + 2.2), d) : Math.abs(d);
-    const sp = s + 0.11 * d * d, side = d < 0 ? 1 : 0;                       // flow coordinate: the middle runs ahead, so folds bow downstream
-    const rope = Math.sin(TAU * sp / 1.8 + 1.8 * fbm(q.x * 0.3 + sd, q.y * 0.3, 2));
+    const d = q.d, s = q.s, tot = q.tot, sd = (q.seed % 997) * 0.731, si = q.seed % 241;
+    // which way this run flows, and how far downstream a point is
+    const dir = hs(si, 61) < 0.5 ? 1 : -1, sf = dir > 0 ? s : tot - s;
+    // the flow arrives in surges: lobes of uneven length, each swelling toward a blunt front and pinching behind the next.
+    // Near the run's ends it settles to a standard width, so it meets the walls it joins (and its own cap) cleanly.
+    const endT = sst(1, 8, Math.min(s, tot - s));
+    const psi = sf / LAVA_LOBE + 0.28 * fbm(sf * 0.03 + sd, 1.7, 2), ln = Math.floor(psi), t = psi - ln, li = (ln * 7 + si) & 1023;
+    const A = 0.3 + 0.7 * hs(li, 3), bias = (hs(li, 5) < 0.5 ? -1 : 1) * (0.55 + 0.45 * hs(li, 7)), f0 = Math.sin(Math.PI * Math.pow(t, 2.4)) * A;   // a lobe swells slowly, mostly to one side (so the flow meanders), and ends in a blunt front
+    const wn = (o) => 0.4 * (fbm(sf * 0.1 + sd + o, 3.3 + o, 2) - 0.5);
+    const hwR = 5.4 + endT * (-0.8 + 2.1 * f0 * (1 + bias) * 0.6 + wn(0)), hwL = 5.4 + endT * (-0.8 + 2.1 * f0 * (1 - bias) * 0.6 + wn(5));
+    const mid = (hwR - hwL) / 2, halfW = (hwR + hwL) / 2;
+    const free = q.e > -1e8 && !q.jend, ee = free ? Math.max(0, q.e) : 0;
+    let edge = halfW - hyp(ee, d - mid);
+    // an overflow tongue: now and then a lobe spills a little toe over its bank, pointing downstream
+    let tg = -1e9, tgTip = 0, tgCore = 0, tgBreach = 0;
+    if (endT > 0.3 && hs(li, 9) < 0.35) {
+      const sg = bias > 0 ? -1 : 1, hws = sg > 0 ? hwR : hwL, t0 = 0.22 + 0.22 * hs(li, 11);   // it breaks out where the bank is thin
+      {   // a breakout: a flat toe spreading alongside, tapering upstream, blunt at its downstream end (smaller where the bank already bulges)
+        const at = (t - t0) * LAVA_LOBE, ot = sg * d - hws, hh = hs(li, 13), ex = 3.2 + 1.2 * hh, ey = 0.2 + 0.4 * hs(li, 15), rr = (1.9 + 0.5 * hh) * sst(7.0, 5.6, hws) * sst(0.3, 0.7, endT);
+        tg = rr - hyp((at - ex) * (at < ex ? 0.42 : 0.8), ot - ey); tgTip = c01((ot - ey) / rr + 0.3);
+        tgCore = c01(tg / Math.max(0.2, rr)) * sst(-0.5, 0.3, ot);                                // its hot middle, fed through a breach in the bank
+        tgBreach = sst(1.3, 0.2, Math.abs(at - ex * 0.45)) * sst(-3, -0.5, ot) * (1 - sst(ey, ey + 1, ot));
+        edge = lavaSmax(edge, tg, 1.5);
+      }
+    }
+    if (edge < -0.6) return;
+    // the channel: off-centre toward the bulging side, wider in a lobe, narrow and fast at a pinch
+    const cc = endT * (0.6 * mid + 1.0 * (fbm(sf * 0.06 + sd, 6.1, 2) - 0.5));
+    const sideW = d > cc ? hwR - cc : hwL + cc;
+    const chW = Math.max(0.9, Math.min(sideW - 2.0, 2.4 + endT * (0.9 * f0 - 0.3 + 1.2 * (fbm(sf * 0.07 + sd, 4.1, 2) - 0.5))));
+    const up = free && (q.end === 0) === (dir > 0);                               // the upstream end of a free run is the source: open to the end
+    const dd = d - cc, rc = free && !up ? hyp(Math.max(0, q.e + 2.2), dd) : free ? hyp(Math.max(0, q.e - 0.6), dd) : Math.abs(dd);
+    // heat: hot where the flow is fast (just past a pinch, at bends and junctions), cooling and crusting toward each lobe's front,
+    // and in hotter and cooler stretches along the run
+    // hottest where it tears through a pinch, crusting slowly over the lobe, torn open again quickly at the next pinch; some lobes stay open
+    const neck = Math.max(sst(0.45, 0.02, t), sst(0.84, 1, t)) * endT, cool = sst(0.15, 0.78, t) * (1 - sst(0.84, 1, t)) * (0.15 + 0.85 * hs(li, 19)) * endT;
+    const bendD = Math.min(q.seg > 0 ? q.a : 1e9, q.seg >= 0 && q.seg < q.n - 1 ? q.L - q.a : 1e9), bend = sst(7, 0, bendD);
+    const jn = q.jend || q.stub ? sst(8, 0, Math.min(Math.abs(s), Math.abs(tot - s))) : 0;
+    const shear = c01(Math.max(neck, bend * 0.8, jn * 0.8));
+    const hv = fbm(sf * 0.028 + sd, 9.1, 2), heat = c01(0.5 + 0.5 * neck - 0.65 * cool + 1.2 * (hv - 0.5) + 0.25 * shear);
+    const front = free && !up ? sst(-4, 1, q.e) : 0;
+    // ropy folds bowed into chevrons that point downstream (the middle runs ahead)
+    const pf = sf + 0.32 * dd * dd, side = d < cc ? 1 : 0;
+    const rope = Math.sin(TAU * pf / 2.1 + 1.5 * fbm(q.x * 0.3 + sd, q.y * 0.3, 2));
     LV_E[0] = LV_E[1] = LV_E[2] = 0;
     let h, cr, cg, cb, ks, sh = 70;
     q.u = 0; q.v = 0;
-    if (rc < ch) {
-      // ---- the channel: melt under a thin orange skin, torn yellow where it stretches, with rafts of thicker crust riding on it
-      const x = rc / ch, core = (1 - x * x) ** 1.5, C = lavaCells(sp / 7.5 + sd, d / 2.6 + 0.5, 7.5, 2.6), hid = hs(C.id, 3);
-      const co = sst(0.58, 0.78, fbm(s * 0.075 + sd + 3, 2.2, 2));               // stretches where the skin has thickened and the melt is crusting over
-      const cwC = (0.3 + 0.35 * core) * (1 - 0.5 * co), open = hid < (0.64 + 0.14 * core) * (1 - 0.6 * co);
-      const raft = open ? 0 : sst(-0.15, 0.25, C.w - cwC) * sst(ch - 0.2, ch - 0.9, rc);
-      const skin = fbm(sp * 0.14 + sd, d * 1.1 + 3, 2), tr = fbm(sp * 0.1 + sd + 9, d * 1.3, 2), tear = sst(0.55, 0.85, 1 - Math.abs(2 * tr - 1));   // streaks drawn out along the flow
-      const Tm = 1075 + 230 * core + 140 * tear * (0.4 + 0.6 * core) * (1 - co) - 120 * sst(0.42, 0.75, skin) - 70 * co, melt = 1 - raft;
+    if (rc < chW) {
+      // ---- the channel: melt under a thin skin, torn and stretched along the flow; rafts of crust ride it, more as it cools
+      const x = rc / chW, core = (1 - x * x) ** 1.5;
+      const C = lavaCells((sf + 0.1 * dd * dd) / 8.5 + sd, dd / 2.2 + 0.5, 8.5, 2.2), hid = hs(C.id, 3);
+      const crust = c01(0.1 + 0.6 * cool + 1.4 * (0.5 - heat) - 0.5 * shear);   // where cool, a lid of crust, its seams glowing
+      const cwC = (0.28 + 0.4 * core) * (1 - 0.6 * crust), open = hid < 0.85 - 0.75 * crust;
+      // where it has crusted right over, a lid of skin dragged into ropes that bow downstream (the middle runs ahead): its seams glow
+      const lid = sst(0.42, 0.78, crust), pl = sf + 0.45 * dd * dd, lq = fr(pl / 3.4 + 0.35 * fbm(sf * 0.08 + sd, dd * 0.3 + 2, 2)), sdist = Math.abs(lq - 0.5) * 3.4;
+      const seam = c01(1 - sdist / (0.32 + 0.25 * shear));
+      const raft = Math.max(open ? 0 : sst(-0.15, 0.25, C.w - cwC) * sst(chW - 0.2, chW - 0.8, rc), lid * (1 - seam));
+      const tr = fbm(pf * 0.09 + sd + 9, dd * 1.4, 2), tear = sst(0.55, 0.85, 1 - Math.abs(2 * tr - 1)) * (0.4 + 0.6 * shear + 0.4 * heat);   // tears, drawn out along the flow
+      const fold = 0.5 + 0.5 * rope, skin = fbm(pf * 0.14 + sd, dd * 1.1 + 3, 2);
+      const Tm = 1030 + 300 * core * (0.45 + 0.55 * heat) + 150 * tear - 120 * sst(0.42, 0.75, skin) * (1 - heat) - 110 * fold * crust, melt = 1 - raft;
       lavaGlow(Tm, melt);
-      lavaGlow(1250 + 100 * core, 0.6 * melt * sst(0.25, 0, C.w - cwC + 0.12) * (open ? 0 : 1));   // the gap round a raft: fresh melt, brighter
-      const amp = sst(0.3, 0.7, fbm(sp * 0.18 + sd + 4, d * 0.4, 2));
-      q.u = TAU * (sp / LAVA_LAM + 0.8 * fbm(q.x * 0.22 + sd, q.y * 0.22, 2)); q.v = LAVA_RIP * melt * (0.25 + 0.75 * amp);
-      const rim = c01(1 - (C.w - cwC) / 0.45);                                    // a raft is thinnest, and glows, at its torn rim
-      lavaGlow(960 + 140 * rim + 60 * core, raft * (0.2 + 0.7 * rim * rim));
+      lavaGlow(1240 + 100 * core, 0.6 * melt * sst(0.25, 0, C.w - cwC + 0.12) * (open ? 0 : 1) * (1 - lid));   // the gap round a raft: fresh melt
+      const amp = sst(0.3, 0.7, fbm(pf * 0.18 + sd + 4, dd * 0.4, 2));
+      q.u = TAU * (pf / LAVA_LAM + 0.6 * fbm(q.x * 0.22 + sd, q.y * 0.22, 2)); q.v = LAVA_RIP * melt * (0.25 + 0.75 * amp) * (0.5 + 0.5 * heat);
+      const rim = c01(1 - (C.w - cwC) / 0.45);
+      lavaGlow(960 + 140 * rim + 60 * core, raft * (0.2 + 0.7 * rim * rim) * (1 - lid));
+      lavaGlow(960 + 150 * Math.exp(-sdist / 0.5), raft * lid * (0.12 + 0.6 * Math.exp(-sdist / 0.45)));   // the lid's ropes, glowing where they part
       const g = 0.7 + 0.6 * hs(C.id, 17), tilt = (C.nu * (hid - 0.5) + C.nv * (hs(C.id, 29) - 0.5)) * 0.08;
-      h = 1.0 + 0.06 * core + raft * (0.38 + 0.1 * rope + tilt) - 0.04 * tear;
+      h = 1.0 + 0.06 * core + raft * (0.38 + (0.12 * rope + tilt) * (1 - lid) + lid * 0.3 * Math.sin(Math.PI * c01(sdist / 1.7))) + 0.07 * rope * crust * melt - 0.04 * tear;
       cr = (LV_RAFT[0] * raft + 0.03 * melt) * g; cg = (LV_RAFT[1] * raft + 0.015 * melt) * g; cb = (LV_RAFT[2] * raft + 0.01 * melt) * g;
       ks = 0.22 * raft + 0.3 * melt; sh = raft > 0.5 ? 34 : 90;
     } else {
-      // ---- the levees: glassy black crust, ropy near the channel, split across by cracks; dull red in the open ones
-      const u = c01((rc - ch) / Math.max(0.3, rc - ch + hw - r)), crest = 0.34;
+      // ---- the banks: glassy black crust, ropy near the channel; cracks that shear open where the flow is fast; toes at a front
+      const u = c01((rc - chW) / Math.max(0.3, rc - chW + edge)), crest = 0.34;
       const hl = u < crest ? 1.0 + 1.65 * Math.sin(Math.PI / 2 * u / crest) : 2.65 * Math.sqrt(c01(1 - ((u - crest) / (1 - crest)) ** 2)) + 0.2;
-      const C = lavaCells(sp / 4.6 + sd + side * 0.5, (d - (side ? -1 : 1) * (ch + 1.5)) / 3.6, 4.6, 3.6), hid = hs(C.id, 3);
-      const brkN = fbm(sp * 0.16 + sd + side * 31, 5.3 + side * 7, 2);
-      const brk = Math.max(sst(0.64, 0.84, brkN) * sst(0.3, 0.8, u), front > 0 ? front * sst(0.45, 0.7, fbm(q.x * 0.35 + sd, q.y * 0.35, 2)) * sst(0.3, 0.75, u) : 0);   // breakouts at the margin and the front's toe
-      const hot = hs(C.id ^ C.id2, 41) < 0.4 || brk > 0.3;                      // some cracks are open to the melt below; the rest have cooled black
-      const cwB = 0.32 + 0.1 * (1 - u) + 0.5 * brk, crack = c01(1 - C.w / cwB);
-      const inner = sst(0.16, 0, u);                                              // the levee's lip, still hot where it meets the melt
-      const tilt = (C.nu * (hid - 0.5) + C.nv * (hs(C.id, 17) - 0.5)) * 0.06;
-      h = hl + 0.16 * rope * sst(0.85, 0.15, u) * sst(0.3, 0.7, fbm(sp * 0.2 + sd, d * 0.5 + 8, 2)) + tilt - 0.6 * crack * crack + 0.08 * (vn(q.x * 1.2, q.y * 1.2) - 0.5);
+      const C = lavaCells((sf + (side ? -0.9 : 0.9) * dd * shear) / 6.5 + sd + side * 0.5, (dd - (side ? -1 : 1) * (chW + 1.5)) / 3.4, 6.5, 3.4), hid = hs(C.id, 3);
+      const brkN = fbm(sf * 0.16 + sd + side * 31, 5.3 + side * 7, 2);
+      const toe = Math.max(sst(0.7, 0.88, brkN) * sst(0.75, 1, t) * A, front > 0 ? front * sst(0.45, 0.7, fbm(q.x * 0.35 + sd, q.y * 0.35, 2)) : 0, tg > -0.5 ? sst(0.45, 0.95, tgTip) : 0);
+      const brk = toe * sst(0.3, 0.7, u) * sst(0.6, 0.25, edge);                  // breakouts at the lobe fronts and tongue tips, inside the black rim
+      const hot = hs(C.id ^ C.id2, 41) < 0.2 + 0.55 * shear + 0.2 * heat || brk > 0.3;
+      const cwB = 0.3 + 0.12 * (1 - u) + 0.25 * shear + 0.5 * brk, crack = c01(1 - C.w / cwB) * sst(0.15, 0.55, edge);
+      const inner = sst(0.16, 0, u);
+      const tilt = (C.nu * (hid - 0.5) + C.nv * (hs(C.id, 17) - 0.5)) * 0.035;
+      h = hl + 0.18 * rope * sst(0.85, 0.15, u) + tilt - 0.6 * crack * crack + 0.08 * (vn(q.x * 1.2, q.y * 1.2) - 0.5);
+      if (tg > -1e8) { const wT = sst(-1.2, 0.4, tg - (halfW - hyp(ee, d - mid))); h += (0.5 + 1.4 * Math.sqrt(c01(tg / 1.4)) - h) * wT; }   // the tongue: a low, rounded toe of new crust
       const ox = (hot ? Math.exp(-C.w / 0.4) : 0) * (0.6 + 0.6 * brk), g = 0.75 + 0.5 * hid + 0.3 * vn(q.x * 0.9 + sd, q.y * 0.9);
       cr = (LV_CRUST[0] + LV_OX[0] * ox) * g; cg = (LV_CRUST[1] + LV_OX[1] * ox) * g; cb = (LV_CRUST[2] + LV_OX[2] * ox) * g;
       ks = 0.5 * (1 - crack); sh = 40;
       if (hot) {
-        lavaGlow(990 - 120 * u + 220 * brk, crack * (0.6 + 0.8 * brk));          // the crack: dull red, orange at a breakout
-        lavaGlow(900 + 60 * brk, Math.exp(-C.w / 0.3) * 0.3 * (1 - crack));       // the crust beside it, just glowing
+        lavaGlow(980 - 110 * u + 140 * shear + 230 * brk, crack * (0.6 + 0.5 * shear + 0.8 * brk));
+        lavaGlow(900 + 60 * brk, Math.exp(-C.w / 0.3) * 0.3 * (1 - crack));
       }
-      lavaGlow(1120 - 220 * c01((rc - ch) / 0.45), inner * 0.7);
+      lavaGlow(1060 + 140 * brk, brk * 0.55);                                    // a toe's skin, glowing through
+      const tgHot = Math.max(tgCore * sst(0.35, 0.9, edge), tgBreach * sst(0.3, 0.8, edge) * 0.8);   // an overflow: new melt through the breach and in the toe
+      if (tgHot > 0) { lavaGlow(1050 + 200 * tgHot, tgHot * 0.95); const m = 1 - 0.8 * tgHot; cr *= m; cg *= m; cb *= m; ks *= m; h -= 0.8 * tgBreach * sst(0.3, 0.8, edge); }
+      lavaGlow(1080 + 80 * heat - 220 * c01((rc - chW) / 0.45), inner * 0.7);
       if (crack > 0.3) { const m = 1 - crack * 0.8; cr *= m; cg *= m; cb *= m; }
     }
-    q.h = h; q.al = aa(hw - r, q.k * 1.8); q.r = cr; q.g = cg; q.b = cb; q.ks = ks; q.sh = sh;
+    q.h = h; q.al = aa(edge, q.k * 1.8); q.r = cr; q.g = cg; q.b = cb; q.ks = ks; q.sh = sh;
     q.er = LV_E[0]; q.eg = LV_E[1]; q.eb = LV_E[2];
   }
   // lava: its extra layers, baked with the run. The heat it throws on the tiles round it (a blurred copy of its light), and the
@@ -1412,7 +1465,7 @@ defSkins((() => {
     ice: { mat: matIce, prep: icePrep, mode: 'round', rho: 4, reach: 10.2, hmax: 3.6, sha: 0.55 },
     gold: { mat: matGold, mode: 'mitre', reach: 6.2, hmax: 4.6, metal: goldMetal, sha: 0.62 },
     laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 6.8, reach: 4.2, hmax: 14.6, part: false, sha: 0.72, pen: 0.85 },
-    lava: { mat: matLava, mode: 'round', rho: 7, reach: 6.3, hmax: 3.4, emissive: true, glow: 8, layers: lavaLayers, anim: lavaAnim },
+    lava: { mat: matLava, mode: 'round', rho: 7, reach: 11.2, hmax: 3.4, emissive: true, glow: 8, layers: lavaLayers, anim: lavaAnim },
     velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 8.0, reach: 5.6, hmax: 14.4, sha: 0.58 },
     field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 1.6, part: false, sha: 0.75 },
   };
