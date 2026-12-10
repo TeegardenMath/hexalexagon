@@ -427,41 +427,85 @@ defSkins((() => {
     },
   };
 
-  // ---- Rubber Stamp: a rubber stamp inked and pressed on a card of cream stock. The ink is squeezed to the rim of
-  // the rubber (a darker edge and a hair of squash beyond it), thin and mottled in the middle, salted with white where
-  // the paper's tooth didn't touch; the pressure falls off to one side; on some the stamp rocked and printed a faint
-  // second edge. The die has a dotted keyline cut into it. Picked: a second, outline-only stamp.
+  // ---- Rubber Stamp: a red-rubber die (a solid hexagon, a dotted keyline cut into it) inked on a felt pad and pressed
+  // by hand onto a hexagonal tag of cream cotton card. The physics, in order: the card's relief (tooth, plus loose fibres
+  // lying in its face); the hand's pressure, heavier to one side; the rubber reaches the tops of the relief and misses
+  // its valleys (salt, heavier where the pressure is light), but its edge bulges and prints solid; the pad left the ink
+  // blotchy on the rubber and it beaded into a fine reticulation; ink is pushed to the rim (a darker edge) and a hair
+  // squeezed past it, wicking out along fibres. Struck by hand: a touch off-centre and off-square, the card dented a hair
+  // under the die. Matte: the dye is in the fibres. Picked: a second, outline-only stamp of the same die.
+  const STP = new Map();                              // per scale: the card's relief, shared by every variant (each reads its own window)
+  function stampPaper(K) {
+    let f = STP.get(K); if (f) return f;
+    const MG = Math.round(14 * K), w = Math.round(BW * K) + 2 * MG, h = Math.round(BH * K) + 2 * MG, n = w * h;
+    const nT = vnoise(861), nW = vnoise(862), nF = [vnoise(863), vnoise(864), vnoise(865)], FA = [0.35, 1.5, 2.6].map((a) => [Math.cos(a), Math.sin(a)]);
+    const P = new Float32Array(n), Hp = new Float32Array(n), FB = new Float32Array(n);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const u = x / K, v = y / K, t = fbm(nT, u * 1.1, v * 1.1, 2) * 0.72 + 0.28 * nT(u * 2.7 + 50, v * 2.7);
+      let fb = 0;                                     // fibres: long thin ridges lying three ways in the sheet
+      for (let k = 0; k < 3; k++) { const c = FA[k], s = u * c[0] + v * c[1], q = -u * c[1] + v * c[0], r = 1 - Math.abs(2 * nF[k](s * 0.22, q * 1.7) - 1), r4 = r * r * r * r; if (r4 > fb) fb = r4; }
+      FB[i] = fb; P[i] = 0.74 * t + 0.26 * fb;
+      Hp[i] = 0.2 * t + 0.13 * fb + 0.28 * (nW(u / 21, v / 21) - 0.5);
+    }
+    f = { w, h, MG, P, Hp, FB }; STP.set(K, f); return f;
+  }
+  let STKO = null;                                   // the card as lit: the colour of a letter knocked out of the ink
   U.stamp = {
     V: 3, mul: true, other: () => linOf('#f6f0e2'),
+    // a dark ink shows every thin patch and every speck of salt: for those, the thickness swings are evened out and the
+    // salt half-filled, so the letter and count stay crisp on it. A pale ink's picked rim is inked heavier, to read as picked
+    compose(m, fill, st) {
+      const fl = linOf(fill), L = lumL(fl), k0 = st ? 1 + 0.8 * ss(0.58, 0.8, L) : 1, k = (0.4 + 0.6 * ss(0.01, 0.14, L)) * k0, sf = 0.5 * (1 - ss(0.02, 0.16, L)), o = { other: linOf('#f6f0e2'), mul: true };
+      if (k > 0.995 && k0 < 1.005 && sf < 0.005) return compose(m, fl, o);
+      const { T, M, DIE } = m, n = T.length, T2 = new Float32Array(n), M2 = new Float32Array(n);
+      for (let i = 0; i < n; i++) { T2[i] = k0 + (T[i] - 1) * k; const fm = DIE[i] * sf; M2[i] = M[i] > fm ? M[i] : fm; }
+      return compose(Object.assign({}, m, { T: T2, M: M2 }), fl, o);
+    },
     model(m, st, v) {
-      const tooth = new Float32Array(m.w * m.h); paperCard(m, st, v, 801 + v, tooth);
-      const nM = vnoise(811 + v), nE = vnoise(821 + v), r = rng(831 + v * 3), pa = r() * 6.28, rock = v === 1 ? [0.75, -0.55] : v === 2 ? [-0.6, 0.7] : null;
-      m.T = new Float32Array(m.w * m.h);
-      const IA = 37.2;
+      const PF = stampPaper(m.K), r = rng(831 + v * 7), ow = Math.round(r() * 2 * PF.MG), oh = Math.round(r() * 2 * PF.MG);
+      const nE = vnoise(821 + v), nM = vnoise(811 + v), nB = vnoise(851 + v), wM = worley(841 + v * 17);
+      const pa = r() * 6.28, pdx = Math.cos(pa), pdy = Math.sin(pa);                  // which way the hand leant
+      const rot = (r() - 0.5) * 0.045, rc = Math.cos(rot), rs = Math.sin(rot), ox = (r() - 0.5) * 1.3, oy = (r() - 0.5) * 1.3;
+      const IA = 37.2, KA = 33.2, KL = 2 * KA / Math.sqrt(3), KS = KL / 11, RW = 4.6;    // die, keyline, its dot pitch, the picked rim's width
+      const tooth = new Float32Array(m.w * m.h), T = (m.T = new Float32Array(m.w * m.h)), DIE = (m.DIE = new Float32Array(m.w * m.h)), w = m.w;
       pix(m, (x, y, i, bx, by) => {
-        if (m.A[i] <= 0) return;
-        const fe = 0.5 * (fbm(nE, bx * 0.9, by * 0.9, 2) - 0.5);
-        const sd = sdR(bx, by, IA, 2.6) + fe, d = -sd;
-        let cov = sat(0.5 + d * m.K * 0.9);
-        // the dotted keyline, cut into the rubber (prints as paper)
-        const dk = -sdHex(bx, by, 33.2);
-        const edgeLen = (() => { const o = edgeN(bx, by), tx = -o[1], ty = o[0]; return bx * tx + by * ty; })();
-        const dot = Math.hypot(dk, ((edgeLen % 3.4) + 3.4) % 3.4 - 1.7);
-        if (!st) cov *= ss(0.55, 0.95, dot);
-        if (st) cov *= 1 - ss(4.2, 5.0, d);   // outline stamp: a broad rim only
-        // ink density: squeezed to the rim, thin and mottled inside, a pressure gradient across
-        let den = 1.02 + 0.5 * Math.exp(-Math.max(0, d) / 0.9) + 0.14 * Math.cos(Math.atan2(by, bx) - pa) * Math.hypot(bx, by) / 40;
-        const mot = fbm(nM, bx / 3.2, by / 3.2, 3); den -= 0.26 * ss(0.52, 0.8, mot);
-        cov *= 1 - 0.7 * ss(0.64, 0.8, tooth[i] * 0.5 + nM(bx * 1.9 + 9, by * 1.9) * 0.5) * ss(1.2, 3, d);   // salting
-        cov *= 0.92 + 0.08 * tooth[i];
-        // squash: a hair of ink pressed out past the rubber's edge
-        const sq = 0.35 * Math.exp(-(((sd - 0.25) / 0.35) ** 2)) * (0.6 + 0.8 * nE(bx * 0.6 + 30, by * 0.6));
-        let c2 = 0;
-        if (rock) { const s2 = sdR(bx - rock[0], by - rock[1], IA, 2.6) + fe; c2 = 0.32 * Math.exp(-(((s2 + 0.3) / 0.5) ** 2)) * (sd > -0.2 ? 1 : 0.2); }
-        const ink = 1 - (1 - cov) * (1 - sq) * (1 - c2);
-        m.M[i] = ink; m.T[i] = clamp(den * (cov > 0.05 ? 1 : 0.6), 0.2, 2.2);
+        const sd = sdR(bx, by, AP + 0.6, 2.2), d = -sd;
+        m.A[i] = sat(0.5 - sd * m.K * (st ? LIFT.sc : 1)); if (d < -1) return;
+        const q = (((i / w) | 0) + oh) * PF.w + (i % w) + ow, P = PF.P[q], fb = PF.FB[q];
+        tooth[i] = P;
+        let hg = 0.9 * ss(0, 0.6, d) + PF.Hp[q];
+        // the die, where the hand put it
+        const dx = bx - ox, dy = by - oy, ux = dx * rc + dy * rs, uy = -dx * rs + dy * rc;
+        let di = -sdR(ux, uy, IA, 2.6);
+        if (st) di = Math.min(di, RW - di);                                            // the outline stamp: a rim only
+        hg -= 0.32 * ss(-0.5, 1.2, di);                                                 // dented a hair under the rubber
+        m.Hg[i] = hg;
+        if (di < -2.5) return;
+        // pressure: leaning one way, uneven over the die, and the rubber's edge bulging under it
+        const rim = Math.exp(-Math.max(0, di) / 0.8);
+        const pr = 0.16 * (ux * pdx + uy * pdy) / 37 + 0.12 * (fbm(nB, ux / 11, uy / 11, 2) - 0.5) * 2 + 0.3 * rim;
+        // the rubber meets the tops of the relief: the valleys stay paper (salt)
+        const cont = ss(-0.07, 0.07, P - 0.3 + pr);
+        // the printed edge: ragged where fibres caught it or a valley let it go
+        const e = di + 0.7 * (P - 0.5) + 0.35 * (nE(ux * 0.45, uy * 0.45) - 0.5);
+        let cov = sat(0.5 + e * m.K * 0.9);
+        // ink load: blotched by the pad, beaded on the rubber, pushed out to the rim
+        let den = (0.72 + 0.6 * fbm(nM, ux / 7, uy / 7, 3)) * (0.86 + 0.2 * ss(0.02, 0.4, wM(ux / 1.15, uy / 1.15))) + 0.8 * Math.exp(-Math.max(0, di) / 1.4) + 0.4 * rim * rim;
+        if (!st) {                                                                     // the dotted keyline cut into the rubber
+          const kd = -sdHex(ux, uy, KA), o = edgeN(ux, uy), al = -ux * o[1] + uy * o[0] + KL / 2, kq = Math.floor(al / KS), dot = Math.hypot(kd, al - (kq + 0.5) * KS);
+          const hole = 0.5 + 0.22 * ph(kq, Math.round(Math.atan2(o[1], o[0]) * 2), 871 + v) + 0.3 * (P - 0.5);   // each hole cut by hand, a little different
+          cov *= ss(hole - 0.14, hole + 0.14, dot);
+          den += 0.45 * Math.exp(-(((dot - hole - 0.2) / 0.32) ** 2));               // ink held at the lip of each hole
+        }
+        DIE[i] = cov; cov *= cont;
+        // squash: a hair of ink squeezed out past the edge, wicking along fibres
+        const so = -di; let sq = so > -0.3 ? sat((0.6 * Math.exp(-(((so - 0.15) / 0.38) ** 2)) + 0.75 * fb * Math.exp(-Math.max(0, so) / 0.55)) * ss(-0.3, 0.2, so) * (0.55 + 0.9 * P)) : 0;
+        if (v === 2 && !st && di < 0.5) { const g2 = -sdR(ux - 0.75, uy + 0.5, IA, 2.6); sq = Math.max(sq, 0.4 * Math.exp(-(((g2 - 0.3) / 0.4) ** 2)) * (0.4 + P)); }   // this one rocked: a faint second edge
+        const ink = 1 - (1 - cov) * (1 - sq);
+        m.M[i] = ink;
+        T[i] = clamp(ink > 0.001 ? (den * cov + 1.3 * sq * (1 - cov)) / ink : 1, 0.3, 2.2);
       });
-      paperLight(m, tooth, 0.02);
+      paperLight(m, tooth, 0);
       if (st) { shadow(m, 6, false, 0.85, 3.6, 0.42, 'stamp' + st); shadow(m, 2.5, false, 0.8, 1.4, 0.2, 'stamp' + st); }
       else { shadow(m, 0.9, false, 0.85, 0.9, 0.45, 'stamp' + st); shadow(m, 0.25, false, 0.8, 0.5, 0.3, 'stamp' + st); }
     },
@@ -781,7 +825,7 @@ defSkins((() => {
     if (id === 'bubble') return bubbleInk(t);
     if (t.sel && id !== 'wire') return darkInk;
     if (id === 'wire') { const p = fillLin('wire', t.fill), L = lumL(p), k = L > 0.07 ? 0.07 / L : 1; return hexOf(p.map((c) => c * k)); }   // the letters pressed in harder
-    if (id === 'stamp') { const lw = String(t.tc).toLowerCase(); return lw === '#fff' || lw === '#ffffff' ? '#f7f1e3' : null; }   // knocked out of the ink: the card shows
+    if (id === 'stamp') { const lw = String(t.tc).toLowerCase(); return lw === '#fff' || lw === '#ffffff' ? (STKO || (STKO = hexOf(linOf('#f6f0e2').map((c) => c * 0.97)))) : null; }   // knocked out of the ink: the card shows, as lit
     return null;
   }
 
