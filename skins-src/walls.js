@@ -67,7 +67,8 @@ defSkins((() => {
     CAP = Math.ceil(n * 1.25);
     const F = () => new Float32Array(CAP);
     B = { HH: F(), LO: F(), AL: F(), CR: F(), CG: F(), CB: F(), KS: F(), SH: F(), ER: F(), EG: F(), EB: F(), OP: F(), DD: F(), GH: F(), BL: F(), T1: F(), UU: F(), VV: F(),   // lava: UU, VV hold a material's q.u, q.v for items with layers
-      MT: new Uint8Array(CAP), OWN: new Uint8Array(CAP) };
+      MT: new Uint8Array(CAP), OWN: new Uint8Array(CAP),
+      NX: F(), NY: F(), NZ: F(), VX: F(), VY: F(), VZ: F(), AM: F() };   // picket: the normal and lit point a material gives when its item sets nrm
     return B;
   }
   function boxBlur(src, dst, tmp, W, Hh, r) {   // two box passes each way: close to a gaussian
@@ -81,8 +82,9 @@ defSkins((() => {
   // the per-pixel record a material reads and writes
   const Q = { x: 0, y: 0, s: 0, d: 0, a: 0, L: 50, seg: 0, n: 1, e: -1e9, end: -1, jend: false, stub: false, seam: 1e9, tot: 0,
     pd: 1e9, px: 0, py: 0, A: new Float64Array(64), C: new Float64Array(64), SL: null, seed: 0, k: K,
-    h: 0, lo: 0, al: 0, r: 0, g: 0, b: 0, ks: 0, sh: 10, mt: 0, er: 0, eg: 0, eb: 0, op: 1, post: false };
-  function reset() { Q.h = 0; Q.lo = 0; Q.al = 0; Q.r = Q.g = Q.b = 0; Q.ks = 0; Q.sh = 10; Q.mt = 0; Q.er = Q.eg = Q.eb = 0; Q.op = 1; Q.post = false; }
+    h: 0, lo: 0, al: 0, r: 0, g: 0, b: 0, ks: 0, sh: 10, mt: 0, er: 0, eg: 0, eb: 0, op: 1, post: false,
+    G: null, nx: 0, ny: 0, nz: 1, vx: 0, vy: 0, vz: 0, am: 1 };   // picket: G is the run's geometry; the rest are read only when the item sets nrm
+  function reset() { Q.h = 0; Q.lo = 0; Q.al = 0; Q.r = Q.g = Q.b = 0; Q.ks = 0; Q.sh = 10; Q.mt = 0; Q.er = Q.eg = Q.eb = 0; Q.op = 1; Q.post = false; Q.nx = Q.ny = Q.vx = Q.vy = Q.vz = 0; Q.nz = Q.am = 1; }
 
   // =====================================================================================================
   //  THE RENDERER: one run (pts relative, [[x,y]…]) with what meets each end (ctx[0], ctx[1]: lists of unit directions)
@@ -131,12 +133,13 @@ defSkins((() => {
     const reach = Math.max(it.reach, it.postR || 0), sl = it.hmax / TANE + 1.2, gr = (it.glow || 0) + 2.4;
     x0 -= reach + gr; y0 -= reach + gr; x1 += reach + Math.max(gr, sl * -DX + 1); y1 += reach + Math.max(gr, sl * -DY + 1);
     const W = Math.ceil((x1 - x0) * k), Hh = Math.ceil((y1 - y0) * k), N = W * Hh, b = bufs(N);
-    const { HH, LO, AL, CR, CG, CB, KS, SH, ER, EG, EB, OP, DD, GH, BL, T1, MT, OWN } = b;
+    const { HH, LO, AL, CR, CG, CB, KS, SH, ER, EG, EB, OP, DD, GH, BL, T1, MT, OWN, NX, NY, NZ, VX, VY, VZ, AM } = b;
     HH.fill(0, 0, N); LO.fill(0, 0, N); AL.fill(0, 0, N); OWN.fill(0, 0, N); OP.fill(0, 0, N);
     if (it.emissive) { ER.fill(0, 0, N); EG.fill(0, 0, N); EB.fill(0, 0, N); }
     Q.n = n; Q.tot = tot; Q.SL = SL; Q.seed = seedKey; Q.k = k;
     Q.EN = ends;   // hedge: the run's ends (vertex, direction, whether a junction), read-only, for materials that key texture to a junction
     Q.ends = ends;   // rope: what meets each end (read-only), for a material that draws something at a junction
+    Q.G = { pts, n, SX, SY, UX, UY, SL, closed, ends };   // picket: the whole run and what meets its ends, for a material that looks along a slanted ray
     // blocks of 6×6 pixels: skipped when out of reach; the ground is ray-marched only where a shadow can fall
     const BS = 6, BW = Math.ceil(W / BS), BH = Math.ceil(Hh / BS), BLK = new Uint8Array(BW * BH), bR = BS / k * 0.71;
     const reachB = Math.max(it.reach, it.postR || 0);
@@ -219,6 +222,7 @@ defSkins((() => {
         CR[p] = Q.r; CG[p] = Q.g; CB[p] = Q.b; KS[p] = Q.ks; SH[p] = Q.sh; MT[p] = Q.mt; DD[p] = d;
         if (it.emissive) { ER[p] = Q.er; EG[p] = Q.eg; EB[p] = Q.eb; }
         if (it.layers) { b.UU[p] = Q.u; b.VV[p] = Q.v; }   // lava: two spare per-pixel values for the item's own layers
+        if (it.nrm) { NX[p] = Q.nx; NY[p] = Q.ny; NZ[p] = Q.nz; VX[p] = Q.vx; VY[p] = Q.vy; VZ[p] = Q.vz; AM[p] = Q.am; }   // picket
       }
     }
     const tA = performance.now();
@@ -227,7 +231,7 @@ defSkins((() => {
     boxBlur(GH, BL, T1, W, Hh, Math.max(1, Math.round(1.6 * k)));
     // ---- pass 2: light ----
     const out = new Uint8ClampedArray(N * 4), dt = 0.42, sdx = DX * k * dt, sdy = DY * k * dt;
-    const hmax = it.hmax, PEN = it.pen || 1, SHI = it.sha || SHA, AOI = it.aoa || AOA;   // rope: aoa, an opt-in ground occlusion strength for tall round walls
+    const hmax = it.hmax, PEN = it.pen || 1, SHI = it.sha || SHA, AOI = it.aoa || AOA;   // rope, picket: aoa, an opt-in ground occlusion strength
     let hit = -1;
     const march = (i, j, h0) => {
       let vis = 1, fi = i, fj = j, z = h0, t = 0; hit = -1;
@@ -254,10 +258,17 @@ defSkins((() => {
       const al = AL[p];
       let R = 0, G = 0, Bc = 0;
       if (al > 0) {
-        const hc = HH[p], hl = i > 0 && AL[p - 1] > 0 ? HH[p - 1] : hc, hr = i < W - 1 && AL[p + 1] > 0 ? HH[p + 1] : hc;
-        const hu = j > 0 && AL[p - W] > 0 ? HH[p - W] : hc, hd = j < Hh - 1 && AL[p + W] > 0 ? HH[p + W] : hc;
-        let nx = -(hr - hl) * k * 0.5, ny = -(hd - hu) * k * 0.5, nz = 1; const nl = Math.sqrt(nx * nx + ny * ny + 1); nx /= nl; ny /= nl; nz /= nl;
-        const vis = march(i, j, hc + 0.06), ao = 1 - 0.55 * c01((BL[p] - hc) / 3.2);
+        let nx, ny, nz, vis, ao;
+        if (it.nrm) {   // picket: the material gave the normal, and the point it lights (an offset on the ground, a height), already lifted off the surface
+          nx = NX[p]; ny = NY[p]; nz = NZ[p];
+          const z = VZ[p], si = i + VX[p] * k, sj = j + VY[p] * k, q2 = clamp(Math.round(sj), 0, Hh - 1) * W + clamp(Math.round(si), 0, W - 1);
+          vis = march(si, sj, z); ao = (1 - 0.55 * c01((BL[q2] - z) / 3.2)) * AM[p];
+        } else {
+          const hc = HH[p], hl = i > 0 && AL[p - 1] > 0 ? HH[p - 1] : hc, hr = i < W - 1 && AL[p + 1] > 0 ? HH[p + 1] : hc;
+          const hu = j > 0 && AL[p - W] > 0 ? HH[p - W] : hc, hd = j < Hh - 1 && AL[p + W] > 0 ? HH[p + W] : hc;
+          nx = -(hr - hl) * k * 0.5; ny = -(hd - hu) * k * 0.5; nz = 1; const nl = Math.sqrt(nx * nx + ny * ny + 1); nx /= nl; ny /= nl; nz /= nl;
+          vis = march(i, j, hc + 0.06); ao = 1 - 0.55 * c01((BL[p] - hc) / 3.2);
+        }
         const ndl = Math.max(0, nx * LX + ny * LY + nz * LZ), mt = MT[p];
         const cr = CR[p], cg = CG[p], cb = CB[p];
         if (mt === 1 && it.metal) { const m = it.metal(nx, ny, nz, cr, cg, cb, SH[p], KS[p], vis, ao); R = m[0]; G = m[1]; Bc = m[2]; }   // gold: opt-in, an item may shade its own metal
@@ -325,41 +336,171 @@ defSkins((() => {
   const aa = (sd, k) => c01(0.5 + sd * k);   // coverage from a signed distance (positive inside)
   const bodyR = (q) => (q.e > 0 && !q.jend ? hyp(q.e, q.d) : Math.abs(q.d));
 
-  // ---- Picket Fence: white-painted pickets nailed alternately either side of the rails (a shadowbox fence), square posts with pyramid caps
-  const PAINT = lin('#f3f1ea'), WOOD = lin('#8c7a63');
-  function picketPost(q) {   // a square post, its pyramid cap axis-aligned on screen, so every run that reaches it draws it the same
-    const ax = Math.abs(q.px), ay = Math.abs(q.py), m = Math.max(ax, ay), hc = 3.6;
-    if (m > hc + 0.4) return false;
-    const cov = aa(hc - m, q.k), h = 9.3 + 1.15 * (1 - m / hc) - 0.35 * sst(hc - 0.35, hc, m);
-    if (cov <= 0 || h < q.h) return false;
-    const w = 0.95 + 0.06 * (vn(q.px * 0.7 + 40, q.py * 9) - 0.5) - 0.12 * sst(0.62, 0.8, fbm(q.px * 1.3 + 9, q.py * 1.3, 2)) * sst(hc - 1, hc, m);
-    q.h = h; q.al = Math.max(q.al, cov); q.r = PAINT[0] * w; q.g = PAINT[1] * w; q.b = PAINT[2] * w * 0.98; q.ks = 0.12; q.sh = 24; q.post = true;
-    return true;
+  // ---- Picket Fence: a white-painted picket fence seen from above and a little in front (from the lower left), the way a tilted
+  //      camera sees a model on a table: pointed pickets behind two rails, square posts with pyramid caps at every corner.
+  //      Each pixel looks down a slanted ray (a point at height z shows on screen moved z·CT along V) and finds the first board it
+  //      meets; the true footprint goes into the height field, so the window throws the long comb of picket shadows on the tiles.
+  const PAINT = lin('#f6f3eb');
+  const PK_CT = 1.0, PK_WX = PK_CT * 0.5, PK_WY = PK_CT * -0.866;   // up, on screen, is up and to the right
+  const PK_PW = 4.8, PK_SP = 6.9, PK_PT = 0.6, PK_HS = 10.2, PK_RISE = 2.6, PK_RT = 1.2, PK_R0 = [2.0, 7.6], PK_R1 = [4.2, 9.8];
+  const PK_PH = 2.6, PK_PZ = 12.8, PK_CH = 3.1, PK_CZ = 13.4, PK_CA = 14.6, PK_ZM = 14.7, PK_SL = 2 * PK_RISE / PK_PW;
+  let pkG = null, pkS = [], pkP = [];
+  function picketGeom(G) {   // the run's own edges, the first edge of each run that meets an end, and a post at every corner
+    pkG = G; pkS = []; pkP = G.pts.slice(0, G.closed ? G.n : G.n + 1);
+    const add = (ax, ay, ux, uy, L) => {
+      const nx = -uy, ny = ux, wa = Math.abs(PK_WX * ux + PK_WY * uy) < 1e-4 ? 0 : PK_WX * ux + PK_WY * uy, wd = PK_WX * nx + PK_WY * ny, cs = wd < 0 ? 1 : -1;   // cs: the camera's side
+      const clr = PK_PH + 0.75, np = Math.max(1, Math.round((L - 2 * clr) / PK_SP)), sp = (L - 2 * clr) / np;
+      // across the run: a section seen face on shows its good side, the pickets, with the rails behind; a section seen at a
+      // slant shows its rails side, so the two rails run on unbroken past the pickets (each section is nailed to its own posts)
+      const rs = Math.abs(wa) < 0.1 ? -cs : cs;
+      const P0 = Math.min(0, -rs * PK_PT), P1 = Math.max(0, -rs * PK_PT), Ra = [Math.min(rs * PK_RT, rs * 2 * PK_RT), Math.min(0, rs * PK_RT)], Rb = [Math.max(rs * PK_RT, rs * 2 * PK_RT), Math.max(0, rs * PK_RT)];
+      pkS.push({ ax, ay, ux, uy, nx, ny, L, wa, wd, cs, clr, np, sp, P0, P1, Ra, Rb, d0: Math.min(P0, Ra[0], Ra[1]), d1: Math.max(P1, Rb[0], Rb[1]), id: (7 * Math.round(mod(Math.atan2(uy, ux), Math.PI) * 10)) % 97 });   // the same for a section whichever run draws it
+    };
+    for (let i = 0; i < G.n; i++) add(G.SX[i], G.SY[i], G.UX[i], G.UY[i], G.SL[i]);
+    for (const E of G.ends || []) for (const D of E.dirs) add(E.vx, E.vy, D[0], D[1], 50);
   }
-  function matPicket(q) {
-    const d = q.d, a = q.a, L = q.L;
-    if (Math.abs(d) < 4.6 && a > -0.5 && a < L + 0.5) {
-      // two rails, one above the other: one strip from above
-      const rw = 1.7, rc = aa(rw - Math.abs(d), q.k);
-      if (rc > 0) { const g = 0.93 + 0.05 * vn(q.s * 0.35, d * 5) + 0.03 * vn(q.s * 3, d * 12); q.h = 5.9 + 0.25 * Math.sqrt(c01(1 - (d / rw) ** 2)); q.al = rc; q.r = PAINT[0] * g; q.g = PAINT[1] * g; q.b = PAINT[2] * g; q.ks = 0.08; q.sh = 20; }
-      // pickets, spaced evenly between the posts, alternating sides
-      const clr = 3.3, av = L - 2 * clr, nP = Math.max(1, Math.round(av / 5.6)), sp = av / nP, u = a - clr, jj = Math.floor(u / sp);
-      if (jj >= 0 && jj < nP) {
-        const pw = 3.6, lu = u - jj * sp - (sp - pw) / 2, side = ((jj + (q.seg & 1)) & 1) ? 1 : -1, dc = side * (rw + 1.33), th = 1.33;
-        const cu = aa(Math.min(lu, pw - lu), q.k), cv = aa(th - Math.abs(d - dc), q.k), cov = cu * cv;
-        if (cov > 0) {
-          const ridge = 1 - Math.abs(lu - pw / 2) / (pw / 2), h = 7.0 + 2.1 * c01(ridge) - 0.12 * ((d - dc) / th) ** 2;
-          if (h > q.h || q.al < 1) {
-            const id = q.seg * 31 + jj, wear = sst(0.6, 0.78, fbm(q.x * 1.1 + id * 3.1, q.y * 1.1, 2)) * sst(0.55, 0.15, ridge) * 0.85;
-            const g = 0.92 + 0.07 * vn(lu * 0.6 + id * 7, d * 9) + 0.04 * (hs(id, 3) - 0.5);
-            const col = [PAINT[0] * g, PAINT[1] * g, PAINT[2] * g * 0.985];
-            q.h = Math.max(q.h, h); q.al = Math.max(q.al, cov);
-            q.r = col[0] + (WOOD[0] - col[0]) * wear; q.g = col[1] + (WOOD[1] - col[1]) * wear; q.b = col[2] + (WOOD[2] - col[2]) * wear; q.ks = 0.1 * (1 - wear); q.sh = 22;
+  const pkA = (S, j) => S.clr + j * S.sp + (S.sp - PK_PW) / 2;
+  const pkF = (aj, a, z) => PK_HS + PK_RISE * (1 - Math.abs(2 * (a - aj) / PK_PW - 1)) - z;   // ≥ 0 under a picket's pointed top
+  // the hit: height, normal, kind (1 picket face, 2 picket top, 3 rail, 4 post), which one, where on it
+  let pkZ = 0, pkNX = 0, pkNY = 0, pkNZ = 1, pkT = 0, pkJ = 0, pkU = 0, pkV = 0, pkHs = null, pkLo = 0, pkHi = 0;
+  function pkSlab(ds, wd, a, b) { if (wd > 0) { pkLo = (ds - b) / wd; pkHi = (ds - a) / wd; } else { pkLo = (ds - a) / wd; pkHi = (ds - b) / wd; } }
+  const pkCS = [], pkCP = [];   // what a pixel's rays can meet, found once per pixel
+  function pkNear(x, y, m) {
+    pkCS.length = 0; pkCP.length = 0;
+    for (const S of pkS) {
+      const wx = x - S.ax, wy = y - S.ay, as = wx * S.ux + wy * S.uy, ds = wx * S.nx + wy * S.ny, dA = ds - PK_ZM * S.wd, aA = as - PK_ZM * S.wa;
+      if (Math.max(ds, dA) + m < S.d0 || Math.min(ds, dA) - m > S.d1 || Math.max(as, aA) + m < -0.5 || Math.min(as, aA) - m > S.L + 0.5) continue;
+      pkCS.push(S);
+    }
+    for (const P of pkP) {
+      const rx = x - P[0], ry = y - P[1];
+      if (rx + m < -PK_CH || rx - m > PK_CH + PK_ZM * PK_WX || ry - m > PK_CH || ry + m < -PK_CH + PK_ZM * PK_WY) continue;
+      pkCP.push(P);
+    }
+    return pkCS.length + pkCP.length;
+  }
+  function pkHit(sx, sy) {
+    pkZ = -1;
+    for (let c = 0; c < pkCS.length; c++) {
+      const S = pkCS[c], wx = sx - S.ax, wy = sy - S.ay, as = wx * S.ux + wy * S.uy, ds = wx * S.nx + wy * S.ny, wa = S.wa;
+      // pickets: thin boards behind the rails, their tops cut to a point
+      pkSlab(ds, S.wd, S.P0, S.P1);
+      let lo = Math.max(pkLo, 0), hi = Math.min(pkHi, PK_ZM);
+      if (hi > lo && hi > pkZ) {
+        const a1 = as - lo * wa, a2 = as - hi * wa, j0 = Math.max(0, Math.floor((Math.min(a1, a2) - S.clr) / S.sp)), j1 = Math.min(S.np - 1, Math.floor((Math.max(a1, a2) - S.clr) / S.sp));
+        for (let j = j0; j <= j1; j++) {
+          const aj = pkA(S, j);
+          let zl = lo, zh = hi, side = 0;
+          if (wa === 0) { if (as < aj || as > aj + PK_PW) continue; }
+          else { const za = (as - aj) / wa, zb = (as - aj - PK_PW) / wa; if (Math.min(za, zb) > zl) zl = Math.min(za, zb); if (Math.max(za, zb) < zh) { zh = Math.max(za, zb); side = wa > 0 ? -1 : 1; } }
+          if (zh <= zl || zh <= pkZ) continue;
+          let z = -1, kind = 1;
+          const fh = pkF(aj, as - zh * wa, zh);
+          if (fh >= 0) z = zh;
+          else {   // over the top at the front: the ray comes down onto one of the two cuts of the point
+            const zc = wa === 0 ? -1e9 : (as - aj - PK_PW / 2) / wa, m = zc > zl && zc < zh ? zc : zl, fm = pkF(aj, as - m * wa, m);
+            if (fm >= 0) z = m + (zh - m) * fm / (fm - fh);
+            else if (m > zl) { const fl = pkF(aj, as - zl * wa, zl); if (fl >= 0) z = zl + (m - zl) * fl / (fl - fm); }
+            kind = 2;
           }
+          if (z <= pkZ) continue;
+          pkZ = z; pkT = kind; pkJ = j; pkHs = S; pkU = as - z * wa - aj; pkV = z;
+          if (kind === 2) { const s = (pkU < PK_PW / 2 ? 1 : -1) * PK_SL, l = Math.sqrt(s * s + 1); pkNX = -s * S.ux / l; pkNY = -s * S.uy / l; pkNZ = 1 / l; }
+          else if (side && z === zh && zh < hi) { pkNX = side * S.ux; pkNY = side * S.uy; pkNZ = 0; }
+          else { pkNX = S.cs * S.nx; pkNY = S.cs * S.ny; pkNZ = 0; }
+        }
+      }
+      // two rails in front of them, running into the posts
+      for (let r = 0; r < 2; r++) {
+        pkSlab(ds, S.wd, S.Ra[r], S.Rb[r]);
+        const z0 = PK_R0[r], z1 = PK_R1[r], top = pkHi > z1;
+        lo = Math.max(pkLo, z0); hi = Math.min(pkHi, z1);
+        if (wa !== 0) { const za = as / wa, zb = (as - S.L) / wa; lo = Math.max(lo, Math.min(za, zb)); hi = Math.min(hi, Math.max(za, zb)); }
+        else if (as < 0 || as > S.L) continue;
+        if (hi > lo && hi > pkZ) {
+          pkZ = hi; pkT = 3; pkJ = r; pkHs = S; pkU = as - hi * wa; pkV = hi;
+          if (top && hi === z1) { pkNX = 0; pkNY = 0; pkNZ = 1; } else { pkNX = S.cs * S.nx; pkNY = S.cs * S.ny; pkNZ = 0; }
         }
       }
     }
-    if (q.pd < 4) picketPost(q);
+    // square posts, axis-aligned on screen so every run that reaches one draws it the same, with a cap board and a pyramid
+    for (let c = 0; c < pkCP.length; c++) {
+      const rx = sx - pkCP[c][0], ry = sy - pkCP[c][1];
+      for (let part = 0; part < 3; part++) {
+        const h = part ? PK_CH : PK_PH, z0 = part === 0 ? 0 : part === 1 ? PK_PZ : PK_CZ, z1 = part === 0 ? PK_PZ : part === 1 ? PK_CZ : PK_CA;
+        const xb = (rx + h) / PK_WX, yb = (ry - h) / PK_WY, lo = Math.max(z0, (rx - h) / PK_WX, (ry + h) / PK_WY), hi = Math.min(z1, xb, yb);
+        if (hi <= lo || hi <= pkZ) continue;
+        let z = hi, nx = hi === xb ? -1 : 0, ny = hi === yb ? 1 : 0, nz = nx || ny ? 0 : 1;
+        if (part === 2) {   // the pyramid: step down the ray to its first point under the roof, then halve the step
+          let a = hi, b = -1; const st = (hi - lo) / 8;
+          for (let s = 0; s <= 8; s++) { const zz = hi - s * st; if (pkRoof(rx, ry, zz) >= 0) { b = zz; break; } a = zz; }
+          if (b < 0) continue;
+          if (b !== hi) {
+            for (let it = 0; it < 6; it++) { const mm = (a + b) / 2; if (pkRoof(rx, ry, mm) >= 0) b = mm; else a = mm; }
+            z = b; const ex = rx - z * PK_WX, ey = ry - z * PK_WY, s = (PK_CA - PK_CZ) / PK_CH, l = Math.sqrt(s * s + 1);
+            if (Math.abs(ex) > Math.abs(ey)) { nx = Math.sign(ex) * s / l; ny = 0; } else { nx = 0; ny = Math.sign(ey) * s / l; } nz = 1 / l;
+          }
+        }
+        if (z > pkZ) { pkZ = z; pkT = 4; pkJ = part; pkHs = null; pkNX = nx; pkNY = ny; pkNZ = nz; pkU = rx - z * PK_WX; pkV = ry - z * PK_WY; }
+      }
+    }
+    return pkZ >= 0;
+  }
+  const pkRoof = (rx, ry, z) => PK_CA - (PK_CA - PK_CZ) * Math.max(Math.abs(rx - z * PK_WX), Math.abs(ry - z * PK_WY)) / PK_CH - z;
+  // the footprint, for shadows: what stands on this point of the ground, from what height to what height
+  function pkFoot(q) {
+    let h = 0, lo = 0;
+    for (const P of pkP) {
+      const m = Math.max(Math.abs(q.x - P[0]), Math.abs(q.y - P[1]));
+      if (m <= PK_PH) { h = PK_CA - (PK_CA - PK_CZ) * m / PK_CH; lo = 0; break; }
+      if (m <= PK_CH) { h = PK_CA - (PK_CA - PK_CZ) * m / PK_CH; lo = PK_PZ; }
+    }
+    if (h > 0) { q.h = h; q.lo = lo; return; }
+    for (const S of pkS) {
+      const wx = q.x - S.ax, wy = q.y - S.ay, a = wx * S.ux + wy * S.uy, d = wx * S.nx + wy * S.ny;
+      if (d < S.d0 || d > S.d1 || a < 0 || a > S.L) continue;
+      if (d >= S.P0 && d <= S.P1) { const j = Math.floor((a - S.clr) / S.sp), aj = pkA(S, j); if (j >= 0 && j < S.np && a >= aj && a <= aj + PK_PW) { const t = pkF(aj, a, 0); if (t > h) { h = t; lo = 0; } } }
+      for (let r = 0; r < 2; r++) if (d >= S.Ra[r] && d <= S.Rb[r] && PK_R1[r] > h) { h = PK_R1[r]; lo = PK_R0[r]; }
+    }
+    q.h = h; q.lo = lo;
+  }
+  const PK_SS = [-0.125, -0.375, 0.125, 0.375, 0.375, -0.125, -0.375, 0.125];   // four rays per pixel on a rotated grid, opposite corners first
+  function matPicket(q) {
+    if (q.G !== pkG) picketGeom(q.G);
+    pkFoot(q);
+    if (!pkNear(q.x, q.y, 0.6 / q.k)) return;
+    let n = 0, cr = 0, nx = 0, ny = 0, nz = 0, vx = 0, vy = 0, vz = 0, am = 0, ks = 0;
+    let tot = 4, h0 = null;
+    for (let o = 0; o < 8; o += 2) {
+      if (o === 4 && h0 && h0[0] === (pkZ >= 0) && (!h0[0] || (h0[1] === pkT && h0[2] === pkJ && h0[3] === pkHs))) { tot = 2; break; }   // both corners agree: the pixel is all one surface
+      const hit = pkHit(q.x + PK_SS[o] / q.k, q.y + PK_SS[o + 1] / q.k);
+      if (o === 0) h0 = [hit, pkT, pkJ, pkHs];
+      if (!hit) continue;
+      let fx = pkNX, fy = pkNY, fz = pkNZ, g = 1, kk = 0.1;
+      // white paint over pine: the grain shows through as faint streaks and low ridges along each board; the edges are eased
+      if (pkT === 1 || pkT === 3) {
+        const S = pkHs, id = S.id + pkJ * 13.7;
+        const gr = pkT === 1 ? fbm(pkU * 2.6 + id, pkV * 0.16 + id * 0.3, 3) : fbm(pkU * 0.16 + id, (pkV - PK_R0[pkJ]) * 2.6 + id, 3), gs = gr - 0.5;
+        g = 0.93 + 0.1 * gr - (pkT === 1 && pkV < 1.2 ? 0.12 * (1 - pkV / 1.2) : 0);   // a little earth splashed up the foot of each picket
+        if (fz === 0 && pkT === 1 && Math.abs(fx * S.ux + fy * S.uy) < 0.5) {
+          const eu = Math.min(pkU, PK_PW - pkU), et = pkF(0, pkU, pkV), ex = eu < 0.35 ? (pkU < PK_PW / 2 ? -1 : 1) * (1 - eu / 0.35) : 0, t = ex * 0.8 + gs * 0.35;
+          fx += S.ux * t; fy += S.uy * t; fz = et < 0.35 ? 0.9 * (1 - et / 0.35) : 0;
+        } else if (fz === 0 && pkT === 3) {
+          const et = PK_R1[pkJ] - pkV, eb = pkV - PK_R0[pkJ];
+          fz = (et < 0.3 ? 0.9 * (1 - et / 0.3) : eb < 0.3 ? -0.6 * (1 - eb / 0.3) : 0) + gs * 0.2;
+        }
+      } else if (pkT === 2) { g = 0.96 + 0.06 * vn(pkU * 5 + pkJ * 7, pkV * 5); kk = 0.06; }   // the cut end grain, sealed by the paint
+      else g = 0.95 + 0.07 * fbm(pkU * 0.9 + pkJ * 5, pkV * 3.1, 2);
+      const l = Math.sqrt(fx * fx + fy * fy + fz * fz) || 1; fx /= l; fy /= l; fz /= l;
+      n++; cr += g; nx += fx; ny += fy; nz += fz; ks += kk;
+      vx += -pkZ * PK_WX + fx * 0.45; vy += -pkZ * PK_WY + fy * 0.45; vz += pkZ + fz * 0.45 + 0.06;
+      am += fz < 0.5 ? 1.9 : 1;   // a board standing up also takes the light bounced off the bright board in front of it
+    }
+    if (!n) return;
+    const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, w = cr / n;
+    q.al = n / tot; q.post = true;
+    q.r = PAINT[0] * w; q.g = PAINT[1] * w; q.b = PAINT[2] * w;
+    q.nx = nx / nl; q.ny = ny / nl; q.nz = nz / nl; q.vx = vx / n; q.vy = vy / n; q.vz = vz / n; q.am = am / n; q.ks = ks / n; q.sh = 26;
   }
 
   // ---- Brick: the top course of a one-brick wall in Flemish bond (header, two stretchers side by side, header…), lime mortar
@@ -1264,7 +1405,7 @@ defSkins((() => {
 
   // =====================================================================================================
   const ITEMS = {
-    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 4.2, reach: 4.6, hmax: 10.5, sha: 0.68, pen: 0.7 },
+    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 14.7, sha: 0.72, pen: 0.45, aoa: 0.75, nrm: true, pvo: [0, 3.5] },
     brick: { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 },
     hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.3, hmax: 8.6 },
     rope: { mat: matRope, mode: 'round', rho: 7, reach: 7.4, hmax: 9.8, sha: 0.56, aoa: 0.56, rechain: 1 },
@@ -1408,7 +1549,8 @@ defSkins((() => {
     return (H) => {
       let u = PV.get(id);
       if (!u) {
-        const t0 = performance.now(), pts = [[-12, 15.5], [6.2, 5], [6.2, -15.5]].map((p) => [p[0] * PS, p[1] * PS]);
+        const t0 = performance.now(), o = ITEMS[id].pvo || [0, 0];   // picket: pvo nudges the swatch's wall, for a wall that stands up out of its run
+        const pts = [[-12, 15.5], [6.2, 5], [6.2, -15.5]].map((p) => [(p[0] + o[0]) * PS, (p[1] + o[1]) * PS]);
         const im0 = runImage(id, pts, [[], []], KP * PS), im = Object.assign({}, im0, { x: im0.x / PS, y: im0.y / PS, w: im0.w / PS, h: im0.h / PS });
         u = `<svg viewBox="-28 -21 56 42" xmlns="http://www.w3.org/2000/svg"><image href="${im.url}" x="${f2(im.x)}" y="${f2(im.y)}" width="${f2(im.w)}" height="${f2(im.h)}" preserveAspectRatio="none"/>${(im.layers || []).map((L) => { const A = im.anim && im.anim(L, true), bx = (L.box || [0, 0, im0.w, im0.h]).map((v) => v / PS); return `<image href="${L.url}" x="${f2(im.x + bx[0])}" y="${f2(im.y + bx[1])}" width="${f2(bx[2])}" height="${f2(bx[3])}" preserveAspectRatio="none" opacity="${A ? A.op : 1}" style="mix-blend-mode:${L.blend || 'normal'}"/>`; }).join('')}</svg>`;
         PV.set(id, u); (STAT[id] || (STAT[id] = { n: 0, ms: 0 })).preview = performance.now() - t0;
