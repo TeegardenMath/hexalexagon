@@ -524,32 +524,65 @@ defSkins((() => {
   }
   let Q_ends0J = false, Q_ends1J = false;
 
-  // ---- Red Thread: two-ply red cotton pulled taut between pearl-headed pins standing in the board
-  const RED = lin('#c41f2e'), PEARL = lin('#efe8d8'), STEEL = [0.56, 0.57, 0.58];
-  function pin(q) {
-    const r = hyp(q.px, q.py), R = 2.6, zc = 8.2;
-    if (r < R + 0.3) {
-      const hh = Math.sqrt(c01(1 - (r / R) ** 2)) * R, cov = aa(R - r, q.k);
-      if (zc + hh > q.h || q.al < 1) {
-        q.h = Math.max(q.h, zc + hh); q.lo = r < 0.4 ? 0 : zc - hh; q.al = Math.max(q.al, cov); const g = 0.97 + 0.04 * vn(q.px * 3 + 9, q.py * 3);
-        q.r = PEARL[0] * g; q.g = PEARL[1] * g; q.b = PEARL[2] * g; q.ks = 0.75; q.sh = 110; q.mt = 0; q.post = true; q.op = 1;
+  // ---- Red Thread: the detective's evidence board. Heavy red perle cotton, two plies twisted together, pulled taut a
+  // little above the board and wound once round the needle of a glossy map pin at every corner and end.
+  const RED = lin('#b8142c'), LASER_PIN = lin('#c01420');   // crimson perle cotton; cherry-red moulded pin heads
+  const LASER_RC = 3.45, LASER_RP = 2.1, LASER_ZT = 5.0, LASER_P = 10.5, LASER_RT = 2.8, LASER_RH = 4.8, LASER_ZC = 9.6;
+  // one point of a two-ply cord: s along it, d across it; writes the top ply into q, returns false where there is none
+  function laserCord(q, s, d, zt, ph) {
+    const amp = LASER_RC - LASER_RP, rp = LASER_RP;
+    let hi = -1, lo = 1e9, dc = 0, pi = 0, h2 = -1;
+    for (let i = 0; i < 2; i++) {
+      const f = ph + i * Math.PI, cx = amp * Math.cos(f), cz = amp * 0.75 * Math.sin(f), dd = d - cx;
+      if (dd * dd >= rp * rp) continue;
+      const w = Math.sqrt(rp * rp - dd * dd), top = zt + cz + w;
+      lo = Math.min(lo, zt + cz - w);
+      if (top > hi) { h2 = hi; hi = top; dc = dd; pi = i; } else h2 = Math.max(h2, top);
+    }
+    if (hi < 0) return false;
+    // the fibres: each ply is spun the other way, so its fibres lie across the lobe at a slant; streaky, not ruled
+    const u = dc / rp, fv = s * 0.95 + dc * 0.7 + pi * 13.1, fl = vn(fv * 2.4, s * 0.16 + pi * 5), fibre = Math.pow(1 - Math.abs(2 * fl - 1), 3);
+    const fuzz = vn(s * 3.1 + 40, dc * 3.1 + pi * 9);
+    const groove = h2 > 0 ? Math.exp(-((hi - h2) ** 2) / 0.18) : 0;   // the crevice where the two plies meet
+    const g = (0.84 + 0.26 * fibre + 0.08 * fuzz) * (1 - 0.24 * groove) * (0.94 + 0.06 * Math.sqrt(c01(1 - u * u)));
+    q.h = hi + 0.1 * fibre + 0.04 * (fuzz - 0.5); q.lo = lo; q.al = aa(rp - Math.abs(dc), q.k * 1.4) || q.al;
+    q.r = RED[0] * g; q.g = RED[1] * g; q.b = RED[2] * g; q.ks = (0.22 + 0.3 * fibre) * (1 - groove * 0.7); q.sh = 16; q.mt = 0; q.op = 1;
+    return true;
+  }
+  // At a three-way junction all three runs draw the same pin. Only one of them lets it cast its shadow, so the shadow is not
+  // laid down three times over: the run that leaves the pin heading between 60° and 180° (exactly one of three hex edges).
+  function laserCasts(q) {
+    if (!q.jend || q.end < 0) return true;
+    const last = q.end === 1, sg = last ? q.n - 1 : 0, a = last ? q.A[sg] - q.SL[sg] : q.A[sg], d = q.C[sg], r2 = q.px * q.px + q.py * q.py;
+    if (r2 < 1e-8 || Math.abs(a * a + d * d - r2) > 0.05 * r2 + 0.01) return true;
+    const sg2 = last ? -1 : 1, ux = sg2 * (a * q.px + d * q.py) / r2, uy = sg2 * (a * q.py - d * q.px) / r2, ang = mod(Math.atan2(uy, ux) * 57.29578, 360);
+    return ang >= 60 && ang < 180;
+  }
+  function pin(q) {   // the map pin, and the turn of thread round its needle: a function of the offset from the pin only, so every run draws it the same
+    const r = hyp(q.px, q.py), op = laserCasts(q) ? 1 : 0;
+    if (r < LASER_RT + LASER_RC && r > 0.3) {   // the wrap: the cord bent once round the needle
+      const m = Math.round(TAU * LASER_RT / LASER_P), th = Math.atan2(q.py, q.px), s = th * LASER_RT, d = (r - LASER_RT) * 1.4;   // pulled tight round the needle, the turn is squeezed thinner
+      const save = [q.h, q.lo, q.al, q.r, q.g, q.b, q.ks, q.sh, q.op];
+      if (!(laserCord(q, s, d, LASER_ZT - 0.2, th * m) && q.h > save[0])) [q.h, q.lo, q.al, q.r, q.g, q.b, q.ks, q.sh, q.op] = save;
+      else { q.post = true; q.op = op; }
+    }
+    if (r < LASER_RH + 0.3) {   // the glossy plastic ball
+      const hh = Math.sqrt(c01(1 - (r / LASER_RH) ** 2)) * LASER_RH, cov = aa(LASER_RH - r, q.k);
+      if (LASER_ZC + hh > q.h || q.al < 1) {
+        q.h = Math.max(q.h, LASER_ZC + hh); q.lo = r < 0.45 ? 0 : LASER_ZC - hh; q.al = Math.max(q.al, cov);   // lo 0 at the middle: the needle, seen only in the shadow
+        q.r = LASER_PIN[0]; q.g = LASER_PIN[1]; q.b = LASER_PIN[2]; q.ks = 0.9; q.sh = 140; q.mt = 0; q.post = true; q.op = op;
       }
     }
   }
   function matThread(q) {
-    const R = 1.8, zt = 3.8, d = q.d, ad = Math.abs(d), along = q.a, L = q.L;
-    if (along > -0.2 && along < L + 0.2 && ad < R + 0.7) {
-      if (ad < R) {
-        const hh = Math.sqrt(1 - (d / R) ** 2) * R * 0.8, ang = Math.asin(clamp(d / R, -1, 1)), u = q.s / 1.15 + ang / Math.PI, f = fr(u), ply = Math.sqrt(c01(1 - (2 * f - 1) ** 2));
-        const fib = vn(q.s * 2.2 + ang * 3, ang * 4 + q.s * 0.3);
-        q.h = zt + hh * 0.85 + 0.22 * ply; q.lo = zt - hh; q.al = aa(R - ad, q.k);
-        const g = (0.7 + 0.42 * ply) * (0.92 + 0.2 * fib); q.r = RED[0] * g; q.g = RED[1] * g; q.b = RED[2] * g; q.ks = 0.12; q.sh = 18;
-      } else {
+    const d = q.d, ad = Math.abs(d);
+    if (q.a > -0.2 && q.a < q.L + 0.2 && ad < LASER_RC + 0.7) {
+      if (!laserCord(q, q.s, d, LASER_ZT, TAU * q.s / LASER_P) && ad > LASER_RC - 0.4) {   // a few stray fibres catching the light
         const hair = vn(q.s * 1.7, ad * 2) * vn(q.s * 9.1 + 4, d);
-        if (hair > 0.46) { q.h = zt + 0.3; q.lo = zt - 0.3; q.al = c01((hair - 0.46) * 3) * 0.6 * c01((R + 0.7 - ad) * 2); q.r = RED[0] * 1.05; q.g = RED[1]; q.b = RED[2]; q.op = 0.25; }
+        if (hair > 0.6) { q.h = LASER_ZT + 0.3; q.lo = LASER_ZT - 0.3; q.al = c01((hair - 0.6) * 3) * 0.5 * c01((LASER_RC + 0.7 - ad) * 2); q.r = RED[0] * 1.1; q.g = RED[1] * 1.2; q.b = RED[2] * 1.2; q.op = 0.2; }
       }
     }
-    if (q.pd < 3) pin(q);
+    if (q.pd < LASER_RT + LASER_RC + 0.3) pin(q);
   }
 
   // ---- Lava: a ropy basalt crust, glassy black, split by cracks that glow from orange-white down to red
@@ -663,9 +696,9 @@ defSkins((() => {
     rope: { mat: matRope, mode: 'round', rho: 6, reach: 4.4, hmax: 4.7, part: false },
     ice: { mat: matIce, mode: 'round', rho: 6, reach: 5.0, hmax: 4.9, caustic: 1 },
     gold: { mat: matGold, mode: 'mitre', reach: 4.4, hmax: 4.1 },
-    laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 3.0, reach: 2.6, hmax: 10.9, part: false, sha: 0.78, pen: 0.45 },
+    laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 6.8, reach: 4.2, hmax: 14.6, part: false, sha: 0.72, pen: 0.85 },
     lava: { mat: matLava, mode: 'round', rho: 7, reach: 5.8, hmax: 4.2, emissive: true, glow: 5 },
-    velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 5.6, reach: 3.3, hmax: 10.7, part: false },
+    velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 6.4, reach: 3.9, hmax: 10.7, part: false },
     field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 0.5, part: false },
   };
 
