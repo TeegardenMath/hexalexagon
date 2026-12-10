@@ -4,7 +4,7 @@
 // the board shows as one <image> per tile. Picked tiles turn to the pale side of the material (the game's cream), keep
 // their colour on an edge, and lift: their shadow then falls on the neighbours (the group is moved to the top).
 //   pillow  Pillow        an upholstered cushion: stuffed cotton twill, piped seam, gathers at the corners
-//   bevel   Bevelled      a machined aluminium tile, dyed by anodising, with diamond-cut chamfers
+//   bevel   Bevelled      a cast phenolic (Catalin) tile, solid colour through, a machined and polished chamfer
 //   glazed  Glazed Tile   a handmade ceramic tile: thick glaze that pools and breaks at the rim, crazing, the window in it
 //   wire    Pencil Outline coloured pencil on a card of drawing paper: wax caught on the paper's tooth
 //   sticker Sticker       a die-cut gloss vinyl sticker with its white border, a corner lifting
@@ -234,47 +234,69 @@ defSkins((() => {
     },
   };
 
-  // ---- Bevelled: a machined aluminium tile, anodised in its colour: a bead-blasted face (matte, a faint sparkle) and
-  // six 32-degree chamfers cut afterwards with a diamond tool, so they are bare polished metal mirroring the room: the
-  // one facing the window blazes, the far ones go dark. Picked: the face is fly-cut back to bare metal (the cutter's
-  // arcs and their anisotropic sheen) and the chamfers keep the colour.
+  // ---- Bevelled: a cast phenolic tile (Catalin, the old "Bakelite" of game pieces), solid colour right through, its
+  // top edge machined into a 36-degree chamfer all round and then polished. Each facet turns to the light at its own
+  // angle: the one facing the window is the brightest and mirrors the window, the far ones fall into deep, saturated
+  // shade (the resin is a touch translucent), crisp mitre lines run into the corners and the lit arrises glint. The
+  // face is a deep even colour with a soft gloss sheen from the ceiling. Picked: two-ply stock, a thin ivory layer
+  // bonded on the coloured body, so the chamfer cuts through the ivory and shows a crisp ivory-to-colour line.
   U.bevel = {
-    V: 1, mul: false, other: () => [0.86, 0.87, 0.89],
+    V: 1, mul: false, other: () => linOf('#f7eed7'),
     model(m, st) {
-      const cw = 4.4, slope = 0.62, nG = vnoise(5), FC = [-118, -30];
-      m.SC = new Float32Array(m.w * m.h);
+      const CW = 6.6, TC = 36 * Math.PI / 180, RA = 0.45, RO = 0.45, RC = 1.0, IVD = 1.9, nW = vnoise(5), nL = vnoise(13);
+      const n = m.w * m.h, SS = (m.SS = new Float32Array(n)), K = m.K;
+      let oD = 0, oS = 0, oM = 0, oX = 0;
+      const shade = (bx, by) => {                     // one sample of the tile top: sets oD, oS, oM, oX
+        let k = 0, best = -1e9;
+        for (let q = 0; q < 6; q++) { const t = bx * SIDE[q][0] + by * SIDE[q][1]; if (t > best) { best = t; k = q; } }
+        const d = Math.max(0, AP - best), gx = SIDE[k][0], gy = SIDE[k][1];
+        // the tilt of the surface across the edge: outer arris, flat chamfer, face arris, flat face
+        let tl = d < RO ? TC + (1.35 - TC) * (1 - d / RO) : d < CW - RA ? TC : d < CW + RA ? TC * (CW + RA - d) / (2 * RA) : 0;
+        if (d > RO && d < CW - RA) tl += 0.012 * Math.sin(d * 7.3 + 3 * nL(bx * 0.15 + k * 9, by * 0.15)) + 0.008 * (nL(d * 2.1, k * 5.7 + (bx - by) * 0.05) - 0.5);   // lap lines along the chamfer
+        const st_ = Math.sin(tl);
+        let nx = gx * st_, ny = gy * st_, nz = Math.cos(tl);
+        if (d >= CW - RA) { const w = ss(CW - RA, CW + 2, d); nx += w * 0.014 * (fbm(nW, bx / 11, by / 11, 2) - 0.5); ny += w * 0.014 * (fbm(nW, bx / 11 + 31, by / 11 + 7, 2) - 0.5); }   // the polish is not perfectly flat
+        const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+        const nl = nx * LV[0] + ny * LV[1] + nz * LV[2];
+        oD = 0.22 + 1.2 * Math.max(0, nl);
+        const vl = Math.hypot(bx, by, CAMH), Vx = -bx / vl, Vy = -by / vl, Vz = CAMH / vl, vn = Vx * nx + Vy * ny + Vz * nz;
+        const rx = 2 * vn * nx - Vx, ry = 2 * vn * ny - Vy, rz = 2 * vn * nz - Vz;
+        oS = fres(0.045, Math.max(0, vn)) * env(rx, ry, rz) * 1.5;
+        const ch = 1 - ss(CW - RA, CW + RA, d);       // on the chamfer
+        oX = ch * (0.035 + 0.06 * (1 - sat(nl / 0.5)));  // light scattered up through the thin edge: deep, saturated
+        if (st) {                                     // the ivory ply: down to depth IVD below the face, then the colour
+          const z = d >= CW ? 0 : (CW - d) * Math.tan(TC);
+          oM = ss(IVD - 0.12, IVD + 0.12, z);
+          oD *= 1 - 0.22 * Math.exp(-(((z - IVD) / 0.16) ** 2));   // the glue line
+          oX *= oM;
+        } else oM = 1;
+      };
+      const so = 0.25 / K, sub = [[-so * 0.5, -so * 1.5], [so * 1.5, -so * 0.5], [so * 0.5, so * 1.5], [-so * 1.5, so * 0.5]];
       pix(m, (x, y, i, bx, by) => {
-        const sd = sdR(bx, by, AP, 1.4), d = -sd;
-        const a = sat(0.5 - sd * m.K); m.A[i] = a; if (a <= 0) return;
-        const t = ss(cw - 0.45, cw + 0.25, d), sl = slope * (1 - t) * ss(-0.3, 0.5, d) + (1 - ss(0, 0.5, d)) * 2.2 * (1 - t);
-        const gx = sdR(bx + 0.05, by, AP, 1.4) - sd, gy = sdR(bx, by + 0.05, AP, 1.4) - sd, gl = Math.hypot(gx, gy) || 1, ox = gx / gl, oy = gy / gl;
-        let nx = ox * sl, ny = oy * sl, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
-        m.Hg[i] = Math.min(d, cw) * slope;
-        const vx = -bx / 420, vy = -by / 420, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;   // the camera's distance: each chamfer's reflection sweeps a little along it
-        const vn = Vx * nx + Vy * ny + Vz * nz, rx = 2 * vn * nx - Vx, ry = 2 * vn * ny - Vy, rz = 2 * vn * nz - Vz;
-        const ch = 1 - t;                                  // 1 on the chamfer
-        const nl = Math.max(0, nx * LV[0] + ny * LV[1] + nz * LV[2]);
-        const grain = 0.07 * (nG(bx * 1.3, by * 1.3) - 0.5) + 0.05 * (nG(bx * 3.1 + 40, by * 3.1) - 0.5);
-        const spark = ph(Math.round(bx * 2.2), Math.round(by * 2.2), 77) > 0.992 ? 0.5 : 0;
-        const grad = 0.5 + 0.5 * clamp(-(bx * LH[0] + by * LH[1]) / 46, -1, 1);
-        if (!st) {
-          // anodised face: the dyed oxide over metal, very rough: reads as a deep matte colour with a soft coloured sheen
-          const face = (0.3 + 0.78 * nl) * (1 + grain) * (0.9 + 0.16 * grad);
-          const chS = ch > 0 ? (0.07 + env(rx, ry, rz) * 1.25) * 0.9 * (1 + 0.06 * (nG(d * 9, bx * 0.2 + by * 0.2) - 0.5)) : 0;   // a bright studio: polished metal is only ever as light as what it sees
-          m.M[i] = 1 - ch; m.D[i] = face * (1 - ch) + 0.03 * ch;
-          m.S[i] = (spark * 0.25 + 0.12 * grad * grad) * (1 - ch) + chS * ch; m.SC[i] = 1 - ch;
-        } else {
-          // fly-cut bare face: concentric arcs, and the bright radial band where the grooves run across the light
-          const qx = bx - FC[0], qy = by - FC[1], ql = Math.hypot(qx, qy), tx = -qy / ql, ty = qx / ql;
-          const arc = Math.sin(ql * 2.4) * 0.5 + 0.5, aniso = Math.exp(-(((tx * LH[0] + ty * LH[1]) / 0.2) ** 2));
-          const face = (0.42 + 0.22 * grad) * (1 + 0.12 * (arc - 0.5) + 0.6 * grain) + 0.42 * aniso;
-          const chS = ch > 0 ? (0.07 + env(rx, ry, rz) * 1.25) * 0.85 : 0;
-          m.M[i] = ch; m.D[i] = face * (1 - ch) + 0.05 * ch;
-          m.S[i] = chS * ch + spark * 0.1 * (1 - ch); m.SC[i] = ch;
-        }
+        const sd = sdR(bx, by, AP, RC), d = -sd;
+        const a = sat(0.5 - sd * K * (st ? LIFT.sc : 1)); m.A[i] = a; if (a <= 0) return;
+        m.Hg[i] = Math.min(d, CW) * Math.tan(TC);
+        if (d > CW + 1.2) { shade(bx, by); m.D[i] = oD; m.S[i] = oS; m.M[i] = oM; SS[i] = oX; return; }
+        let D = 0, S = 0, M = 0, X = 0;
+        for (const s of sub) { shade(bx + s[0], by + s[1]); D += oD; S += oS; M += oM; X += oX; }
+        m.D[i] = D / 4; m.S[i] = S / 4; m.M[i] = M / 4; SS[i] = X / 4;
       });
+      // a cast tile casts a firm shadow; picked, it lifts and the shadow spreads onto the neighbours
       if (st) { shadow(m, 7, false, 0.85, 4, 0.42, 'bevel' + st); shadow(m, 3, false, 0.8, 1.6, 0.2, 'bevel' + st); }
-      else { shadow(m, 2.4, false, 0.85, 1.4, 0.5, 'bevel' + st); shadow(m, 0.5, false, 0.8, 0.6, 0.35, 'bevel' + st); }
+      else { shadow(m, 2.8, false, 0.85, 1.4, 0.5, 'bevel' + st); shadow(m, 0.5, false, 0.8, 0.6, 0.38, 'bevel' + st); }
+    },
+    compose(m, fill, st) {
+      if (!ENC) encInit();
+      const { w, h, A, D, S, M, SH, SS } = m, out = new ImageData(w, h), px = out.data, fl = linOf(fill), iv = U.bevel.other(st);
+      const L = Math.max(0.004, lumL(fl)), deep = fl.map((c) => c * Math.min(1.8, c / L));   // colour after a few bounces in the resin
+      for (let i = 0, j = 0; i < w * h; i++, j += 4) {
+        const a = A[i], sh = SH[i];
+        if (a <= 0.002) { if (sh > 0.002) px[j + 3] = Math.round(sh * 255); continue; }
+        const mi = M[i], d = D[i], s = S[i], x = SS[i], oa = a + sh * (1 - a), f = a / oa;
+        for (let c = 0; c < 3; c++) { const b = iv[c] + (fl[c] - iv[c]) * mi, dp = iv[c] + (deep[c] - iv[c]) * mi; px[j + c] = enc(b * d + dp * x + s) * f; }
+        px[j + 3] = Math.round(oa * 255);
+      }
+      return out;
     },
   };
 
