@@ -66,7 +66,8 @@ defSkins((() => {
     if (n <= CAP) return B;
     CAP = Math.ceil(n * 1.25);
     const F = () => new Float32Array(CAP);
-    B = { HH: F(), LO: F(), AL: F(), CR: F(), CG: F(), CB: F(), KS: F(), SH: F(), ER: F(), EG: F(), EB: F(), OP: F(), DD: F(), GH: F(), BL: F(), T1: F(), MT: new Uint8Array(CAP), OWN: new Uint8Array(CAP) };
+    B = { HH: F(), LO: F(), AL: F(), CR: F(), CG: F(), CB: F(), KS: F(), SH: F(), ER: F(), EG: F(), EB: F(), OP: F(), DD: F(), GH: F(), BL: F(), T1: F(), UU: F(), VV: F(),   // lava: UU, VV hold a material's q.u, q.v for items with layers
+      MT: new Uint8Array(CAP), OWN: new Uint8Array(CAP) };
     return B;
   }
   function boxBlur(src, dst, tmp, W, Hh, r) {   // two box passes each way: close to a gaussian
@@ -216,6 +217,7 @@ defSkins((() => {
         HH[p] = Q.h; LO[p] = Q.lo; AL[p] = Q.al; OP[p] = Q.op;
         CR[p] = Q.r; CG[p] = Q.g; CB[p] = Q.b; KS[p] = Q.ks; SH[p] = Q.sh; MT[p] = Q.mt; DD[p] = d;
         if (it.emissive) { ER[p] = Q.er; EG[p] = Q.eg; EB[p] = Q.eb; }
+        if (it.layers) { b.UU[p] = Q.u; b.VV[p] = Q.v; }   // lava: two spare per-pixel values for the item's own layers
       }
     }
     const tA = performance.now();
@@ -309,24 +311,10 @@ defSkins((() => {
       }
     }
     const tB = performance.now();
-    const res = { url: bmpURL(out, W, Hh), x: x0, y: y0, w: W / k, h: Hh / k };
+    // lava: extra image layers an item bakes from the run's buffers (lava: its heat on the tiles, and its flowing ripples); it may adjust out first
+    const layers = it.layers ? it.layers(b, W, Hh, k, out, it) : null;
+    const res = { url: bmpURL(out, W, Hh), x: x0, y: y0, w: W / k, h: Hh / k, layers };
     PROF.mat += tA - T0; PROF.light += tB - tA; PROF.px += N; PROF.enc += performance.now() - tB;
-    // ---- the glow that lava throws on everything round it, as its own layer ----
-    if (it.emissive) {
-      const ga = new Uint8ClampedArray(N * 4);
-      for (let p = 0; p < N; p++) GH[p] = OWN[p] & 1 ? ER[p] : 0;
-      boxBlur(GH, BL, T1, W, Hh, Math.round(it.glow * k * 0.5));
-      for (let p = 0; p < N; p++) GH[p] = OWN[p] & 1 ? EG[p] : 0;
-      const BG = new Float32Array(N); boxBlur(GH, BG, T1, W, Hh, Math.round(it.glow * k * 0.5));
-      for (let p = 0; p < N; p++) {
-        if (OWN[p] === 2) continue;
-        const hide = 1 - 0.9 * AL[p] * c01(1 - ER[p] * 3), r = BL[p] * 3.4 * hide + ER[p] * 0.5, g = BG[p] * 3.4 * hide + EG[p] * 0.5, m = Math.max(r, g);
-        if (m < 0.004) continue;
-        const a = c01(m * 1.1), o = p * 4;
-        ga[o] = 255; ga[o + 1] = 255 * c01(g / m * 0.9 + 0.02); ga[o + 2] = 255 * c01(g / m * 0.25); ga[o + 3] = a * 255;
-      }
-      res.glow = bmpURL(ga, W, Hh);
-    }
     return res;
   }
 
@@ -825,45 +813,141 @@ defSkins((() => {
     if (q.pd < LASER_RT + LASER_RC + 0.3) pin(q);
   }
 
-  // ---- Lava: a ropy basalt crust, glassy black, split by cracks that glow from orange-white down to red
-  function blackbody(t) {   // t 0 (dull red) … 1 (yellow-white), linear light
-    if (t < 0.33) { const u = t / 0.33; return [0.25 + 0.6 * u, 0.01 + 0.07 * u, 0.0]; }
-    if (t < 0.7) { const u = (t - 0.33) / 0.37; return [0.85 + 0.3 * u, 0.08 + 0.32 * u, 0.0 + 0.03 * u]; }
-    const u = (t - 0.7) / 0.3; return [1.15 + 0.3 * u, 0.4 + 0.5 * u, 0.03 + 0.3 * u];
+  // ---- Lava: a small channelised pāhoehoe flow seen from above. Black glassy levees, wrinkled into ropes and cracked
+  // into plates whose cracks glow dull red; between them an open channel of melt, hottest (yellow) down the middle and
+  // cooling to orange-red at the banks, with rafts of thin dark skin floating on it. Colour follows temperature (Planck).
+  // The melt's light ripples downstream: three baked layers whose opacities swing 120° apart sum exactly to a travelling
+  // wave (Σ (½+½cos(ωt−2πi/3))(1+cos(φ−2πi/3)) = 3/2 + 3/4·cos(φ−ωt)); φ runs with arc length, so it flows round every bend.
+  const LAVA_T0 = 850, LAVA_T1 = 1500, LAVA_LAM = 6, LAVA_RIP = 0.8;
+  let LAVA_LUT = null;
+  function lavaLUT() {   // kelvin → linear RGB: Planck (Wien) at 610/550/465 nm for the hue; radiance compressed (γ 0.3), as a film's exposure would
+    if (LAVA_LUT) return LAVA_LUT;
+    const c2 = 0.014388, L = [610e-9, 550e-9, 465e-9], Tr = 1400, ex = 2.3;
+    LAVA_LUT = new Float32Array(257 * 3);
+    for (let i = 0; i <= 256; i++) {
+      const T = LAVA_T0 + (LAVA_T1 - LAVA_T0) * i / 256, raw = L.map((l) => Math.pow(L[0] / l, 5) * Math.exp(c2 / (L[0] * Tr) - c2 / (l * T))), sc = ex * Math.pow(raw[0], 0.3) / raw[0];
+      for (let c = 0; c < 3; c++) LAVA_LUT[i * 3 + c] = raw[c] * sc;
+    }
+    return LAVA_LUT;
+  }
+  const LV_E = [0, 0, 0];
+  function lavaGlow(T, w) {   // add w × the light of a surface at T kelvin to LV_E (fading out below LAVA_T0)
+    if (w <= 0 || T <= LAVA_T0 - 120) return;
+    const L = lavaLUT(), f = c01((T - LAVA_T0) / (LAVA_T1 - LAVA_T0)) * 256, i = Math.min(255, f | 0), u = f - i, k = w * c01((T - LAVA_T0 + 120) / 120);
+    for (let c = 0; c < 3; c++) LV_E[c] += k * (L[i * 3 + c] * (1 - u) + L[i * 3 + 3 + c] * u);
+  }
+  const LV_CRUST = [0.02, 0.021, 0.025], LV_OX = [0.06, 0.018, 0.007], LV_RAFT = [0.04, 0.018, 0.013];
+  const LV_C = { w: 0, id: 0, id2: 0, nu: 0, nv: 0 };
+  function lavaCells(gu, gv, PU, PV) {   // jittered-grid Voronoi in flow coordinates (cells PU along × PV across): distance to the nearest border, both ids
+    const iu = Math.floor(gu), iv = Math.floor(gv);
+    let f1 = 1e9, f2 = 1e9, id = 0, id2 = 0, nu = 0, nv = 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const cu = iu + di, cv = iv + dj, ou = (cu + 0.15 + 0.7 * hs(cu * 3 + 1, cv * 7 + 2) - gu) * PU, ov = (cv + 0.15 + 0.7 * hs(cu * 11 + 5, cv * 5 + 9) - gv) * PV, dd = ou * ou + ov * ov, cid = (cu * 37 + cv * 91) & 1023;
+      if (dd < f1) { f2 = f1; id2 = id; f1 = dd; id = cid; nu = ou; nv = ov; } else if (dd < f2) { f2 = dd; id2 = cid; }
+    }
+    LV_C.w = 0.5 * (Math.sqrt(f2) - Math.sqrt(f1)); LV_C.id = id; LV_C.id2 = id2; LV_C.nu = nu; LV_C.nv = nv;
+    return LV_C;
   }
   function matLava(q) {
-    const r = bodyR(q), x = q.x, y = q.y, hw = 5.0 + 0.9 * (fbm(q.s * 0.16 + 2, 1.3, 2) - 0.5);
-    if (r > hw + 0.4) return;
-    const prof = Math.sqrt(c01(1 - (r / hw) ** 2)), hb = 3.4 * Math.pow(prof, 0.6);
-    // crust plates: cells of a jittered grid, stretched a little along the flow; the cracks between them glow
-    const c = 2.6, gx = x / c, gy = y / c, ix = Math.floor(gx), iy = Math.floor(gy);
-    let f1 = 9, f2 = 9, id = 0;
-    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-      const cx = ix + di, cy = iy + dj, dx = cx + 0.1 + 0.8 * hs(cx * 3 + 1, cy * 7 + 2) - gx, dy = cy + 0.1 + 0.8 * hs(cx * 11 + 5, cy * 5 + 9) - gy, dd = dx * dx + dy * dy;
-      if (dd < f1) { f2 = f1; f1 = dd; id = (cx * 37 + cy * 91) & 1023; } else if (dd < f2) f2 = dd;
+    const d = q.d, s = q.s, sd = (q.seed % 997) * 0.731, r = bodyR(q);
+    const hw = 5.7 + 0.3 * (fbm(s * 0.09 + sd, 0.7, 2) - 0.5);
+    if (r > hw + 0.5) return;
+    const free = q.e > -1e8 && !q.jend, front = free ? sst(-4, 1, q.e) : 0;     // a free end is the flow front: the channel stops short, under a crusted lobe
+    const ch = 2.55 + 0.5 * (fbm(s * 0.1 + sd, 4.1, 2) - 0.5), rc = free ? hyp(Math.max(0, q.e + 2.2), d) : Math.abs(d);
+    const sp = s + 0.11 * d * d, side = d < 0 ? 1 : 0;                       // flow coordinate: the middle runs ahead, so folds bow downstream
+    const rope = Math.sin(TAU * sp / 1.8 + 1.8 * fbm(q.x * 0.3 + sd, q.y * 0.3, 2));
+    LV_E[0] = LV_E[1] = LV_E[2] = 0;
+    let h, cr, cg, cb, ks, sh = 70;
+    q.u = 0; q.v = 0;
+    if (rc < ch) {
+      // ---- the channel: melt under a thin orange skin, torn yellow where it stretches, with rafts of thicker crust riding on it
+      const x = rc / ch, core = (1 - x * x) ** 1.5, C = lavaCells(sp / 7.5 + sd, d / 2.6 + 0.5, 7.5, 2.6), hid = hs(C.id, 3);
+      const co = sst(0.58, 0.78, fbm(s * 0.075 + sd + 3, 2.2, 2));               // stretches where the skin has thickened and the melt is crusting over
+      const cwC = (0.3 + 0.35 * core) * (1 - 0.5 * co), open = hid < (0.64 + 0.14 * core) * (1 - 0.6 * co);
+      const raft = open ? 0 : sst(-0.15, 0.25, C.w - cwC) * sst(ch - 0.2, ch - 0.9, rc);
+      const skin = fbm(sp * 0.14 + sd, d * 1.1 + 3, 2), tr = fbm(sp * 0.1 + sd + 9, d * 1.3, 2), tear = sst(0.55, 0.85, 1 - Math.abs(2 * tr - 1));   // streaks drawn out along the flow
+      const Tm = 1075 + 230 * core + 140 * tear * (0.4 + 0.6 * core) * (1 - co) - 120 * sst(0.42, 0.75, skin) - 70 * co, melt = 1 - raft;
+      lavaGlow(Tm, melt);
+      lavaGlow(1250 + 100 * core, 0.6 * melt * sst(0.25, 0, C.w - cwC + 0.12) * (open ? 0 : 1));   // the gap round a raft: fresh melt, brighter
+      const amp = sst(0.3, 0.7, fbm(sp * 0.18 + sd + 4, d * 0.4, 2));
+      q.u = TAU * (sp / LAVA_LAM + 0.8 * fbm(q.x * 0.22 + sd, q.y * 0.22, 2)); q.v = LAVA_RIP * melt * (0.25 + 0.75 * amp);
+      const rim = c01(1 - (C.w - cwC) / 0.45);                                    // a raft is thinnest, and glows, at its torn rim
+      lavaGlow(960 + 140 * rim + 60 * core, raft * (0.2 + 0.7 * rim * rim));
+      const g = 0.7 + 0.6 * hs(C.id, 17), tilt = (C.nu * (hid - 0.5) + C.nv * (hs(C.id, 29) - 0.5)) * 0.08;
+      h = 1.0 + 0.06 * core + raft * (0.38 + 0.1 * rope + tilt) - 0.04 * tear;
+      cr = (LV_RAFT[0] * raft + 0.03 * melt) * g; cg = (LV_RAFT[1] * raft + 0.015 * melt) * g; cb = (LV_RAFT[2] * raft + 0.01 * melt) * g;
+      ks = 0.22 * raft + 0.3 * melt; sh = raft > 0.5 ? 34 : 90;
+    } else {
+      // ---- the levees: glassy black crust, ropy near the channel, split across by cracks; dull red in the open ones
+      const u = c01((rc - ch) / Math.max(0.3, rc - ch + hw - r)), crest = 0.34;
+      const hl = u < crest ? 1.0 + 1.65 * Math.sin(Math.PI / 2 * u / crest) : 2.65 * Math.sqrt(c01(1 - ((u - crest) / (1 - crest)) ** 2)) + 0.2;
+      const C = lavaCells(sp / 4.6 + sd + side * 0.5, (d - (side ? -1 : 1) * (ch + 1.5)) / 3.6, 4.6, 3.6), hid = hs(C.id, 3);
+      const brkN = fbm(sp * 0.16 + sd + side * 31, 5.3 + side * 7, 2);
+      const brk = Math.max(sst(0.64, 0.84, brkN) * sst(0.3, 0.8, u), front > 0 ? front * sst(0.45, 0.7, fbm(q.x * 0.35 + sd, q.y * 0.35, 2)) * sst(0.3, 0.75, u) : 0);   // breakouts at the margin and the front's toe
+      const hot = hs(C.id ^ C.id2, 41) < 0.4 || brk > 0.3;                      // some cracks are open to the melt below; the rest have cooled black
+      const cwB = 0.32 + 0.1 * (1 - u) + 0.5 * brk, crack = c01(1 - C.w / cwB);
+      const inner = sst(0.16, 0, u);                                              // the levee's lip, still hot where it meets the melt
+      const tilt = (C.nu * (hid - 0.5) + C.nv * (hs(C.id, 17) - 0.5)) * 0.06;
+      h = hl + 0.16 * rope * sst(0.85, 0.15, u) * sst(0.3, 0.7, fbm(sp * 0.2 + sd, d * 0.5 + 8, 2)) + tilt - 0.6 * crack * crack + 0.08 * (vn(q.x * 1.2, q.y * 1.2) - 0.5);
+      const ox = (hot ? Math.exp(-C.w / 0.4) : 0) * (0.6 + 0.6 * brk), g = 0.75 + 0.5 * hid + 0.3 * vn(q.x * 0.9 + sd, q.y * 0.9);
+      cr = (LV_CRUST[0] + LV_OX[0] * ox) * g; cg = (LV_CRUST[1] + LV_OX[1] * ox) * g; cb = (LV_CRUST[2] + LV_OX[2] * ox) * g;
+      ks = 0.5 * (1 - crack); sh = 40;
+      if (hot) {
+        lavaGlow(990 - 120 * u + 220 * brk, crack * (0.6 + 0.8 * brk));          // the crack: dull red, orange at a breakout
+        lavaGlow(900 + 60 * brk, Math.exp(-C.w / 0.3) * 0.3 * (1 - crack));       // the crust beside it, just glowing
+      }
+      lavaGlow(1120 - 220 * c01((rc - ch) / 0.45), inner * 0.7);
+      if (crack > 0.3) { const m = 1 - crack * 0.8; cr *= m; cg *= m; cb *= m; }
     }
-    const w = (Math.sqrt(f2) - Math.sqrt(f1)) * c, cw = 0.12 + 0.22 * sst(0.3, 0.8, fbm(x * 0.33 + 3, y * 0.33, 2)) + 0.25 * Math.exp(-(q.d * q.d) / 3);
-    const chan = Math.abs(q.d) < 1.2 + 1.0 * fbm(q.s * 0.15 + 5, 1, 2) && hs(id, 7) > 0.42;   // the molten channel down the middle: some cells are open melt, the rest crust rafting on it
-    const tC = Math.max(c01(1 - w / cw), chan ? 0.8 : 0) * (1 - 0.75 * sst(hw - 1.4, hw - 0.5, r)), plate = Math.sqrt(f1) * c;
-    // vesicles, and ropy folds bowed downstream
-    const ves = vn(x * 3.2 + 7, y * 3.2), fold = Math.sin((q.s - 0.07 * q.d * q.d) * 2.1 + 2.2 * fbm(x * 0.25, y * 0.25, 2));
-    let h = hb + 0.16 * c01(1 - plate / 2) + 0.24 * fold * prof - (ves > 0.8 ? 0.25 : 0) + 0.06 * vn(x * 5, y * 5);
-    h += 0.9 * sst(hw - 1.6, hw - 0.45, r) * (1 - sst(hw - 0.45, hw + 0.1, r));   // a chilled levee along the margin, so the edge reads crisp
-    h -= 1.1 * Math.pow(tC, 0.7) * (1 - 0.7 * sst(hw - 1.4, hw - 0.5, r));
-    const g = 0.8 + 0.45 * hs(id, 3) + 0.3 * vn(x * 1.4, y * 1.4), ox = Math.exp(-w / 0.45) * 0.8 * (1 - sst(hw - 1.6, hw - 0.6, r));
-    q.h = h; q.al = aa(hw - r, q.k * 1.6);
-    q.r = (0.022 + 0.04 * ox) * g; q.g = (0.021 + 0.01 * ox) * g; q.b = (0.023 + 0.003 * ox) * g;   // glassy basalt, rusty where it is thin by a crack
-    q.ks = 0.5 * (1 - tC) * (ves > 0.8 ? 0.25 : 1) * (1 - ox * 0.6); q.sh = 55;
-    // heat: white-orange deep in a crack, dull red bleeding into the thin crust beside it and along the margin
-    const brk = sst(0.55, 0.85, fbm(q.s * 0.22 + 11, 3, 2)) * sst(1.3, 0, hw - r);
-    const heat = Math.max(Math.pow(tC, 0.75), Math.exp(-w / 0.16) * 0.28, brk * 0.8);
-    if (heat > 0.02) {
-      const sw = fbm(x * 0.8 + 9, y * 0.8, 3), mol = chan ? (1 - 0.75 * sst(hw - 1.4, hw - 0.5, r)) : 0;   // open melt: orange, skinned darker in swirls, yellow where it wells up
-      let t = c01(Math.max(tC * (0.62 + 0.3 * prof), brk * 0.55) + 0.06), k = heat * (0.7 + 2.0 * Math.max(tC, brk * 0.6));
-      if (mol > 0.05) { t = t * (1 - mol) + mol * (0.38 + 0.42 * sst(0.45, 0.8, sw)); k = k * (1 - mol) + mol * (0.85 + 0.9 * sw); }
-      const bb = blackbody(t); q.er = bb[0] * k; q.eg = bb[1] * k; q.eb = bb[2] * k;
-      if (tC > 0.2) { const m = 1 - tC; q.r *= m; q.g *= m; q.b *= m; q.ks *= m; }
+    q.h = h; q.al = aa(hw - r, q.k * 1.8); q.r = cr; q.g = cg; q.b = cb; q.ks = ks; q.sh = sh;
+    q.er = LV_E[0]; q.eg = LV_E[1]; q.eb = LV_E[2];
+  }
+  // lava: its extra layers, baked with the run. The heat it throws on the tiles round it (a blurred copy of its light), and the
+  // three ripple layers that make the melt's skin flow downstream.
+  function lavaLayers(b, W, Hh, k, out, it) {
+    const { OWN, AL, ER, EG, EB, UU, VV, GH, BL, T1 } = b, N = W * Hh, layers = [], rad = Math.round(it.glow * k * 0.5);
+    const BG = new Float32Array(N);
+    for (let p = 0; p < N; p++) GH[p] = OWN[p] & 1 ? ER[p] : 0;
+    boxBlur(GH, BL, T1, W, Hh, rad);
+    for (let p = 0; p < N; p++) GH[p] = OWN[p] & 1 ? EG[p] : 0;
+    boxBlur(GH, BG, T1, W, Hh, rad);
+    const ga = new Uint8ClampedArray(N * 4);
+    for (let p = 0; p < N; p++) {
+      if (OWN[p] === 2) continue;
+      const hide = 1 - 0.95 * AL[p], r = BL[p] * 6.5 * hide, g = BG[p] * 6.5 * hide;
+      if (r < 0.004) continue;
+      const o = p * 4; ga[o] = 255; ga[o + 1] = 255 * c01(g / r * 0.85 + 0.05); ga[o + 2] = 255 * c01(g / r * 0.2); ga[o + 3] = 255 * c01(r * 1.05);
     }
+    layers.push({ url: bmpURL(ga, W, Hh), blend: 'screen' });
+    // the ripples: the melt's light, swelling and fading by ±M/2 (M = q.v of it) in bands that travel downstream. In sRGB that is
+    // S0 ± A·cos(φ−ωt) about the static look S0. Layer i adds Δi = Q·(1+cos(φ−2πi/3)) by screen, so its colour is Δi/(1−base); with
+    // opacities ½ + ½·m·cos(ωt−2πi/3) the three add 1.5Q + 0.75·m·Q·cos(φ−ωt). So Q = A/0.75, and the base image keeps S0 − 1.5Q.
+    const mv = (p) => OWN[p] & 1 && AL[p] > 0 && VV[p] > 0;
+    let i0 = W, i1 = -1, j0 = Hh, j1 = -1;   // the ripple layers cover only the channel's box
+    for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) if (mv(j * W + i)) { if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
+    if (i1 < 0) return layers;
+    const w2 = i1 - i0 + 1, h2 = j1 - j0 + 1, R = [0, 1, 2].map(() => new Uint8ClampedArray(w2 * h2 * 4)), E3 = [ER, EG, EB], c = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    const untone = (y) => (y < 0.82 ? y : 0.82 - 0.18 * Math.log(Math.max(1e-3, 1 - (y - 0.82) / 0.18)));
+    for (let p = 0; p < N; p++) {
+      if (!mv(p)) continue;
+      const o = p * 4, o2 = (((p / W) | 0) - j0) * w2 * 4 + ((p % W) - i0) * 4, ph = UU[p], a = 255 * AL[p];
+      for (let ch = 0; ch < 3; ch++) {
+        const S0 = out[o + ch] / 255, full = untone(lin1(S0)), M = E3[ch][p] * VV[p];
+        const A = Math.min((toS(full + 0.5 * M) - toS(Math.max(0, full - 0.5 * M))) / 510, S0 / 2, 1.5 * (1 - S0)), Q = A / 0.75, bs = S0 - 1.5 * Q;
+        out[o + ch] = Math.round(bs * 255);
+        for (let i = 0; i < 3; i++) c[i][ch] = bs > 0.996 ? 0 : c01(Q * (1 + Math.cos(ph - TAU * i / 3)) / (1 - bs));
+      }
+      for (let i = 0; i < 3; i++) { const L = R[i]; L[o2] = 255 * c[i][0]; L[o2 + 1] = 255 * c[i][1]; L[o2 + 2] = 255 * c[i][2]; L[o2 + 3] = a; }
+    }
+    for (let i = 0; i < 3; i++) layers.push({ url: bmpURL(R[i], w2, h2), blend: 'screen', wave: i, box: [i0 / k, j0 / k, w2 / k, h2 / k] });
+    return layers;
+  }
+  // lava: how a ripple layer fades: opacity ½ + ½·m·cos(2πt/T − 2πi/3). Under Reduce Motion it flows more slowly and less deeply.
+  function lavaAnim(L, still) {
+    if (L.wave === undefined) return null;
+    const T = still ? 10 : 5, m = still ? 0.45 : 1, op = (j) => (0.5 + 0.5 * m * Math.cos(TAU * j / 12)).toFixed(3), vals = [];
+    for (let j = 0; j <= 12; j++) vals.push(op(j));
+    return { values: vals.join(';'), dur: T + 's', begin: (-(T - T * L.wave / 3)).toFixed(2) + 's', op: op(-4 * L.wave) };
   }
 
   // ---- Velvet Rope: a plush crimson velvet sleeve over a soft twisted core, hanging in a shallow sag between polished brass
@@ -1044,7 +1128,7 @@ defSkins((() => {
     ice: { mat: matIce, mode: 'round', rho: 6, reach: 5.0, hmax: 4.9, caustic: 1 },
     gold: { mat: matGold, mode: 'mitre', reach: 6.2, hmax: 4.6, metal: goldMetal, sha: 0.62 },
     laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 6.8, reach: 4.2, hmax: 14.6, part: false, sha: 0.72, pen: 0.85 },
-    lava: { mat: matLava, mode: 'round', rho: 7, reach: 5.8, hmax: 4.2, emissive: true, glow: 5 },
+    lava: { mat: matLava, mode: 'round', rho: 7, reach: 6.3, hmax: 3.4, emissive: true, glow: 8, layers: lavaLayers, anim: lavaAnim },
     velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 8.0, reach: 5.6, hmax: 14.4, sha: 0.58 },
     field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 1.6, part: false, sha: 0.75 },
   };
@@ -1071,7 +1155,7 @@ defSkins((() => {
       CACHE.set(R.key, C);
       const st = STAT[R.id] || (STAT[R.id] = { n: 0, ms: 0 }); st.n++; st.ms += performance.now() - t0;
     }
-    return { url: C.url, glow: C.glow, x: R.ox + C.x, y: R.oy + C.y, w: C.w, h: C.h };
+    return { url: C.url, layers: C.layers, anim: ITEMS[R.id].anim, x: R.ox + C.x, y: R.oy + C.y, w: C.w, h: C.h };
   }
   const runImage = (id, pts, ctx, k) => bakeKey(runKey(id, pts, ctx, k));
   // the twelve single-edge walls (3 directions, each end free or a junction) are the commonest new walls: bake them in idle time
@@ -1095,11 +1179,12 @@ defSkins((() => {
   function place(g, im, H, fade) {
     const mk = H.mk;
     g.append(mk('image', { href: im.url, x: f2(im.x), y: f2(im.y), width: f2(im.w), height: f2(im.h), preserveAspectRatio: 'none', style: fade ? 'animation:mfade .35s ease-out' : '' }));
-    if (im.glow) {   // lava's glow, breathing slowly (more slowly and less under Reduce Motion)
-      const gi = mk('image', { href: im.glow, x: f2(im.x), y: f2(im.y), width: f2(im.w), height: f2(im.h), preserveAspectRatio: 'none', style: 'mix-blend-mode:screen;pointer-events:none' });
-      const still = H.still(), ph = (Math.abs(im.x * 7 + im.y * 3) % 9).toFixed(1);
-      gi.append(mk('animate', { attributeName: 'opacity', values: still ? '1;.8;1' : '1;.55;1', dur: still ? '16s' : '7s', begin: '-' + ph + 's', repeatCount: 'indefinite', calcMode: 'spline', keyTimes: '0;.5;1', keySplines: '.45 0 .55 1;.45 0 .55 1' }));
-      g.append(gi);
+    if (im.layers) for (const L of im.layers) {   // lava: an item's extra layers, each optionally fading on a loop
+      const A = im.anim && im.anim(L, H.still());
+      const bx = L.box || [0, 0, im.w, im.h];   // a layer may cover only part of the run's image (box: x, y, w, h from its corner)
+      const li = mk('image', { href: L.url, x: f2(im.x + bx[0]), y: f2(im.y + bx[1]), width: f2(bx[2]), height: f2(bx[3]), preserveAspectRatio: 'none', opacity: A ? A.op : 1, style: 'pointer-events:none' + (L.blend ? ';mix-blend-mode:' + L.blend : '') });
+      if (A) li.append(mk('animate', { attributeName: 'opacity', values: A.values, dur: A.dur, begin: A.begin, repeatCount: 'indefinite' }));
+      g.append(li);
     }
   }
   // rope: an opt-in (ITEMS.<id>.rechain) for walls that must be one continuous thing. The game chains its runs by rounded
@@ -1182,7 +1267,7 @@ defSkins((() => {
       if (!u) {
         const t0 = performance.now(), pts = [[-12, 15.5], [6.2, 5], [6.2, -15.5]].map((p) => [p[0] * PS, p[1] * PS]);
         const im0 = runImage(id, pts, [[], []], KP * PS), im = Object.assign({}, im0, { x: im0.x / PS, y: im0.y / PS, w: im0.w / PS, h: im0.h / PS });
-        u = `<svg viewBox="-28 -21 56 42" xmlns="http://www.w3.org/2000/svg"><image href="${im.url}" x="${f2(im.x)}" y="${f2(im.y)}" width="${f2(im.w)}" height="${f2(im.h)}" preserveAspectRatio="none"/>${im.glow ? `<image href="${im.glow}" x="${f2(im.x)}" y="${f2(im.y)}" width="${f2(im.w)}" height="${f2(im.h)}" preserveAspectRatio="none" style="mix-blend-mode:screen"/>` : ''}</svg>`;
+        u = `<svg viewBox="-28 -21 56 42" xmlns="http://www.w3.org/2000/svg"><image href="${im.url}" x="${f2(im.x)}" y="${f2(im.y)}" width="${f2(im.w)}" height="${f2(im.h)}" preserveAspectRatio="none"/>${(im.layers || []).map((L) => { const A = im.anim && im.anim(L, true), bx = (L.box || [0, 0, im0.w, im0.h]).map((v) => v / PS); return `<image href="${L.url}" x="${f2(im.x + bx[0])}" y="${f2(im.y + bx[1])}" width="${f2(bx[2])}" height="${f2(bx[3])}" preserveAspectRatio="none" opacity="${A ? A.op : 1}" style="mix-blend-mode:${L.blend || 'normal'}"/>`; }).join('')}</svg>`;
         PV.set(id, u); (STAT[id] || (STAT[id] = { n: 0, ms: 0 })).preview = performance.now() - t0;
       }
       return u;
