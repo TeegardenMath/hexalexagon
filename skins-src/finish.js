@@ -9,7 +9,7 @@
 //   wire    Pencil Outline coloured pencil on a card of drawing paper: wax caught on the paper's tooth
 //   sticker Sticker       a die-cut gloss vinyl sticker with its white border, a corner lifting
 //   stamp   Rubber Stamp  a rubber-stamp impression on card: ink squeezed to the edges, mottled, salted by the paper
-//   gem     Folded Paper  a hexagon folded from kami: mountain creases to the corners, valleys to the edges, the edges hemmed under
+//   gem     Folded Paper  the whole board one sheet of kami, printed panel by panel, creased on the grid; picked panels pop up
 //   wood    Woodgrain     a dyed tile of flat-sawn ash: cathedral arches, porous earlywood drinking the dye, eased edges, satin lacquer
 //   bubble  Soap Bubble   a surface bubble of dyed solution: thin-film interference, Fresnel rim, window, meniscus
 defSkins((() => {
@@ -688,94 +688,132 @@ defSkins((() => {
     },
   };
 
-  // ---- Folded Paper: a hexagon folded from kami (coloured on one face, a white core and back), pleated into a shallow
-  // twelve-facet star: mountain creases from the centre to each corner, valley creases to each edge middle, the outer
-  // edges turned under as a narrow hem. Every facet is a flat plane, so it takes one tone from the window and the tone
-  // steps at each crease; the creases are bent, not cut (a fraction of a millimetre round), so a mountain's crest
-  // catches a hair of light and its dye cracks to show the white core, and a valley is a fine shadowed line. Matte
-  // paper with the coated face's broad satin sheen; cloudy formation and pale loose fibres in the sheet. Hand-folded:
-  // the centre a touch off, the pleats not all equal, one corner springing up. Picked: turned over, the white side up,
-  // the mountains now valleys, and the coloured hem showing round the rim.
-  const gemFibres = (r, n) => Array.from({ length: n }, () => { const a = r() * 6.283, l = 0.4 + r() * 0.8; return { x: (r() - 0.5) * 92, y: (r() - 0.5) * 100, c: Math.cos(a), s: Math.sin(a), l, w: 0.1 + r() * 0.1, k: r() < 0.65 ? 1 : -1, b: (r() - 0.5) * 0.12 }; });
-  U.gem = {
-    V: 3, mul: false, other: () => linOf('#f9f7f1'),
-    model(m, st, v) {
-      const { w, h, K } = m, n = w * h, nF = vnoise(901 + v), nG = vnoise(907 + v), nT = vnoise(913 + v), r = rng(911 + v * 5);
-      const RC = AP / 0.8660254, sgn = st ? -1 : 1;
-      // the folding: where the creases meet (not quite the middle), how high each crease end stands
-      const ox = (r() - 0.5) * 2.4, oy = (r() - 0.5) * 2.4, H0 = 8.2 + r() * 0.8, lk = (r() * 6) | 0;
-      const E = [];                                  // the twelve crease ends round the rim, from angle 0 (an edge middle)
-      for (let k = 0; k < 12; k++) {
-        const a = (Math.PI / 6) * k, corner = k & 1, R = corner ? RC - 0.9 : AP - 0.4;
-        let z = corner ? 3.1 + r() * 0.8 : 0.45 + r() * 0.35;
-        if (corner && ((k - 1) >> 1) === lk) z += 1.2 + r() * 0.8;   // a corner springing up
-        const ex = Math.cos(a) * R - ox, ey = Math.sin(a) * R - oy;
-        E.push({ x: ex, y: ey, z, corner, bow: 9 + r() * 9 });
+  // ---- Folded Paper: the whole board is one sheet of kami, pre-creased on the hexagon grid and printed panel by panel,
+  // then opened out on the tray. Each panel is flat but lies at its own slight angle (so it takes its own tone from the
+  // window); the creases between panels keep a residual ridge or groove a fraction of a millimetre high, one side of it
+  // facing the light and one away: a paired light and dark hairline. Mountains crack the dye (a broken pale line),
+  // valleys hold a fine shadow. Fibre and formation run straight across the creases (one sheet). The sheet's own edge,
+  // and any hole cut in it (the ring's middle, a used-up panel cut away), is a clean cut that lifts a little and throws
+  // a thin shadow. Picked: the panel is pushed up into a raised pleat, walls in its colour, the white reverse on top.
+  // The finish hook sees one tile at a time, so each tile draws into a placeholder that a microtask fills once the whole
+  // board has been seen (a selection redraw reuses the last full board).
+  const GEM = (() => {
+    const SP = 86.6025, AH = SP / 2, GR = AH / 0.8660254, TX = 'fin-gem-paper', SR = 1.1, BW0 = 1.1, SB = 3.6, SS = 0.15;
+    const D0 = 0.2 + 0.9 * LV[2];
+    const board = new Map(); let run = null, tex = false;
+    const key = (x, y) => Math.round(x) + ',' + Math.round(y);
+    const rotV = (x, y, r) => { const a = (Math.PI / 3) * r, c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; };
+    // the panel's tilt (height gradient), fixed to the sheet: from its unrotated position, turned with the board
+    function tilt(x, y, r) {
+      const s = rotV(x, y, -r), h = hs('gem', Math.round(s[0]), Math.round(s[1])), a = (h & 1023) / 1024 * 6.2832, m = 0.07 + 0.1 * ((h >>> 10) & 1023) / 1024;
+      return rotV(Math.cos(a) * m, Math.sin(a) * m, r);
+    }
+    function shade(fl, gx, gy, k = 1) {   // a flat bit of paper with this height gradient: diffuse + a broad satin sheen
+      const l = Math.hypot(gx, gy, 1), nx = -gx / l, ny = -gy / l, nz = 1 / l, nl = Math.max(0, nx * LV[0] + ny * LV[1] + nz * LV[2]), nh = Math.max(0, nx * HV[0] + ny * HV[1] + nz * HV[2]);
+      const D = (0.2 * (0.45 + 0.55 * nz) + 0.9 * nl) / D0 * k, S = 0.04 * nh ** 6;
+      return hexOf(fl.map((c) => c * D + S));
+    }
+    const P2 = (p) => p[0].toFixed(2) + ',' + p[1].toFixed(2), pts = (a) => a.map(P2).join(' ');
+    const cor = (c, j, s) => [c[0] + CORN[j % 6][0] * GR * s, c[1] + CORN[j % 6][1] * GR * s];
+    const hex = (c, s) => [0, 1, 2, 3, 4, 5].map((j) => cor(c, j, s));
+    const band = (c, k, s0, s1) => [cor(c, k + 1, s0), cor(c, k + 2, s0), cor(c, k + 2, s1), cor(c, k + 1, s1)];   // along side k of cell c
+    const sc = (w) => 1 - w / AH;
+    // the paper itself: formation clouds, tooth and short loose fibres, as a light/dark veil in board units (tiles seamlessly)
+    function texture(H) {
+      if (tex && document.getElementById(TX)) return; tex = true;
+      const U0 = 80, N = 200, cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), id = cx.createImageData(N, N), d = id.data;
+      const pn = (u, v, P, s) => { const x = u * P, y = v * P, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, a = fx * fx * (3 - 2 * fx), b = fy * fy * (3 - 2 * fy), q = (ii, jj) => ph(((ii % P) + P) % P, ((jj % P) + P) % P, s);
+        return q(i, j) + (q(i + 1, j) - q(i, j)) * a + (q(i, j + 1) - q(i, j)) * b + (q(i, j) - q(i + 1, j) - q(i, j + 1) + q(i + 1, j + 1)) * a * b; };
+      for (let y = 0, j = 0; y < N; y++) for (let x = 0; x < N; x++, j += 4) {
+        const u = x / N, v = y / N, f = 0.35 * pn(u, v, 16, 3) + 0.25 * pn(u, v, 40, 5) + 0.4 * pn(u, v, 100, 7) - 0.5, a = Math.min(1, Math.abs(f) * 0.07);
+        const w = f > 0 ? 255 : 0; d[j] = d[j + 1] = d[j + 2] = w; d[j + 3] = a * 255;
       }
-      const Hmax = H0 + 1.2;
-      const CR = new Float32Array(n), CS = new Float32Array(n), VL = new Float32Array(n), DD = new Float32Array(n), BX = new Float32Array(n), BY = new Float32Array(n);
-      pix(m, (x, y, i, bx, by) => {
-        const sd = sdR(bx, by, AP, 0.9), d = -sd;
-        m.A[i] = sat(0.5 - sd * K * (st ? LIFT.sc : 1)); DD[i] = d; BX[i] = bx; BY[i] = by; if (d < -1) return;
-        // which of the twelve facets: the two crease ends either side of this point, seen from where the creases meet
-        const px = bx - ox, py = by - oy;
-        let k = 11; for (let q = 0; q < 12; q++) { const a0 = E[q], a1 = E[(q + 1) % 12]; if (a0.x * py - a0.y * px >= 0 && px * a1.y - py * a1.x > 0) { k = q; break; } }
-        const e1 = E[k], e2 = E[(k + 1) % 12], det = e1.x * e2.y - e1.y * e2.x, s = (px * e2.y - py * e2.x) / det, t = (e1.x * py - e1.y * px) / det;
-        // a flat facet (barycentric over centre and the two ends), bowed a little between its creases
-        let z = H0 + s * (e1.z - H0) + t * (e2.z - H0) + Math.max(0, s * t * (1 - s - t)) * (e1.bow + e2.bow) * 0.5 * 0.06;
-        z += 0.3 * (fbm(nG, bx / 17 + 3, by / 17, 2) - 0.5);                                  // the sheet never lies quite flat
-        if (st) z = Hmax - z;
-        // the edge is a fold: it rolls under over the last unit; the hem's inner edge (under it, or on top once turned over)
-        z += d < 1.5 ? 0.9 * Math.sqrt(Math.max(0, 1 - (1 - Math.max(0, d) / 1.5) ** 2)) - 0.9 : 0;
-        z += st ? 0.08 * (1 - ss(2.3, 2.7, d)) : -0.07 * ss(2.3, 2.7, d);
-        m.Hg[i] = z;
-        // the creases: how close this point is to each of the two lines bounding its facet
-        const L1 = Math.hypot(e1.x, e1.y), L2 = Math.hypot(e2.x, e2.y), p1 = Math.abs(px * e1.y - py * e1.x) / L1, p2 = Math.abs(px * e2.y - py * e2.x) / L2;
-        const al1 = (px * e1.x + py * e1.y) / L1, al2 = (px * e2.x + py * e2.y) / L2;
-        const mt = e1.corner ? [p1, al1] : [p2, al2], vl = e1.corner ? [p2, al2] : [p1, al1];
-        const rimFade = 1 - ss(-1.5, 0.5, -d);
-        // mountains: the dye layer cracks along the crest, a broken line of white core (on the picked side, no dye)
-        const brk = (0.3 + 0.7 * ss(0.3, 0.7, nT(mt[1] / 4.5, k * 7.3))) * (0.7 + 0.3 * nT(mt[1] / 0.8 + 40, k));
-        CR[i] = Math.exp(-((mt[0] / 0.22) ** 2)) * brk * ss(1.5, 4, mt[1]) * rimFade;
-        CS[i] = Math.exp(-((mt[0] / 0.5) ** 2)) * ss(1, 3, mt[1]) * rimFade;
-        VL[i] = Math.exp(-((vl[0] / 0.42) ** 2)) * ss(1.5, 5, vl[1]) * rimFade;
-        m.M[i] = st ? 1 - ss(2.1, 2.7, d) : 1;
-      });
-      // the creases were bent, not cut: round them over (about half a unit), then the paper's own tooth on top
-      blur(m.Hg, w, h, 1, 2);
-      const FB = new Float32Array(n);                 // loose fibres: > 0 pale undyed strands, < 0 darker ones
-      for (const f of gemFibres(r, 520)) {
-        const x0 = Math.floor((f.x - f.l - X0) * K), x1 = Math.ceil((f.x + f.l - X0) * K), y0 = Math.floor((f.y - f.l - Y0) * K), y1 = Math.ceil((f.y + f.l - Y0) * K);
-        for (let py = Math.max(0, y0); py <= Math.min(h - 1, y1); py++) for (let px = Math.max(0, x0); px <= Math.min(w - 1, x1); px++) {
-          const dx = X0 + (px + 0.5) / K - f.x, dy = Y0 + (py + 0.5) / K - f.y, al = dx * f.c + dy * f.s, pe = -dx * f.s + dy * f.c - f.b * al * al;
-          const cov = sat((f.w - Math.abs(pe)) * K + 0.5) * (1 - ss(f.l - 0.6, f.l, Math.abs(al)));
-          if (cov > 0) FB[py * w + px] += f.k * cov;
+      cx.putImageData(id, 0, 0);
+      const r = rng(4711), k = N / U0; cx.lineCap = 'round';
+      for (let i = 0; i < 700; i++) {
+        const x = r() * N, y = r() * N, a = r() * 6.2832, l = (0.6 + r() * 1.6) * k, b = (r() - 0.5) * 0.6 * l, pale = r() < 0.7;
+        cx.strokeStyle = pale ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)'; cx.lineWidth = 0.5 + r() * 0.3;
+        for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) {
+          if (x + ox < -l || x + ox > N + l || y + oy < -l || y + oy > N + l) continue;
+          const c = Math.cos(a), s = Math.sin(a); cx.beginPath(); cx.moveTo(x + ox - c * l, y + oy - s * l); cx.quadraticCurveTo(x + ox - s * b, y + oy + c * b, x + ox + c * l, y + oy + s * l); cx.stroke();
         }
       }
-      m.T = new Float32Array(n);
-      for (let i = 0; i < n; i++) {
-        if (m.A[i] <= 0) continue;
-        const bx = BX[i], by = BY[i];
-        m.Hg[i] += 0.035 * (nG(bx / 0.8, by / 0.8) - 0.5) + 0.02 * (nF(bx / 0.35 + 50, by / 0.35) - 0.5) + 0.01 * Math.max(0, FB[i]);
-        m.T[i] = 1 + 0.16 * (fbm(nF, bx / 4.5, by / 4.5, 2) - 0.5) + 0.08 * Math.max(0, -FB[i]) - 0.14 * Math.min(1, Math.max(0, FB[i]));   // and the odd strand took less of it   // formation: the dye a little cloudy
+      const NSs = 'http://www.w3.org/2000/svg', p = document.createElementNS(NSs, 'pattern'), im = document.createElementNS(NSs, 'image');
+      p.setAttribute('id', TX); p.setAttribute('patternUnits', 'userSpaceOnUse'); p.setAttribute('width', U0); p.setAttribute('height', U0); p.setAttribute('patternTransform', 'rotate(17)');
+      im.setAttribute('href', cv.toDataURL('image/png')); im.setAttribute('width', U0); im.setAttribute('height', U0); p.append(im);
+      (H && H.defs ? H.defs : document.querySelector('defs') || document.body).append(p);
+    }
+    // a soft shadow: three bands outward from side k of cell c, into the cell beyond it
+    function shadowOut(out, c, k, f, w) { const B = [c[0] + SIDE[k][0] * SP, c[1] + SIDE[k][1] * SP], kk = k + 3; let s0 = 0;
+      for (const [w1, a] of [[w * 0.3, 0.3], [w * 0.62, 0.17], [w, 0.07]]) { if (f * a > 0.004) out('polygon', { points: pts(band(B, kk, sc(s0), sc(w1))), fill: '#000', 'fill-opacity': (f * a).toFixed(3) }); s0 = w1; } }
+    // one panel, knowing its neighbours: nb(k) is the live panel across side k, or null where the sheet ends
+    function panel(out, P, nb, r) {
+      const C = [P.x, P.y], fl = linOf(P.fill), g = tilt(P.x, P.y, r);
+      if (!P.sel) out('polygon', { points: pts(hex(C, 1)), fill: shade(fl, g[0], g[1]) });
+      else {   // a raised pleat: walls sloping down to the creases, the white reverse on the plateau
+        const WW = 4.2, s1 = sc(WW);
+        for (let k = 0; k < 6; k++) out('polygon', { points: pts(band(C, k, 1.002, s1 - 0.004)), fill: shade(fl, g[0] - 0.85 * SIDE[k][0], g[1] - 0.85 * SIDE[k][1]) });
+        out('polygon', { points: pts(hex(C, s1)), fill: shade(linOf('#fbf8f0'), g[0] * 0.5, g[1] * 0.5) });
       }
-      const { NX, NY, NZ } = normals(m), cav = cavity(m, 1.2);
-      for (let i = 0; i < n; i++) {
-        if (m.A[i] <= 0) continue;
-        const nl = Math.max(0, NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2]), ao = sat(1 - cav[i] * 0.9);
-        const nh = Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]);
-        const fb = FB[i], pale = 0.02 * Math.max(0, Math.min(1, fb)), dark = 0.06 * Math.max(0, Math.min(1, -fb));
-        const vl = VL[i] * (st ? 0.6 : 1), cr = CR[i];
-        m.D[i] = (0.26 * (0.45 + 0.55 * NZ[i]) + 0.9 * nl) * ao * (1 - 0.22 * vl) * (1 - dark);
-        m.S[i] = (0.055 * nh ** 7 + 0.02 * nh ** 40) * (0.8 + 0.4 * nl) * (1 - 0.5 * vl) + (st ? 0.015 : 0.035) * CS[i] * (0.3 + nl);   // a crease is burnished: a little glossier
-        if (!st) m.M[i] = 1 - Math.min(0.8, 0.45 * cr + pale);
-        else m.M[i] = m.M[i] * (1 - pale);
-        if (st && DD[i] > 2.7) m.D[i] *= 1 - 0.06 * cr;   // the white side: the old crack, just a scuff
+      out('polygon', { points: pts(hex(C, 1)), fill: `url(#${TX})` });
+      for (let k = 0; k < 6; k++) {
+        const n = SIDE[k], B = nb(k), c1 = cor(C, k + 1, 1), c2 = cor(C, k + 2, 1), lf = -(n[0] * LH[0] + n[1] * LH[1]);   // lf > 0: this side faces away from the window
+        if (P.sel) { shadowOut(out, C, k, 0.15 + 0.85 * Math.max(0, lf), 4.6); if (B) out('line', { x1: c1[0], y1: c1[1], x2: c2[0], y2: c2[1], stroke: shade(linOf(B.fill).map((v, i) => (v + fl[i]) / 2), 0, 0, 0.45), 'stroke-width': 0.4 }); continue; }
+        if (!B) {   // the sheet's cut edge: it lifts a touch, rolls the light, throws a thin shadow
+          out('polygon', { points: pts(band(C, k, 1, sc(0.5))), fill: shade(fl, g[0] - 0.9 * n[0], g[1] - 0.9 * n[1]) });
+          shadowOut(out, C, k, 0.45 + 0.9 * Math.max(0, lf), 3.2);
+          continue;
+        }
+        const Bc = [B.x, B.y], gB = tilt(B.x, B.y, r), flB = linOf(B.fill), dd = (g[0] - gB[0]) * n[0] + (g[1] - gB[1]) * n[1];
+        const ek = hs('gemE', Math.round(c1[0] + c2[0]), Math.round(c1[1] + c2[1]));
+        const mt = Math.abs(dd) > 0.02 ? dd > 0 : (ek & 1) === 1, sg = mt ? 1 : -1;
+        // each side: where the sheet bends into the crease (soft, a few units) and the crushed ridge or groove itself
+        out('polygon', { points: pts(band(C, k, sc(BW0) + 0.002, sc(SB))), fill: shade(fl, g[0] + sg * SS * n[0], g[1] + sg * SS * n[1]) });
+        out('polygon', { points: pts(band(Bc, k + 3, sc(BW0) + 0.002, sc(SB))), fill: shade(flB, gB[0] - sg * SS * n[0], gB[1] - sg * SS * n[1]) });
+        out('polygon', { points: pts(band(C, k, 1, sc(BW0))), fill: shade(fl, g[0] + sg * SR * n[0], g[1] + sg * SR * n[1]) });
+        out('polygon', { points: pts(band(Bc, k + 3, 1, sc(BW0))), fill: shade(flB, gB[0] - sg * SR * n[0], gB[1] - sg * SR * n[1]) });
+        const av = fl.map((v, i) => (v + flB[i]) / 2), [p, q] = c1[0] < c2[0] - 0.01 || (Math.abs(c1[0] - c2[0]) <= 0.01 && c1[1] < c2[1]) ? [c1, c2] : [c2, c1];
+        if (mt) {   // the dye cracked along the crest: a broken pale line, the same from either side
+          const rr = rng(ek), da = Array.from({ length: 8 }, (_, i) => (i & 1 ? 0.6 + rr() * 2.2 : 2 + rr() * 9).toFixed(1)).join(' ');
+          const wc = av.map((v) => v * 0.55 + 0.42);
+          out('line', { x1: p[0].toFixed(2), y1: p[1].toFixed(2), x2: q[0].toFixed(2), y2: q[1].toFixed(2), stroke: hexOf(wc), 'stroke-width': 0.45, 'stroke-dasharray': da, 'stroke-dashoffset': (rr() * 10).toFixed(1) });
+        } else out('line', { x1: p[0].toFixed(2), y1: p[1].toFixed(2), x2: q[0].toFixed(2), y2: q[1].toFixed(2), stroke: shade(av, 0, 0, 0.45), 'stroke-width': 0.5 });
       }
-      if (st) { shadow(m, 1.2, true, 0.5, 3.4, 0.4); shadow(m, 3, false, 0.8, 1.4, 0.18, 'gem' + st); }
-      else { shadow(m, 0.4, true, 0.75, 1.1, 0.45); shadow(m, 0.2, false, 0.8, 0.5, 0.3, 'gem' + st); }
-    },
-  };
+    }
+    function flush() {
+      const R = run; run = null; const t0 = performance.now();
+      const ks = R.cells.map((c) => key(c.t.x, c.t.y)), part = R.cells.length < board.size && ks.every((k) => board.has(k));
+      if (!part) board.clear();
+      R.cells.forEach((c, i) => board.set(ks[i], { x: c.t.x, y: c.t.y, fill: String(c.t.fill || '#888888'), sel: !!c.t.sel, live: !c.gone, rot: c.t.rot | 0 }));
+      for (let i = 0; i < R.cells.length; i++) {
+        const c = R.cells[i]; if (c.gone) continue;
+        const P = board.get(ks[i]), out = (tag, a) => c.ph.append(R.H.mk(tag, a));
+        panel(out, P, (k) => { const B = board.get(key(P.x + SIDE[k][0] * SP, P.y + SIDE[k][1] * SP)); return B && B.live ? B : null; }, P.rot);
+      }
+      if (R.first) stats.first.gem = (stats.first.gem || 0) + R.sync + performance.now() - t0;
+    }
+    function collect(c, H) {
+      if (!run) { run = { cells: [], H, sync: 0, first: !('gem' in stats.first) }; if (run.first) stats.first.gem = 0; queueMicrotask(flush); }
+      run.cells.push(c);
+    }
+    return {
+      tile(g, t, H) {
+        const t0 = performance.now(); texture(H);
+        const ph = H.mk('g', {}); g.append(ph); collect({ t, ph }, H);
+        if (t.sel) { t.bg = CREAM; g.setAttribute('data-sflift', '1'); queueMicrotask(() => { const p = g.parentNode; if (p && g.getAttribute('data-sflift') && p.lastElementChild !== g) p.append(g); }); }
+        else g.removeAttribute('data-sflift');
+        run.sync += performance.now() - t0;
+      },
+      gone(g, t, H) { collect({ t, gone: true }, H); },   // cut out of the sheet: nothing here but the tray
+      preview(H) {   // three panels of one small sheet
+        texture(H); let s = '';
+        const out = (tag, a) => { s += `<${tag}` + Object.keys(a).map((k) => ` ${k}="${a[k]}"`).join('') + '/>'; };
+        const Ps = [{ x: 0, y: 0, fill: '#4b8fc7' }, { x: SP, y: 0, fill: '#e2a84a' }, { x: AH, y: SP * 0.866, fill: '#4b8fc7' }], at = new Map(Ps.map((p) => [key(p.x, p.y), p]));
+        for (const P of Ps) panel(out, P, (k) => at.get(key(P.x + SIDE[k][0] * SP, P.y + SIDE[k][1] * SP)) || null, 0);
+        return `<svg viewBox="-52 -56 190 186" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
+      },
+    };
+  })();
 
   // ---- Woodgrain: a tile of flat-sawn ash, eased edges, dyed, satin lacquer. The log's pith runs nearly along the
   // board a little way under this face and not quite parallel to it, so the face cuts the growth rings (cones round the
@@ -1194,10 +1232,6 @@ defSkins((() => {
       else put(j, [255, 255, 255], -0.55 * k * wall * deep * (lt ? 0.6 : 0.2));
       put(j, [0, 0, 0], inside * (lt ? 0.045 : 0.07) * deep);
       if (id === 'stamp') { const dm = -sdR(x, y, 37.2, 2.6), ring = Math.exp(-((dm / 0.6) ** 2)) * ss(0.4, 0.7, n1(x / 2, y / 2)); put(j, lt ? [70, 70, 80] : [205, 205, 215], ring * 0.18); }
-      if (id === 'gem') {   // the paper pressed its twelve creases into the tray's dust: the corners' a touch firmer
-        let cw = 0; for (let q = 0; q < 12; q++) { const ang = (Math.PI / 6) * q, u2 = [Math.cos(ang), Math.sin(ang)], al = x * u2[0] + y * u2[1], pe = Math.abs(x * -u2[1] + y * u2[0]); if (al > 3 && d > 1.5) cw = Math.max(cw, Math.exp(-((pe / 0.4) ** 2)) * (q & 1 ? 1 : 0.6) * (0.6 + 0.4 * n1(al / 4, q))); }
-        put(j, lt ? [0, 0, 0] : [255, 255, 255], cw * (lt ? 0.08 : 0.07));
-      }
       if (id === 'wire') { const dl = Math.abs(-sdHex(x, y, 36.6)), g0 = (1 - ss(0.4, 1.2, dl)) * ss(0.5, 0.75, n1(x * 1.1, y * 1.1)) * ss(0.35, 0.6, n2(x / 10, y / 10)); put(j, lt ? [80, 80, 86] : [225, 225, 232], g0 * 0.28); }
       if (id === 'pillow' || id === 'wood') for (const b of bits) {
         const dx = x - b.x, dy = y - b.y, ca = Math.cos(b.a), sa = Math.sin(b.a), al = dx * ca + dy * sa, pe = -dx * sa + dy * ca - b.c * al * al / 3;
@@ -1218,11 +1252,11 @@ defSkins((() => {
 
   const item = (id) => ({
     finish: {
-      tile(g, t, H) { draw(id, g, t, H); },
-      gone(g, t, H) { g.append(H.mk('image', { href: goneImage(id, lightTray(), id === 'sticker' ? hs('stg', t.i, Math.round(t.x), Math.round(t.y)) % 3 : 0), x: f2(t.x + X0), y: f2(t.y + Y0), width: BW, height: BH, preserveAspectRatio: 'none' })); },
+      tile(g, t, H) { if (id === 'gem') GEM.tile(g, t, H); else draw(id, g, t, H); },
+      gone(g, t, H) { if (id === 'gem') return GEM.gone(g, t, H); g.append(H.mk('image', { href: goneImage(id, lightTray(), id === 'sticker' ? hs('stg', t.i, Math.round(t.x), Math.round(t.y)) % 3 : 0), x: f2(t.x + X0), y: f2(t.y + Y0), width: BW, height: BH, preserveAspectRatio: 'none' })); },
       ink(t, H) { return ink(id, t, H); },
     },
-    preview: (H) => preview(id, H),
+    preview: (H) => (id === 'gem' ? GEM.preview(H) : preview(id, H)),
   });
   return {
     k: 'finish',
