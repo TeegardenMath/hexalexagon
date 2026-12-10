@@ -467,45 +467,92 @@ defSkins((() => {
     },
   };
 
-  // ---- Folded Paper: a hexagon folded from kami (coloured on one side, white on the other). Mountain creases run from
-  // the centre to each corner, so it stands as a shallow six-faceted pyramid; its edges are folds, hemmed under, so they
-  // roll the light; the crushed fibres whiten each crease, and a few spare creases from folding it are left in. Picked:
-  // turned over: the white side up, the pyramid now a dish, and the coloured hem showing round the rim.
+  // ---- Folded Paper: a hexagon folded from kami (coloured on one face, a white core and back), pleated into a shallow
+  // twelve-facet star: mountain creases from the centre to each corner, valley creases to each edge middle, the outer
+  // edges turned under as a narrow hem. Every facet is a flat plane, so it takes one tone from the window and the tone
+  // steps at each crease; the creases are bent, not cut (a fraction of a millimetre round), so a mountain's crest
+  // catches a hair of light and its dye cracks to show the white core, and a valley is a fine shadowed line. Matte
+  // paper with the coated face's broad satin sheen; cloudy formation and pale loose fibres in the sheet. Hand-folded:
+  // the centre a touch off, the pleats not all equal, one corner springing up. Picked: turned over, the white side up,
+  // the mountains now valleys, and the coloured hem showing round the rim.
+  const gemFibres = (r, n) => Array.from({ length: n }, () => { const a = r() * 6.283, l = 0.4 + r() * 0.8; return { x: (r() - 0.5) * 92, y: (r() - 0.5) * 100, c: Math.cos(a), s: Math.sin(a), l, w: 0.1 + r() * 0.1, k: r() < 0.65 ? 1 : -1, b: (r() - 0.5) * 0.12 }; });
   U.gem = {
-    V: 3, mul: false, other: () => linOf('#f8f6f0'),
+    V: 3, mul: false, other: () => linOf('#f9f7f1'),
     model(m, st, v) {
-      const nF = vnoise(901 + v), nG = vnoise(907 + v), r = rng(911 + v * 5), spare = [0, 1, 2, 3, 4, 5].filter(() => r() < 0.45), lk = (r() * 6) | 0, la = 0.9 + r() * 0.9, sgn = st ? -1 : 1;
-      const CW = new Float32Array(m.w * m.h), LN = new Float32Array(m.w * m.h);
+      const { w, h, K } = m, n = w * h, nF = vnoise(901 + v), nG = vnoise(907 + v), nT = vnoise(913 + v), r = rng(911 + v * 5);
+      const RC = AP / 0.8660254, sgn = st ? -1 : 1;
+      // the folding: where the creases meet (not quite the middle), how high each crease end stands
+      const ox = (r() - 0.5) * 2.4, oy = (r() - 0.5) * 2.4, H0 = 8.2 + r() * 0.8, lk = (r() * 6) | 0;
+      const E = [];                                  // the twelve crease ends round the rim, from angle 0 (an edge middle)
+      for (let k = 0; k < 12; k++) {
+        const a = (Math.PI / 6) * k, corner = k & 1, R = corner ? RC - 0.9 : AP - 0.4;
+        let z = corner ? 3.1 + r() * 0.8 : 0.45 + r() * 0.35;
+        if (corner && ((k - 1) >> 1) === lk) z += 1.2 + r() * 0.8;   // a corner springing up
+        const ex = Math.cos(a) * R - ox, ey = Math.sin(a) * R - oy;
+        E.push({ x: ex, y: ey, z, corner, bow: 9 + r() * 9 });
+      }
+      const Hmax = H0 + 1.2;
+      const CR = new Float32Array(n), CS = new Float32Array(n), VL = new Float32Array(n), DD = new Float32Array(n), BX = new Float32Array(n), BY = new Float32Array(n);
       pix(m, (x, y, i, bx, by) => {
         const sd = sdR(bx, by, AP, 0.9), d = -sd;
-        m.A[i] = sat(0.5 - sd * m.K); if (d < -1) return;
-        let hh = sgn * 0.27 * Math.min(d, AP - 2) + (st ? 11.5 : 0);
-        hh += d < 1.1 ? 0.55 * Math.sqrt(Math.max(0, 1 - (1 - Math.max(0, d) / 1.1) ** 2)) - 0.55 : 0;   // the folded edge rolls under
-        hh += -0.06 * ss(2.2, 2.6, d);                                                                    // the hem's edge, felt through the paper
-        { const p = bx * CORN[lk][0] + by * CORN[lk][1], s = 48 - p; if (s < 16) hh += la * (1 - s / 16) ** 2; }   // a corner springing up
-        hh += 0.05 * (fbm(nG, bx / 6, by / 6, 2) - 0.5) + 0.35 * (fbm(nF, bx / 16 + 7, by / 16, 2) - 0.5);   // paper never lies quite flat
-        m.Hg[i] = hh;
-        // creases: the six mountains to the corners whiten; spare creases to the edge middles are faint valleys
-        let cw = 0, ln = 0;
-        for (let k = 0; k < 6; k++) {
-          const u = CORN[k], al = bx * u[0] + by * u[1], pe = Math.abs(bx * -u[1] + by * u[0]);
-          if (al > 0) cw = Math.max(cw, Math.exp(-((pe / 0.42) ** 2)) * ss(1, 4, al) * (1 - ss(AP + 2, AP + 6, al)));
-        }
-        for (const k of spare) { const a = (Math.PI / 180) * (60 * k), u = [Math.cos(a), Math.sin(a)], al = bx * u[0] + by * u[1], pe = bx * -u[1] + by * u[0]; if (al > 2 && al < AP - 1) ln = Math.max(ln, Math.exp(-((pe / 0.38) ** 2)) * (0.6 + 0.4 * nG(al / 5, k))); }
-        CW[i] = cw; LN[i] = ln;
+        m.A[i] = sat(0.5 - sd * K * (st ? LIFT.sc : 1)); DD[i] = d; BX[i] = bx; BY[i] = by; if (d < -1) return;
+        // which of the twelve facets: the two crease ends either side of this point, seen from where the creases meet
+        const px = bx - ox, py = by - oy;
+        let k = 11; for (let q = 0; q < 12; q++) { const a0 = E[q], a1 = E[(q + 1) % 12]; if (a0.x * py - a0.y * px >= 0 && px * a1.y - py * a1.x > 0) { k = q; break; } }
+        const e1 = E[k], e2 = E[(k + 1) % 12], det = e1.x * e2.y - e1.y * e2.x, s = (px * e2.y - py * e2.x) / det, t = (e1.x * py - e1.y * px) / det;
+        // a flat facet (barycentric over centre and the two ends), bowed a little between its creases
+        let z = H0 + s * (e1.z - H0) + t * (e2.z - H0) + Math.max(0, s * t * (1 - s - t)) * (e1.bow + e2.bow) * 0.5 * 0.06;
+        z += 0.3 * (fbm(nG, bx / 17 + 3, by / 17, 2) - 0.5);                                  // the sheet never lies quite flat
+        if (st) z = Hmax - z;
+        // the edge is a fold: it rolls under over the last unit; the hem's inner edge (under it, or on top once turned over)
+        z += d < 1.5 ? 0.9 * Math.sqrt(Math.max(0, 1 - (1 - Math.max(0, d) / 1.5) ** 2)) - 0.9 : 0;
+        z += st ? 0.08 * (1 - ss(2.3, 2.7, d)) : -0.07 * ss(2.3, 2.7, d);
+        m.Hg[i] = z;
+        // the creases: how close this point is to each of the two lines bounding its facet
+        const L1 = Math.hypot(e1.x, e1.y), L2 = Math.hypot(e2.x, e2.y), p1 = Math.abs(px * e1.y - py * e1.x) / L1, p2 = Math.abs(px * e2.y - py * e2.x) / L2;
+        const al1 = (px * e1.x + py * e1.y) / L1, al2 = (px * e2.x + py * e2.y) / L2;
+        const mt = e1.corner ? [p1, al1] : [p2, al2], vl = e1.corner ? [p2, al2] : [p1, al1];
+        const rimFade = 1 - ss(-1.5, 0.5, -d);
+        // mountains: the dye layer cracks along the crest, a broken line of white core (on the picked side, no dye)
+        const brk = (0.3 + 0.7 * ss(0.3, 0.7, nT(mt[1] / 4.5, k * 7.3))) * (0.7 + 0.3 * nT(mt[1] / 0.8 + 40, k));
+        CR[i] = Math.exp(-((mt[0] / 0.22) ** 2)) * brk * ss(1.5, 4, mt[1]) * rimFade;
+        CS[i] = Math.exp(-((mt[0] / 0.5) ** 2)) * ss(1, 3, mt[1]) * rimFade;
+        VL[i] = Math.exp(-((vl[0] / 0.42) ** 2)) * ss(1.5, 5, vl[1]) * rimFade;
         m.M[i] = st ? 1 - ss(2.1, 2.7, d) : 1;
       });
-      const { NX, NY, NZ } = normals(m);
-      for (let i = 0; i < m.A.length; i++) {
-        if (m.A[i] <= 0) continue;
-        const px = i % m.w, py = (i / m.w) | 0, bx = X0 + (px + 0.5) / m.K, by = Y0 + (py + 0.5) / m.K;
-        const nl = Math.max(0, NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2]);
-        const fib = 0.03 * (fbm(nF, bx * 1.2, by * 1.2, 2) - 0.5) + 0.025 * (nF(bx * 0.3 + 70, by * 3.5) - 0.5);
-        m.D[i] = (0.36 + 0.95 * nl) * (1 + fib) * (1 - 0.1 * LN[i]) + 0.22 * CW[i] * (st ? 0.3 : 1);
-        m.S[i] = 0.025 * Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]) ** 20 + 0.04 * CW[i] * nl;
+      // the creases were bent, not cut: round them over (about half a unit), then the paper's own tooth on top
+      blur(m.Hg, w, h, 1, 2);
+      const FB = new Float32Array(n);                 // loose fibres: > 0 pale undyed strands, < 0 darker ones
+      for (const f of gemFibres(r, 520)) {
+        const x0 = Math.floor((f.x - f.l - X0) * K), x1 = Math.ceil((f.x + f.l - X0) * K), y0 = Math.floor((f.y - f.l - Y0) * K), y1 = Math.ceil((f.y + f.l - Y0) * K);
+        for (let py = Math.max(0, y0); py <= Math.min(h - 1, y1); py++) for (let px = Math.max(0, x0); px <= Math.min(w - 1, x1); px++) {
+          const dx = X0 + (px + 0.5) / K - f.x, dy = Y0 + (py + 0.5) / K - f.y, al = dx * f.c + dy * f.s, pe = -dx * f.s + dy * f.c - f.b * al * al;
+          const cov = sat((f.w - Math.abs(pe)) * K + 0.5) * (1 - ss(f.l - 0.6, f.l, Math.abs(al)));
+          if (cov > 0) FB[py * w + px] += f.k * cov;
+        }
       }
-      if (st) { shadow(m, 1, true, 0.5, 3.4, 0.4); shadow(m, 0.5, true, 0.3, 1.2, 0.18); }
-      else { shadow(m, 0.6, true, 0.75, 1.1, 0.45); shadow(m, 0.2, true, 0.6, 0.5, 0.3); }
+      m.T = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        if (m.A[i] <= 0) continue;
+        const bx = BX[i], by = BY[i];
+        m.Hg[i] += 0.035 * (nG(bx / 0.8, by / 0.8) - 0.5) + 0.02 * (nF(bx / 0.35 + 50, by / 0.35) - 0.5) + 0.01 * Math.max(0, FB[i]);
+        m.T[i] = 1 + 0.16 * (fbm(nF, bx / 4.5, by / 4.5, 2) - 0.5) + 0.08 * Math.max(0, -FB[i]) - 0.14 * Math.min(1, Math.max(0, FB[i]));   // and the odd strand took less of it   // formation: the dye a little cloudy
+      }
+      const { NX, NY, NZ } = normals(m), cav = cavity(m, 1.2);
+      for (let i = 0; i < n; i++) {
+        if (m.A[i] <= 0) continue;
+        const nl = Math.max(0, NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2]), ao = sat(1 - cav[i] * 0.9);
+        const nh = Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]);
+        const fb = FB[i], pale = 0.02 * Math.max(0, Math.min(1, fb)), dark = 0.06 * Math.max(0, Math.min(1, -fb));
+        const vl = VL[i] * (st ? 0.6 : 1), cr = CR[i];
+        m.D[i] = (0.26 * (0.45 + 0.55 * NZ[i]) + 0.9 * nl) * ao * (1 - 0.22 * vl) * (1 - dark);
+        m.S[i] = (0.055 * nh ** 7 + 0.02 * nh ** 40) * (0.8 + 0.4 * nl) * (1 - 0.5 * vl) + (st ? 0.015 : 0.035) * CS[i] * (0.3 + nl);   // a crease is burnished: a little glossier
+        if (!st) m.M[i] = 1 - Math.min(0.8, 0.45 * cr + pale);
+        else m.M[i] = m.M[i] * (1 - pale);
+        if (st && DD[i] > 2.7) m.D[i] *= 1 - 0.06 * cr;   // the white side: the old crack, just a scuff
+      }
+      if (st) { shadow(m, 1.2, true, 0.5, 3.4, 0.4); shadow(m, 3, false, 0.8, 1.4, 0.18, 'gem' + st); }
+      else { shadow(m, 0.4, true, 0.75, 1.1, 0.45); shadow(m, 0.2, false, 0.8, 0.5, 0.3, 'gem' + st); }
     },
   };
 
@@ -831,7 +878,10 @@ defSkins((() => {
         put(j, lt ? [140, 125, 90] : [200, 195, 170], inside * 0.05);
       }
       if (id === 'stamp') { const dm = -sdR(x, y, 37.2, 2.6), ring = Math.exp(-((dm / 0.6) ** 2)) * ss(0.4, 0.7, n1(x / 2, y / 2)); put(j, lt ? [70, 70, 80] : [205, 205, 215], ring * 0.18); }
-      if (id === 'gem') { let cw = 0; for (let q = 0; q < 6; q++) { const u2 = CORN[q], al = x * u2[0] + y * u2[1], pe = Math.abs(x * -u2[1] + y * u2[0]); if (al > 3 && d > 1.5) cw = Math.max(cw, Math.exp(-((pe / 0.45) ** 2))); } put(j, lt ? [0, 0, 0] : [255, 255, 255], cw * (lt ? 0.08 : 0.07)); }
+      if (id === 'gem') {   // the paper pressed its twelve creases into the tray's dust: the corners' a touch firmer
+        let cw = 0; for (let q = 0; q < 12; q++) { const ang = (Math.PI / 6) * q, u2 = [Math.cos(ang), Math.sin(ang)], al = x * u2[0] + y * u2[1], pe = Math.abs(x * -u2[1] + y * u2[0]); if (al > 3 && d > 1.5) cw = Math.max(cw, Math.exp(-((pe / 0.4) ** 2)) * (q & 1 ? 1 : 0.6) * (0.6 + 0.4 * n1(al / 4, q))); }
+        put(j, lt ? [0, 0, 0] : [255, 255, 255], cw * (lt ? 0.08 : 0.07));
+      }
       if (id === 'wire') { const dl = Math.abs(-sdHex(x, y, 36.6)), g0 = (1 - ss(0.4, 1.2, dl)) * ss(0.5, 0.75, n1(x * 1.1, y * 1.1)) * ss(0.35, 0.6, n2(x / 10, y / 10)); put(j, lt ? [80, 80, 86] : [225, 225, 232], g0 * 0.28); }
       if (id === 'pillow' || id === 'wood') for (const b of bits) {
         const dx = x - b.x, dy = y - b.y, ca = Math.cos(b.a), sa = Math.sin(b.a), al = dx * ca + dy * sa, pe = -dx * sa + dy * ca - b.c * al * al / 3;
