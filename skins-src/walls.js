@@ -959,77 +959,104 @@ defSkins((() => {
     q.al = A; q.r = R / A; q.g = Gc / A; q.b = Bc / A; q.h = Math.max(0.02, h); q.ks = ks; q.sh = sh; q.op = Math.max(0.05, op);
   }
 
-  // ---- Gold Bar: kilo cast ingots laid end to end, touching at the foot. Each is a frustum, stamped top smaller than the foot,
-  // every edge rounded. Gold is a mirror that tints what it mirrors: the window-side fillets carry a pale glint, the far side
-  // and every foot mirror the shaded table and the crease beneath (deep brown), and the wavy cast top breaks the ceiling into
-  // soft patches. Bars meet in V grooves, mitred at bends and junctions, so the run never breaks.
-  const GOLDW = 6.0, GOLDT = [1.0, 0.64, 0.12];   // base half-width; the tint (saturated by interreflection in the cast ripples)
-  const GOLDX = 0.4, GOLDS = 0.9, GOLDR = 1.6, GOLDA = 63 * Math.PI / 180, GOLDI = GOLDX + GOLDS + GOLDR * Math.sin(GOLDA);
-  const GOLDP = (() => {   // the side profile: height against distance in from the foot, 0.02 steps (steep foot, 63° side, fillet)
-    const n = 220, P = new Float32Array(n + 1), a0 = 84 * Math.PI / 180; let h = 0;
+  // ---- Gold Bar: polished kilo bars laid end to end, touching at the foot. Each is a frustum (a stamped top smaller than the
+  // foot) with every edge rounded and the top very slightly domed. Gold is a mirror that tints what it mirrors, so each bar shows
+  // the room in broad bands: the window as a near-white band along the edge that faces it, the ceiling as rich gold, the dim
+  // far side of the room as deep amber, and the shaded table and the crease beneath as brown at the far side and the foot.
+  // At a three-way junction one more bar lies across the meeting, resting on the three bars' ends, as a person stacking a
+  // barrier would set it.
+  const GOLDW = 6.0, GOLDT = [1.0, 0.62, 0.1];   // base half-width; gold's tint (deepened further in dim reflections, below)
+  const GOLDX = 0.4, GOLDS = 0.9, GOLDR = 1.6, GOLDA = 63 * Math.PI / 180, GOLDE = 22 * Math.PI / 180;
+  const GOLDI = GOLDX + GOLDS + GOLDR * (Math.sin(GOLDA) - Math.sin(GOLDE));   // where the top begins, in from the foot
+  const GOLDP = (() => {   // the profile: height against distance in from the foot, 0.02 steps (steep foot, 63° side, fillet, dome)
+    const n = 300, P = new Float32Array(n + 1), a0 = 84 * Math.PI / 180, te = Math.tan(GOLDE); let h = 0;
     for (let i = 1; i <= n; i++) {
       const x = (i - 0.5) * 0.02;
-      const ang = x < GOLDX ? a0 + (GOLDA - a0) * sst(0, GOLDX, x) : x < GOLDX + GOLDS ? GOLDA : Math.asin(c01(Math.sin(GOLDA) - (x - GOLDX - GOLDS) / GOLDR));
-      h += Math.tan(ang) * 0.02; P[i] = h;
+      const sl = x < GOLDX ? Math.tan(a0 + (GOLDA - a0) * sst(0, GOLDX, x)) : x < GOLDX + GOLDS ? Math.tan(GOLDA)
+        : x < GOLDI ? Math.tan(Math.asin(Math.sin(GOLDA) - (x - GOLDX - GOLDS) / GOLDR)) : te * c01(1 - (x - GOLDI) / (GOLDW - GOLDI));
+      h += sl * 0.02; P[i] = h;
     }
     return P;
   })();
-  const GOLDH = GOLDP[220];
-  const goldProf = (x) => { if (x <= 0) return 0; const f = x / 0.02; if (f >= 220) return GOLDH; const i = f | 0; return GOLDP[i] + (GOLDP[i + 1] - GOLDP[i]) * (f - i); };
+  const GOLDH = GOLDP[300], GOLDZ = GOLDH - 0.08, GOLDC = 10;   // the bars' height; where a junction bar rests; its half-length
+  const goldProf = (x) => { if (x <= 0) return 0; const f = x / 0.02; if (f >= 300) return GOLDH; const i = f | 0; return GOLDP[i] + (GOLDP[i + 1] - GOLDP[i]) * (f - i); };
   const goldCorner = (e1, e2, r) => (e1 < r && e2 < r ? r - hyp(r - e1, r - e2) : Math.min(e1, e2));   // rounded in plan
   const GOLDG = [0b111101111001111, 0b000000000000010];   // 3×5 stamp glyphs: 9 and .
-  function matGold(q) {
-    const d = q.d, ad = Math.abs(d), side = GOLDW - ad;
-    if (side < -0.6) return;
-    if (q.stub) { q.h = goldProf(goldCorner(side, q.seam, 0.9)); q.al = 0; return; }   // the neighbour's bar, for its shadow
-    const L = q.L, a = q.a, n = q.n, closed = q.end < 0 && (q.seg === 0 || q.seg === n - 1), OV = 0.9, GAP = 0.3;
-    const mS = q.seg > 0 || closed || Q_ends0J, mE = q.seg < n - 1 || closed || Q_ends1J;
-    const nb = Math.max(1, Math.round(L / 24)), bl = L / nb, jj = clamp(Math.floor(a / bl), 0, nb - 1), lo = jj * bl, hi = lo + bl;
-    const mL = jj === 0 && mS, mR = jj === nb - 1 && mE;
-    const eL = jj === 0 ? (mS ? q.seam : a + OV) : a - lo - GAP / 2, eR = jj === nb - 1 ? (mE ? q.seam : L - a + OV) : hi - a - GAP / 2;
-    const left = eL < eR, ee = left ? eL : eR, rr = (left ? mL : mR) ? 0.9 : 1.7;
-    const eb = goldCorner(side, ee, rr);
-    if (eb < -0.3) return;
-    let h = goldProf(eb), rough = 0.1;
-    const id = (q.seg * 5 + jj + q.seed) % 977;
-    if (eb > GOLDI - 0.8) {
-      // the cast top: a slight waviness and orange peel, sunk a little in the middle where the metal shrank as it cooled
-      const m = sst(GOLDI - 0.8, GOLDI + 0.3, eb), x = q.x, y = q.y;
-      const cu = a - (lo + hi) / 2, cv = d, tw = GOLDW - GOLDI, tl = bl / 2 - GOLDI;
-      let rip = 0.2 * (fbm(x * 0.36 + id, y * 0.36, 2) - 0.5) + 0.015 * (fbm(x * 1.9, y * 1.9 + id, 2) - 0.5) - 0.18 * c01(1 - (cu / tl) ** 2) * c01(1 - (cv / tw) ** 2);
-      rough = 0.1 + 0.14 * m;
-      // the struck cartouche: a rounded oblong pressed flat and a little down, "999.9" raised inside it
-      const ch = Math.min(5.2, tl - 1.6), cw = tw - 0.55, rc = 0.8;
-      const qx = Math.abs(cu) - ch + rc, qy = Math.abs(cv) - cw + rc, sd = hyp(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rc;
-      if (ch > 1.5 && sd < 0.45) {
-        const t = sst(0.45, -0.1, sd);
-        rip *= 1 - 0.8 * t; h -= 0.16 * t; rough = rough + (0.05 - rough) * t;
+  let goldRough = 0.04;
+  // one bar's height at a point: eb in from its foot, (cu, cv) from the middle of its top, half-length tl of the top
+  function goldBar(eb, cu, cv, tl, id, nx, ny) {
+    let h = goldProf(eb);
+    goldRough = 0.06;
+    if (eb <= GOLDI - 0.6) return h;
+    const m = sst(GOLDI - 0.6, GOLDI + 0.4, eb), tw = GOLDW - GOLDI;
+    // the top: polished, a faint casting waviness, and each bar sits a hair out of level, so the bands differ bar to bar
+    let w = 0.08 * (fbm(nx * 0.28 + id * 1.7, ny * 0.28, 2) - 0.5) + 0.022 * (hs(id, 3) - 0.5) * cv + 0.008 * (hs(id, 5) - 0.5) * cu;
+    goldRough = 0.03;
+    // the struck cartouche: a rounded oblong pressed flat and a little down, with 999.9 standing in it
+    // (struck by hand, so it sits a little off-centre and its length varies, bar to bar)
+    const ch = Math.min(4.4 + 1.2 * hs(id, 9), tl - 1.8 - 0.9 * Math.abs(hs(id, 7) - 0.5) * 2), cw = tw - 0.7, rc = 0.8, cc = cu + (hs(id, 7) - 0.5) * 1.8;
+    if (ch > 1.5) {
+      const qx = Math.abs(cc) - ch + rc, qy = Math.abs(cv) - cw + rc, sd = hyp(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rc;
+      if (sd < 0.4) {
+        const t = sst(0.4, -0.15, sd), flat = goldProf(GOLDW - cw) - 0.1;
+        h += (flat - h) * t * m; w *= 1 - t; goldRough = 0.03 + 0.03 * t;
         if (sd < -0.35) {
           const gh = Math.min(2.2, cw * 1.25), cs = gh / 5, gwid = cs * 3, pitch = gwid + cs * 1.1, tot = pitch * 5 - cs * 1.1;
-          const ux = cu + tot / 2, ci = Math.floor(ux / pitch), lx = ux - ci * pitch, ly = cv + gh / 2;
+          const ux = cc + tot / 2, ci = Math.floor(ux / pitch), lx = ux - ci * pitch, ly = cv + gh / 2;
           if (ci >= 0 && ci < 5 && lx < gwid && ly >= 0 && ly < gh) {
             const col = Math.floor(lx / cs), row = Math.floor(ly / cs), g = GOLDG[ci === 3 ? 1 : 0];
             if ((g >> (14 - row * 3 - col)) & 1) { const ex = Math.min(lx - col * cs, (col + 1) * cs - lx, ly - row * cs, (row + 1) * cs - ly); h += 0.1 * sst(-0.05, 0.12, ex); }
           }
         }
       }
-      h += rip * m;
     }
-    q.h = h; q.al = aa(eb + 0.08, q.k); q.r = GOLDT[0]; q.g = GOLDT[1]; q.b = GOLDT[2]; q.mt = 1; q.sh = rough;
+    return h + w * m;
   }
-  // gold's own metal shading: the room it mirrors (a broad window up-left, a ceiling brighter toward it, the sunlit table on
-  // the window side, the table in the bar's own shadow on the far side, and the dark crease right under the foot), tinted
-  // by gold, more deeply the dimmer the reflection (light that has bounced gold to gold), paling to yellow-white in the glint
+  function matGold(q) {
+    const d = q.d, ad = Math.abs(d), side = GOLDW - ad;
+    let h = 0, al = 0, rough = 0.06;
+    if (q.stub) h = goldProf(goldCorner(side, q.seam, 0.9));   // the neighbour's bar, for its shadow
+    else if (side > -0.6) {
+      const L = q.L, a = q.a, n = q.n, closed = q.end < 0 && (q.seg === 0 || q.seg === n - 1), OV = 0.9, GAP = 0.3;
+      const mS = q.seg > 0 || closed || Q_ends0J, mE = q.seg < n - 1 || closed || Q_ends1J;
+      const nb = Math.max(1, Math.round(L / 24)), bl = L / nb, jj = clamp(Math.floor(a / bl), 0, nb - 1), lo = jj * bl, hi = lo + bl;
+      const mL = jj === 0 && mS, mR = jj === nb - 1 && mE;
+      const eL = jj === 0 ? (mS ? q.seam : a + OV) : a - lo - GAP / 2, eR = jj === nb - 1 ? (mE ? q.seam : L - a + OV) : hi - a - GAP / 2;
+      const left = eL < eR, eb = goldCorner(side, left ? eL : eR, (left ? mL : mR) ? 0.9 : 1.7);
+      if (eb > -0.3) { h = goldBar(eb, a - (lo + hi) / 2, d, bl / 2 - GOLDI, (q.seg * 5 + jj + q.seed) % 977, q.x, q.y); al = aa(eb + 0.08, q.k); rough = goldRough; }
+    }
+    // the bar across a three-way junction, laid along the arm nearest upright and resting on all three
+    let lo = 0, cap = false;
+    for (const E of q.ends || []) {
+      if (!E.j) continue;
+      const wx = q.x - E.vx, wy = q.y - E.vy;
+      if (wx * wx + wy * wy > 13 * 13) continue;
+      let ax = E.ux, ay = E.uy, best = -1;
+      for (const D of [[E.ux, E.uy], ...E.dirs]) { const sc = Math.round(Math.abs(D[1]) * 50) * 4 + (D[1] > 0.01 ? 2 : 0) + (D[0] > 0.01 ? 1 : 0); if (sc > best) { best = sc; ax = D[0]; ay = D[1]; } }
+      const u = wx * ax + wy * ay, v = -wx * ay + wy * ax, ebc = goldCorner(GOLDW - Math.abs(v), GOLDC - Math.abs(u), 1.7);
+      if (ebc <= -0.3) continue;
+      const cid = 700 + Math.round((Math.atan2(ay, ax) + 4) * 9), hc = GOLDZ + goldBar(ebc, u, v, GOLDC - GOLDI, cid, u + 40, v), cov = aa(ebc + 0.08, q.k);
+      if (hc > h && (al === 0 || cov >= 0.5)) { lo = h > 0.3 ? 0 : GOLDZ; h = hc; al = al > 0 && !q.stub ? 1 : cov; rough = goldRough; cap = true; }
+    }
+    if (h <= 0) return;
+    // the junction bar spans all three runs' sectors: each run draws all of it (like a post), so no sector seam crosses it
+    if (cap) { q.post = true; al = Math.max(al, 1e-3); } else if (q.stub) al = 0;
+    q.h = h; q.lo = lo; q.al = al;
+    if (q.al > 0) { q.r = GOLDT[0]; q.g = GOLDT[1]; q.b = GOLDT[2]; q.mt = 1; q.sh = rough; }
+  }
+  // gold's own metal shading: the room it mirrors (a wide window up-left, a ceiling brighter toward it, the dim far side of
+  // the room, the sunlit table on the window side, the table in the bar's own shadow on the far side and the dark crease under
+  // the foot), tinted by gold, more deeply the dimmer the reflection (light that has bounced gold to gold): near-white in the
+  // window, rich orange-yellow from the ceiling, amber and brown from the dim room and the table
   const GOLDM = [0, 0, 0];
   function goldMetal(nx, ny, nz, cr, cg, cb, rough, ks, vis, ao) {
-    const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1, cA = rx * LX + ry * LY + rz * LZ, wo = 0.52 + rough;
-    const win = 5.5 * (1 - sst(0.28, wo, Math.acos(clamp(cA, -1, 1)))) * (0.52 / wo) ** 2 * vis;   // the window: a broad soft-edged pane
-    const room = (0.36 + 1.0 * Math.max(0, cA) ** 3) * (0.72 + 0.28 * c01(rz));
-    const rh = hyp(rx, ry) || 1e-3, az = (rx * DX + ry * DY) / rh;
-    const ground = 0.27 * (0.22 + 0.78 * sst(-0.4, 0.7, az)) * (1 - 0.88 * sst(0.5, 0.92, -rz));
-    const t = sst(-0.1, 0.06, rz);
-    let e = (ground * (1 - t) + room * t) * (0.5 + 0.5 * ao) + win;
-    const p = 1 + 1.1 * (1 - sst(0.04, 1.0, e)), f = Math.pow(1 - nz, 5);
+    const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1, rh = hyp(rx, ry) || 1e-6, cA = rx * LX + ry * LY + rz * LZ;
+    const el = Math.asin(clamp(rz, -1, 1)), cz = (rx * DX + ry * DY) / rh, az = Math.acos(clamp(cz, -1, 1)), sw = 0.07 + rough;
+    const win = 5.5 * sst(0.21 - sw, 0.21 + sw, el) * (1 - sst(1.08 - sw, 1.08 + sw, el)) * (1 - sst(1.13 - sw, 1.13 + sw, az)) * vis;   // 12°–62° up, ±65° across
+    const room = (0.1 + 0.55 * rz * rz) * (0.45 + 0.75 * sst(-0.1, 0.85, cA));   // bright overhead and toward the window, dim away from it
+    const ground = 0.3 * (0.2 + 0.8 * sst(-0.4, 0.7, cz)) * (1 - 0.9 * sst(0.5, 0.92, -rz));
+    const t = sst(-0.08, 0.06, rz), e = (ground * (1 - t) + room * t) * (0.5 + 0.5 * ao) + win;
+    const p = clamp(1.58 + 0.52 * Math.log2(0.5 / Math.max(e, 0.01)), 1, 3.2), f = Math.pow(1 - nz, 5);
     const tr = Math.pow(cr, p), tg = Math.pow(cg, p), tb = Math.pow(cb, p);
     GOLDM[0] = (tr + (1 - tr) * f) * e; GOLDM[1] = (tg + (1 - tg) * f) * e; GOLDM[2] = (tb + (1 - tb) * f) * e;
     return GOLDM;
@@ -1410,7 +1437,7 @@ defSkins((() => {
     hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.3, hmax: 8.6 },
     rope: { mat: matRope, mode: 'round', rho: 7, reach: 7.4, hmax: 9.8, sha: 0.56, aoa: 0.56, rechain: 1 },
     ice: { mat: matIce, prep: icePrep, mode: 'round', rho: 4, reach: 10.2, hmax: 3.6, sha: 0.55 },
-    gold: { mat: matGold, mode: 'mitre', reach: 6.2, hmax: 4.6, metal: goldMetal, sha: 0.62 },
+    gold: { mat: matGold, mode: 'mitre', reach: 7.0, hmax: 9.2, metal: goldMetal, sha: 0.62, rechain: true },
     laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 6.8, reach: 4.2, hmax: 14.6, part: false, sha: 0.72, pen: 0.85 },
     lava: { mat: matLava, mode: 'round', rho: 7, reach: 6.3, hmax: 3.4, emissive: true, glow: 8, layers: lavaLayers, anim: lavaAnim },
     velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 8.0, reach: 5.6, hmax: 14.4, sha: 0.58 },
