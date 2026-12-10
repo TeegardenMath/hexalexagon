@@ -11959,35 +11959,32 @@ defSkins((() => {
   const aa = (sd, k) => c01(0.5 + sd * k);   // coverage from a signed distance (positive inside)
   const bodyR = (q) => (q.e > 0 && !q.jend ? hyp(q.e, q.d) : Math.abs(q.d));
 
-  // ---- Picket Fence: a white-painted picket fence seen from above and a little in front (from the bottom of the screen), the way
-  //      a tilted camera sees a model on a table: three broad pointed pickets per edge, butted edge to edge on two rails behind,
-  //      square posts with pyramid caps at every corner. The slanted edges, seen nearly face on, show a row of pickets standing up
-  //      the screen; the upright edges, seen end on, a slim white line. Each pixel looks down a slanted ray (a point at height z
-  //      shows on screen moved z along V) and finds the first board it meets; the true footprint goes into the height field, so
-  //      the window throws the pickets' shadows on the tiles.
+  // ---- Picket Fence: a white-painted picket fence seen from above and a little in front (from the lower left), the way a tilted
+  //      camera sees a model on a table: pointed pickets behind two rails, square posts with pyramid caps at every corner.
+  //      Each pixel looks down a slanted ray (a point at height z shows on screen moved z·CT along V) and finds the first board it
+  //      meets; the true footprint goes into the height field, so the window throws the long comb of picket shadows on the tiles.
   const PAINT = lin('#f6f3eb');
-  const PK_CT = 1.0, PK_WX = PK_CT * 0.15, PK_WY = -PK_CT;   // up, on screen, is up and a little to the right
-  const PK_SP = 14.4, PK_PT = 0.8, PK_HS = 8.0, PK_RISE = 4.8, PK_RT = 1.4, PK_R0 = [1.6, 6.6], PK_R1 = [2.7, 7.7];
-  const PK_PH = 2.6, PK_PZ = 11.6, PK_CH = 3.1, PK_CZ = 12.2, PK_CA = 13.4, PK_ZM = 13.5, PK_SEAM = 0.9, PK_BOUNCE = 2.5, PK_TK = 1;
+  const PK_CT = 1.0, PK_WX = PK_CT * 0.5, PK_WY = PK_CT * -0.866;   // up, on screen, is up and to the right
+  const PK_PW = 9.4, PK_SP = 14.4, PK_PT = 0.8, PK_HS = 9.6, PK_RISE = 3.0, PK_RT = 1.4, PK_R0 = [1.8, 7.6], PK_R1 = [2.9, 8.7];
+  const PK_PH = 2.6, PK_PZ = 12.8, PK_CH = 3.1, PK_CZ = 13.4, PK_CA = 14.6, PK_ZM = 14.7, PK_OBH = 1.6, PK_FZ = 8.7;
   let pkG = null, pkS = [], pkP = [];
   function picketGeom(G) {   // the run's own edges, the first edge of each run that meets an end, and a post at every corner
     pkG = G; pkS = []; pkP = G.pts.slice(0, G.closed ? G.n : G.n + 1);
     const add = (ax, ay, ux, uy, L) => {
       const nx = -uy, ny = ux, wa = Math.abs(PK_WX * ux + PK_WY * uy) < 1e-4 ? 0 : PK_WX * ux + PK_WY * uy, wd = PK_WX * nx + PK_WY * ny, cs = wd < 0 ? 1 : -1;   // cs: the camera's side
       const clr = PK_PH + 0.75, np = Math.max(1, Math.round((L - 2 * clr) / PK_SP)), sp = (L - 2 * clr) / np;
-      // across the run: the camera sees the good side, the pickets, with the rails behind (each section nailed to its own posts);
-      // the pickets butt together, so no stripes of tile show between the rails, only the notches between their points
-      const rs = -cs;
+      // across the run: a section seen face on shows its good side, the pickets, with the rails behind; a section seen at a
+      // slant shows its rails side, so the two rails run on unbroken past the pickets (each section is nailed to its own posts)
+      const rs = Math.abs(wa) < 0.1 ? -cs : cs;
       const P0 = Math.min(0, -rs * PK_PT), P1 = Math.max(0, -rs * PK_PT), Ra = [Math.min(rs * PK_RT, rs * 2 * PK_RT), Math.min(0, rs * PK_RT)], Rb = [Math.max(rs * PK_RT, rs * 2 * PK_RT), Math.max(0, rs * PK_RT)];
-      // a picket's top is cut so its point looks square on screen (the run slopes, so a level cut would look lopsided); not end on
-      const ob = Math.abs(wa) >= 0.9, hs = PK_HS, rise = PK_RISE, pw = sp + 0.1;
-      pkS.push({ ax, ay, ux, uy, nx, ny, L, wa, wd, cs, clr, np, sp, P0, P1, Ra, Rb, hs, rise, pw, ob, sl: 2 * rise / pw, tk: ob ? 0 : -wa * PK_TK, d0: Math.min(P0, Ra[0], Ra[1]), d1: Math.max(P1, Rb[0], Rb[1]), id: (7 * Math.round(mod(Math.atan2(uy, ux), Math.PI) * 10)) % 97 });   // the same for a section whichever run draws it
+      const ob = Math.abs(wa) >= 0.1, hs = ob ? PK_HS + PK_OBH : PK_HS, rise = ob ? 0 : PK_RISE, pw = PK_PW;
+      pkS.push({ ax, ay, ux, uy, nx, ny, L, wa, wd, cs, clr, np, sp, P0, P1, Ra, Rb, hs, rise, pw, sl: 2 * rise / pw, nb: ob ? 3 : 2, d0: Math.min(P0, Ra[0], Ra[1]), d1: Math.max(P1, Rb[0], Rb[1]), id: (7 * Math.round(mod(Math.atan2(uy, ux), Math.PI) * 10)) % 97 });   // the same for a section whichever run draws it
     };
     for (let i = 0; i < G.n; i++) add(G.SX[i], G.SY[i], G.UX[i], G.UY[i], G.SL[i]);
     for (const E of G.ends || []) for (const D of E.dirs) add(E.vx, E.vy, D[0], D[1], 50);
   }
   const pkA = (S, j) => S.clr + j * S.sp + (S.sp - S.pw) / 2;
-  const pkF = (S, aj, a, z) => S.hs + S.rise * (1 - Math.abs(2 * (a - aj) / S.pw - 1)) + S.tk * (a - aj - S.pw / 2) - z;   // ≥ 0 under a picket's pointed top
+  const pkF = (S, aj, a, z) => S.hs + S.rise * (1 - Math.abs(2 * (a - aj) / S.pw - 1)) - z;   // ≥ 0 under a picket's pointed top
   // the hit: height, normal, kind (1 picket face, 2 picket top, 3 rail, 4 post), which one, where on it
   let pkZ = 0, pkNX = 0, pkNY = 0, pkNZ = 1, pkT = 0, pkJ = 0, pkU = 0, pkV = 0, pkHs = null, pkLo = 0, pkHi = 0;
   function pkSlab(ds, wd, a, b) { if (wd > 0) { pkLo = (ds - b) / wd; pkHi = (ds - a) / wd; } else { pkLo = (ds - a) / wd; pkHi = (ds - b) / wd; } }
@@ -12032,20 +12029,21 @@ defSkins((() => {
           }
           if (z <= pkZ) continue;
           pkZ = z; pkT = kind; pkJ = j; pkHs = S; pkU = as - z * wa - aj; pkV = z;
-          if (kind === 2) { const s = (pkU < S.pw / 2 ? 1 : -1) * S.sl + S.tk, l = Math.sqrt(s * s + 1); pkNX = -s * S.ux / l; pkNY = -s * S.uy / l; pkNZ = 1 / l; }
+          if (kind === 2) { const s = (pkU < S.pw / 2 ? 1 : -1) * S.sl, l = Math.sqrt(s * s + 1); pkNX = -s * S.ux / l; pkNY = -s * S.uy / l; pkNZ = 1 / l; }
           else if (side && z === zh && zh < hi) { pkNX = side * S.ux; pkNY = side * S.uy; pkNZ = 0; }
           else { pkNX = S.cs * S.nx; pkNY = S.cs * S.ny; pkNZ = 0; }
         }
       }
       // two rails in front of them, running into the posts
-      for (let r = 0; r < 2; r++) {
-        pkSlab(ds, S.wd, S.Ra[r], S.Rb[r]);
-        const z0 = PK_R0[r], z1 = PK_R1[r], top = pkHi > z1;
+      // and, on a section seen at a slant, the boards packed behind them so close that they read as one clean panel
+      for (let r = 0; r < S.nb; r++) {
+        if (r < 2) pkSlab(ds, S.wd, S.Ra[r], S.Rb[r]); else pkSlab(ds, S.wd, S.P0, S.P1);
+        const z0 = r < 2 ? PK_R0[r] : 0, z1 = r < 2 ? PK_R1[r] : PK_FZ, top = pkHi > z1;
         lo = Math.max(pkLo, z0); hi = Math.min(pkHi, z1);
         if (wa !== 0) { const za = as / wa, zb = (as - S.L) / wa; lo = Math.max(lo, Math.min(za, zb)); hi = Math.min(hi, Math.max(za, zb)); }
         else if (as < 0 || as > S.L) continue;
         if (hi > lo && hi > pkZ) {
-          pkZ = hi; pkT = 3; pkJ = r; pkHs = S; pkU = as - hi * wa; pkV = hi;
+          pkZ = hi; pkT = r < 2 ? 3 : 5; pkJ = r; pkHs = S; pkU = as - hi * wa; pkV = hi;
           if (top && hi === z1) { pkNX = 0; pkNY = 0; pkNZ = 1; } else { pkNX = S.cs * S.nx; pkNY = S.cs * S.ny; pkNZ = 0; }
         }
       }
@@ -12087,6 +12085,7 @@ defSkins((() => {
       const wx = q.x - S.ax, wy = q.y - S.ay, a = wx * S.ux + wy * S.uy, d = wx * S.nx + wy * S.ny;
       if (d < S.d0 || d > S.d1 || a < 0 || a > S.L) continue;
       if (d >= S.P0 && d <= S.P1) { const j = Math.floor((a - S.clr) / S.sp), aj = pkA(S, j); if (j >= 0 && j < S.np && a >= aj && a <= aj + S.pw) { const t = pkF(S, aj, a, 0); if (t > h) { h = t; lo = 0; } } }
+      if (S.nb > 2 && d >= S.P0 && d <= S.P1 && PK_FZ > h) { h = PK_FZ; lo = 0; }
       for (let r = 0; r < 2; r++) if (d >= S.Ra[r] && d <= S.Rb[r] && PK_R1[r] > h) { h = PK_R1[r]; lo = PK_R0[r]; }
     }
     q.h = h; q.lo = lo;
@@ -12105,13 +12104,12 @@ defSkins((() => {
       if (!hit) continue;
       let fx = pkNX, fy = pkNY, fz = pkNZ, g = 1, kk = 0.1;
       // white paint over pine: the grain shows through as faint streaks and low ridges along each board; the edges are eased
-      if (pkT === 1 || pkT === 3) {
+      if (pkT === 1 || pkT === 3 || pkT === 5) {
         const S = pkHs, id = S.id + pkJ * 13.7;
-        const gr = pkT === 1 ? fbm(pkU * 2.6 + id, pkV * 0.16 + id * 0.3, 3) : fbm(pkU * 0.16 + id, (pkV - PK_R0[pkJ]) * 2.6 + id, 3), gs = gr - 0.5;
-        g = 0.93 + 0.1 * gr - (pkT === 1 && pkV < 1.2 ? 0.12 * (1 - pkV / 1.2) : 0);   // a little earth splashed up the foot of each picket
+        const gr = pkT !== 3 ? fbm(pkU * 2.6 + id, pkV * 0.16 + id * 0.3, 3) : fbm(pkU * 0.16 + id, (pkV - PK_R0[pkJ]) * 2.6 + id, 3), gs = gr - 0.5;
+        g = 0.93 + 0.1 * gr - (pkT !== 3 && pkV < 1.2 ? 0.12 * (1 - pkV / 1.2) : 0);   // a little earth splashed up the foot of each picket
         if (fz === 0 && pkT === 1 && Math.abs(fx * S.ux + fy * S.uy) < 0.5) {
           const eu = Math.min(pkU, S.pw - pkU), et = pkF(S, 0, pkU, pkV), ex = eu < 0.35 ? (pkU < S.pw / 2 ? -1 : 1) * (1 - eu / 0.35) : 0, t = ex * 0.8 + gs * 0.35;
-          if (eu < PK_SEAM && !S.ob) g *= 0.3 + 0.7 * eu / PK_SEAM;   // the dark seam where two boards butt together
           fx += S.ux * t; fy += S.uy * t; fz = et < 0.35 ? 0.9 * (1 - et / 0.35) : 0;
         } else if (fz === 0 && pkT === 3) {
           const et = PK_R1[pkJ] - pkV, eb = pkV - PK_R0[pkJ];
@@ -12122,7 +12120,7 @@ defSkins((() => {
       const l = Math.sqrt(fx * fx + fy * fy + fz * fz) || 1; fx /= l; fy /= l; fz /= l;
       n++; cr += g; nx += fx; ny += fy; nz += fz; ks += kk;
       vx += -pkZ * PK_WX + fx * 0.45; vy += -pkZ * PK_WY + fy * 0.45; vz += pkZ + fz * 0.45 + 0.06;
-      am += fz < 0.5 ? PK_BOUNCE : 1;   // a board standing up also takes the light bounced off the bright board in front of it, so its shaded face stays white
+      am += fz < 0.5 ? 1.9 : 1;   // a board standing up also takes the light bounced off the bright board in front of it
     }
     if (!n) return;
     const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, w = cr / n;
@@ -12790,12 +12788,14 @@ defSkins((() => {
     if (q.pd < LASER_RH + 0.3) pin(q);
   }
 
-  // ---- Lava: lava running down a seam of black rock as a braided network of streams. A main stream meanders back and
-  // forth across the seam; branches fork off it and spread out over the tiles either side, round dark ground, then draw
-  // back in, and thin fingers reach on outward. Each stream is ragged and dull red at its edge, orange in its body,
-  // yellow-white in the middle of the thickest; the colour follows temperature (Planck). The ground is rough, matte black
-  // rock, glassy in facets and scorched brown beside the lava: a band of it always runs along the seam, and it spreads
-  // wherever the lava does.
+  // ---- Lava: lava running down a seam of black rock, the whole board sharing one slope (down the screen). Along each run
+  // it flows downhill as a braid: two or three strands of mixed widths weave along the seam, crossing and pooling into
+  // sheets where they meet, round angular islands of dark ground. It keeps close to the seam on the uphill side and spreads
+  // over the tiles on the downhill side, wider further down each edge, where it may push out a broad tongue that stops in a
+  // blunt, cooled toe; at a free end downhill its strands run on side by side and stop in blunt toes; at a junction they
+  // draw together and visibly merge or split. Each strand is dark red at its notched edge, orange in its body and yellow
+  // only in the widest; the colour follows temperature (Planck). The rock is rough, matte black, glassy in facets and
+  // scorched brown beside the lava; a band of it always runs along the seam, and it spreads wherever the lava does.
   // The melt's light ripples downstream: three baked layers whose opacities swing 120° apart sum exactly to a travelling
   // wave (Σ (½+½cos(ωt−2πi/3))(1+cos(φ−2πi/3)) = 3/2 + 3/4·cos(φ−ωt)); φ runs with arc length, so it flows round every bend.
   const LAVA_T0 = 850, LAVA_T1 = 1500, LAVA_LAM = 8, LAVA_RIP = 0.7;
@@ -12817,7 +12817,7 @@ defSkins((() => {
     for (let c = 0; c < 3; c++) LV_E[c] += k * (L[i * 3 + c] * (1 - u) + L[i * 3 + 3 + c] * u);
   }
   const LV_ROCK = [0.021, 0.02, 0.021], LV_OX = [0.05, 0.016, 0.006], LV_MELT = [0.03, 0.015, 0.01];
-  const LAVA_CELL = 48;   // mean length of a reach of the braid, board units (a tile edge is 50)
+  const LAVA_P = 16;   // the braid's nodes are this far apart along the flow, board units (a tile edge is 50)
   const lavaSmax = (a, b, k) => { const h = c01(0.5 + 0.5 * (a - b) / k); return b + (a - b) * h + k * h * (1 - h); };
   // how far from the seam the lava may spread on each side, as a function of arc length: it fans out from each end of the
   // run, and from each bend on the bend's inner side (where the run's across-coordinate folds), so it rounds corners cleanly
@@ -12840,7 +12840,7 @@ defSkins((() => {
     let c = 99;
     if (!G.closed) for (let k = 0; k < 2; k++) {   // a free end fans out quickly; a junction only once well clear of it
       const ds = k ? q.tot - s : s;
-      c = Math.min(c, G.ends[k] && G.ends[k].j ? Math.max(1.2, 1.5 * ds - 4) : 1.2 + 0.75 * ds);   // (at a junction: inside its own 120° sector)
+      c = Math.min(c, G.ends[k] && G.ends[k].j ? Math.max(1.2, 1.5 * ds - 4) : (k === 1) === (LV_DIR > 0) ? 4 + 2 * ds : 1.2 + 0.75 * ds);   // (at a junction: inside its own 120° sector; at a free end downstream, the strands run on to it side by side)
     }
     for (let i = 0; i < LV_BS.length; i++) {
       if (LV_BT[i] !== sg) continue;
@@ -12851,83 +12851,153 @@ defSkins((() => {
     return c;
   }
   // everything about a cross-section of the run that depends only on how far along it is (the streams' centres, widths and
-  // margins, the width of the seam's band, how far anything can reach to each side) is worked out once per eighth of a unit
-  // of arc length and kept, so each pixel only measures itself against it
-  const LV_N = 4096, LV_TAG = new Int32Array(LV_N), LV_EPK = new Int32Array(LV_N), LV_R = new Float64Array(LV_N * 24);
-  let LV_EP = 1, LV_KG = null, LV_KT = 0, LV_KS = 0;
-  function lavaRow(q, s, o) {
-    const tot = q.tot, sd = (q.seed % 997) * 0.731, si = q.seed % 241;
-    // which way this run flows, and how far downstream this is; near its ends it settles to one stream down the middle,
-    // so it meets the walls it joins (and its own cap) cleanly
-    const dir = hs(si, 61) < 0.5 ? 1 : -1, sf = dir > 0 ? s : tot - s, me = Math.min(s, tot - s), endT = sst(0.5, 6.5, me);
-    const EN = q.G.ends, endS = q.G.closed ? 1 : sst(...(EN[0] && EN[0].j ? [3, 12] : [2, 11]), s) * sst(...(EN[1] && EN[1].j ? [3, 12] : [2, 11]), tot - s);   // no forking close to an end
-    const capP = lavaCap(q, s, 1), capN = lavaCap(q, s, -1);
-    const capF = (sg, ext) => sst(0.3, 1, (sg > 0 ? capP : capN) / (ext + 1.5));   // how much of an excursion of ext fits here
-    // the streams. The main stream meanders back and forth across the seam but never leaves it. The flow runs in reaches
-    // of uneven length; in most, a branch leaves the main stream at a slant, downstream, and spreads out over the tiles to
-    // one side (now and then one goes the other way too). Most run on, often fork once more, and thin out into tendrils;
-    // some swing back and rejoin it round an island of dark ground. A point's depth into the lava is the smooth union of
-    // its depth into each stream, so where they merge they swell into one wider, hotter stream.
-    const wig = (f, z) => endT * (fbm(sf * f + sd + z, z * 0.37, 2) - 0.5);
-    let ns = 0;
-    const add = (yc, w, m) => { if (w > 0.03 && ns < 6) { LV_R[o + 2 + ns * 3] = yc; LV_R[o + 3 + ns * 3] = w; LV_R[o + 4 + ns++ * 3] = m; } };   // a stream of half-width w, with a margin m of dark ground round it
-    const wm = 2.6 + 1.6 * wig(0.07, 3.3) + 0.5 * wig(0.23, 4.1), ym = 7 * wig(0.03, 7.7) + 1.4 * wig(0.15, 2.9);
-    add(clamp(ym, 0.5 - wm, wm - 0.5), wm, 1.4);
-    const eo = (v) => { const z = c01(v); return z * (2 - z); };   // leaves at a slant and bends round to run alongside
-    const psi = sf / LAVA_CELL + 0.3 * fbm(sf * 0.015 + sd, 1.3, 2), n = Math.floor(psi), u = psi - n, kc = (n * 7 + si * 13) & 1023;
-    const flip = hs(kc, 3) < 0.5 ? -1 : 1;
-    for (let j = 0; j < 2 && endS > 0; j++) {
-      const kb = kc + 131 * j;
-      if (hs(kb, 1) > (j ? 0.3 : 0.85)) continue;
-      const a0 = 0.04 + 0.22 * hs(kb, 2) + 0.15 * j, av = (1 - a0) * LAVA_CELL, t = (u - a0) * LAVA_CELL;
-      if (t <= 0) continue;
-      const sg = j ? -flip : flip, rj = hs(kb, 4) < 0.35, D = (5 + 8 * hs(kb, 3)) * (j ? 0.7 : 1);
-      const Lr = Math.min(2.6 * D + 5, rj ? av * 0.42 : av * 0.6), wb = 1.4 + 0.8 * hs(kb, 7);
-      const pr = eo(t / Lr) * (rj ? eo((av - t) / Lr) : 1);
-      const w = wb * (rj ? sst(av, av - 3, t) : Math.pow(1 - sst(0.6 * Lr, av, t), 0.7));
-      const f = capF(sg, D) * endS, wf = w * sst(0.3, 0.75, f);   // where it cannot spread (near a bend or an end) it thins away
-      const yb = ym + sg * D * pr * f;
-      add(yb, wf, 1.2 * Math.min(1, wf));
-      if (!rj && hs(kb, 5) < 0.3 && t > 0.7 * Lr) {   // its end forks: a second tendril peels off it
-        const s2 = hs(kb, 6) < 0.6 ? sg : -sg, X = Math.min((2.5 + 2.5 * hs(kb, 8)) * f, s2 === sg ? Math.max(0, 13.5 - Math.abs(yb)) : 9), t2 = (t - 0.7 * Lr) / (av - 0.7 * Lr);
-        add(yb + s2 * X * eo(t2 * 1.6), wf * 0.75 * Math.min(1, t2 * 6), 0.8 * Math.min(1, wf));
+  // the whole board shares one slope, down the screen: each run flows the way that goes downhill along it, and lava that
+  // spreads off the seam spreads to the run's downhill side
+  let LV_RG = null, LV_RT = 0, LV_RS = 0, LV_DIR = 1, LV_SI = 0;
+  const LV_AC = [];
+  function lavaRun(q) {
+    const G = q.G;
+    if (G === LV_RG && q.tot === LV_RT && q.seed === LV_RS) return;
+    LV_RG = G; LV_RT = q.tot; LV_RS = q.seed; LV_SI = q.seed % 241;
+    const dy = G.pts[G.n][1] - G.pts[0][1];
+    LV_DIR = !G.closed && Math.abs(dy) > 0.15 * q.tot ? (dy > 0 ? 1 : -1) : hs(LV_SI, 61) < 0.5 ? 1 : -1;
+    let sum = 0, c = 0; for (let i = 0; i < G.n; i++) sum += G.SL[i];
+    LV_AC.length = 0; for (let i = 0; i < G.n; i++) { LV_AC.push(q.tot * c / sum); c += G.SL[i]; }
+    // where it may spill: the middle of each stretch of about a tile edge (downstream distance, how far downhill lies to the
+    // +d side, and a key for its hashes)
+    LV_SP.length = 0;
+    for (let k = 0; k < G.n; k++) {
+      const a = LV_AC[k], L = (k + 1 < G.n ? LV_AC[k + 1] : q.tot) - a, ns = Math.max(1, Math.round(L / 50));
+      for (let j = 0; j < ns; j++) {
+        const key = 200 + 8 * k + j, sc = a + (L / ns) * (j + 0.5 + 0.15 * (lh(key, 40) - 0.5));
+        LV_SP.push([LV_DIR > 0 ? sc : q.tot - sc, G.UX[k], key]);
       }
     }
-    LV_R[o] = ns; LV_R[o + 1] = 4.3 + 0.35 * (fbm(sf * 0.12 + sd, 2.1, 2) - 0.5);   // the seam's band
-    // a bound on how far anything here can reach to each side
-    const bd = (cp) => Math.max(9, endS > 0 && cp > 0.6 ? Math.min(13.5, Math.min(13, cp / 0.3 - 1.5) + 7.6) + 6 : 0);
-    LV_R[o + 22] = bd(capP); LV_R[o + 23] = bd(capN);
+  }
+  const LV_SP = [];
+  const lh = (m, j) => hs((m * 37 + LV_SI * 11 + (m >> 8) * 5) & 255, j);   // a hash of node m of this run
+  const lavaNodeS = (m) => LAVA_P * (m + 0.6 * (lh(m, 1) - 0.5));   // where node m lies downstream
+  const lv1 = (t, j) => { const i = Math.floor(t), u = t - i, a = lh(i, j), b = lh(i + 1, j); return a + (b - a) * u * u * (3 - 2 * u); };
+  // the braid: two strands weave down the seam, wandering from side to side of it, crossing (and pooling where they
+  // cross) and swelling and narrowing; now and then a thinner third splits off one and later rejoins it. Between nodes
+  // every strand runs straight, so the dark islands between them are angular
+  const LV_NY = new Float64Array(6), LV_NW = new Float64Array(6), LV_T = new Float64Array(2), LV_D = new Float64Array(8);
+  function lavaNode(m, o) {
+    for (let i = 0; i < 2; i++) {
+      LV_NY[o + i] = 7 * (2 * lv1(m * 0.5 + 23 * i, 2 + i) - 1);
+      LV_NW[o + i] = lh(m, 6 + i) < 0.15 ? 3 + 0.8 * lh(m, 8 + i) : 1.6 + 1.2 * lh(m, 4 + i);   // (now and then pooled into a sheet)
+    }
+    // one of them always runs on the seam
+    const a = Math.abs(LV_NY[o]) - LV_NW[o] < Math.abs(LV_NY[o + 1]) - LV_NW[o + 1] ? 0 : 1, lim = 0.7 * LV_NW[o + a];
+    LV_NY[o + a] = clamp(LV_NY[o + a], -lim, lim);
+    const on = lv1(m * 0.4 + 51, 12) > 0.68;
+    LV_NY[o + 2] = on ? 8 * (2 * lh(m, 13) - 1) : LV_NY[o]; LV_NW[o + 2] = on ? 1.1 + 0.7 * lh(m, 14) : 0.6;
+  }
+  // everything about a cross-section of the run that depends only on how far along it is (the strands' centres, widths and
+  // margins, the width of the seam's band, how far anything reaches to each side) is worked out once per eighth of a unit
+  // of arc length and kept, so each pixel only measures itself against it
+  const LV_N = 4096, LV_ST = 40, LV_TAG = new Int32Array(LV_N), LV_EPK = new Int32Array(LV_N), LV_R = new Float64Array(LV_N * LV_ST);
+  let LV_EP = 1, LV_KG = null, LV_KT = 0, LV_KS = 0;
+  function lavaRow(q, s, o) {
+    const G = q.G, tot = q.tot, sd = (q.seed % 997) * 0.731, sf = LV_DIR > 0 ? s : tot - s;
+    const dn = G.ends[LV_DIR > 0 ? 1 : 0], me = G.closed ? 99 : dn && !dn.j ? (LV_DIR > 0 ? s : tot - s) : Math.min(s, tot - s), endT = sst(0.5, 6.5, me);
+    const capP = lavaCap(q, s, 1), capN = lavaCap(q, s, -1), capOf = (sg) => (sg > 0 ? capP : capN);
+    let ns = 0, bP = 0, bN = 0;
+    const add = (Y, w, mg, ds, cool, sl) => {   // a strand here: centre, half-width, margin of dark ground, distance past its toe, how cooled
+      if (w < 0.05 || ns > 6) return;
+      const st = Math.sqrt(1 + sl * sl), p = o + 4 + 5 * ns++;   // (measured across the seam, a slanting strand is wider)
+      LV_R[p] = Y; LV_R[p + 1] = w * st; LV_R[p + 2] = mg * st; LV_R[p + 3] = ds; LV_R[p + 4] = cool;
+      bP = Math.max(bP, Y + (w + mg) * st + 2); bN = Math.max(bN, -Y + (w + mg) * st + 2);
+    };
+    const fit = (Y, w) => { const sg = Y >= 0 ? 1 : -1; return sg * Math.min(Math.abs(Y), Math.max(0, capOf(sg) - w - 0.2)); };   // squeezed in to the seam where it cannot spread
+    // each strand wavers a little between nodes, and swells and narrows, so its edges are never ruled lines
+    const wob = (i) => 0.9 * (fbm(sf * 0.17 + sd + 5.3 * i, 1.7 * i, 2) - 0.5) * endT, wsw = (i) => 0.75 + 0.5 * fbm(sf * 0.21 + sd + 3.1 * i, 2.3 + i, 2);
+    // near a junction the braid draws together into one stream, so it meets the other runs there cleanly
+    const sAt = (v) => clamp(LV_DIR > 0 ? v : tot - v, 0, tot), EN = G.ends;
+    const jt = (v) => { const ss = sAt(v); return G.closed ? 1 : (EN[0] && EN[0].j ? sst(1, 11, ss) : 1) * (EN[1] && EN[1].j ? sst(1, 11, tot - ss) : 1); };
+    // strand i at downstream distance v: centre and half-width into LV_T (straight between nodes)
+    const strand = (i, v) => {
+      let m = Math.floor(v / LAVA_P);
+      if (v < lavaNodeS(m)) m--; else if (v >= lavaNodeS(m + 1)) m++;
+      const a = lavaNodeS(m), L = lavaNodeS(m + 1) - a, uu = (v - a) / L;
+      lavaNode(m, 0); lavaNode(m + 1, 3);
+      const ya = LV_NY[i] * jt(a), yb = LV_NY[3 + i] * jt(a + L);
+      LV_T[0] = ya + (yb - ya) * uu; LV_T[1] = LV_NW[i] + (LV_NW[3 + i] - LV_NW[i]) * uu;
+    };
+    // and it keeps close to the seam on its uphill side; on its downhill side it spreads wider as it runs down each edge
+    // (where the seam runs straight downhill, it spreads to both sides in the middle of the edge). At each bend it is
+    // narrow on both sides, so it turns the corner cleanly
+    let sk = 0; while (sk + 1 < G.n && LV_AC[sk + 1] <= s) sk++;
+    const a0 = LV_AC[sk], a1 = sk + 1 < G.n ? LV_AC[sk + 1] : tot, pf = LV_DIR > 0 ? (s - a0) / (a1 - a0) : (a1 - s) / (a1 - a0);
+    const lastD = !G.closed && dn && !dn.j && sk === (LV_DIR > 0 ? G.n - 1 : 0), ux = G.UX[sk], bump = sst(0, 0.6, pf) * (lastD ? 1 : sst(1, 0.8, pf)), gd = Math.abs(ux) > 0.25 ? (ux > 0 ? 1 : -1) : 0;
+    const spread = (Y) => Y * (gd === 0 ? 0.45 + 0.45 * bump : Y * gd > 0 ? 0.45 + 0.8 * bump : 0.45);
+    for (let i = 0; i < 3; i++) {
+      strand(i, sf - 2); const y1 = spread(LV_T[0]); strand(i, sf + 2); const y2 = spread(LV_T[0]); strand(i, sf);
+      const w = LV_T[1] * wsw(i);
+      add(fit(spread(LV_T[0]) * endT + wob(i), w), w, 1.7, 0, 0, (y2 - y1) / 4);   // (its slope over a few units, so it turns smoothly at a node)
+    }
+    // a spill: in the middle of each stretch of about a tile edge, the flow may spread off the seam to its downhill side,
+    // as a broad tongue that stops in a blunt, cooled toe, or as a strand that runs out alongside and rejoins
+    for (const [sc, ux, key] of LV_SP) {
+      if (Math.abs(sf - sc) > 30 || lh(key, 31) > (Math.abs(ux) > 0.25 ? 0.85 : 0.5)) continue;
+      const gw = Math.abs(ux) > 0.25, sg = gw ? (ux > 0 ? 1 : -1) : lh(key, 30) < 0.5 ? 1 : -1, toe = gw && lh(key, 32) < 0.65;   // (where the seam runs straight downhill, nothing pushes the lava off it to one side: no toes)
+      const Dx = toe ? 10 + 2.5 * lh(key, 33) : gw ? 9.5 + 3 * lh(key, 33) : 7.5 + 2.5 * lh(key, 33), wt = toe ? 3.2 + 1.2 * lh(key, 34) : 3 + 1 * lh(key, 34);
+      const Lsp = toe ? 28 + 6 * lh(key, 35) : 34 + 8 * lh(key, 35), s0 = sc - (Lsp + (toe ? wt : 0)) / 2, tt = (sf - s0) / Lsp;
+      // its outline is a few straight runs between key points; at each, as much of it as fits (where there is less room,
+      // near an end or a bend, it draws in towards the seam and thins away)
+      const K = toe ? [[0, 0, 2], [0.6, 0.5, 0.8 * wt], [1, 0.85, wt]] : [[0, 0, 1], [0.35, 0.75, 0.6 * wt], [0.75, 1, 0.6 * wt], [1, 0, 0.8]];
+      const kp = (kk) => { const P = K[kk]; if (!P[1]) return [0, P[2]]; const f = sst(0.3, 0.9, (lavaCap(q, sAt(s0 + P[0] * Lsp), sg) - 0.3) / (P[1] * Dx + P[2])); return [sg * P[1] * Dx * f, P[2] * f]; };
+      const at = (v) => {   // its centre and half-width at downstream distance v, into LV_T
+        const tv = (v - s0) / Lsp;
+        if (tv <= 0 || tv >= 1) { const [Y, w] = kp(tv <= 0 ? 0 : K.length - 1); LV_T[0] = Y; LV_T[1] = w; return; }
+        let kk = 0; while (K[kk + 1][0] < tv) kk++;
+        const A = kp(kk), B = kp(kk + 1), uu = (tv - K[kk][0]) / (K[kk + 1][0] - K[kk][0]);
+        LV_T[0] = A[0] + (B[0] - A[0]) * uu; LV_T[1] = A[1] + (B[1] - A[1]) * uu;
+      };
+      if (toe && tt >= 1) {   // past the toe's end: its blunt front
+        at(sf);
+        if ((tt - 1) * Lsp < LV_T[1] + 3) add(LV_T[0], LV_T[1], 1.6, (tt - 1) * Lsp, 1, 0);
+      } else if (tt > 0 && tt < 1) {
+        at(sf - 2); const y1 = LV_T[0]; at(sf + 2); const y2 = LV_T[0]; at(sf);
+        add(LV_T[0] + 0.6 * wob(3), LV_T[1], 1.6, 0, toe ? sst(0.2, 1, tt) : 0, (y2 - y1) / 4);
+      }
+    }
+    LV_R[o] = ns; LV_R[o + 1] = 4.3 + 0.35 * (fbm(sf * 0.12 + sd, 2.1, 2) - 0.5);   // the seam's band of dark rock
+    LV_R[o + 2] = Math.max(9, bP); LV_R[o + 3] = Math.max(9, bN);
   }
   function matLava(q) {
-    const d = q.d, s = q.s, tot = q.tot, sd = (q.seed % 997) * 0.731, si = q.seed % 241, x = q.x, y = q.y;
-    if (Math.abs(d) > 18) return;
+    const d = q.d, s = q.s, tot = q.tot, x = q.x, y = q.y;
+    if (Math.abs(d) > 20) return;
     if (q.stub && q.seam > 3) return;   // deep in a neighbour's sector at a junction: that run draws it (and its shading), not this one
+    lavaRun(q);
     if (q.G !== LV_KG || tot !== LV_KT || q.seed !== LV_KS) { LV_KG = q.G; LV_KT = tot; LV_KS = q.seed; LV_EP++; }
-    const qs = Math.round(s * 8), sl = qs & (LV_N - 1), o = sl * 24;
+    const qs = Math.round(s * 8), sl = qs & (LV_N - 1), o = sl * LV_ST;
     if (LV_TAG[sl] !== qs || LV_EPK[sl] !== LV_EP) { lavaRow(q, qs / 8, o); LV_TAG[sl] = qs; LV_EPK[sl] = LV_EP; }
-    if (Math.abs(d) > LV_R[o + (d > 0 ? 22 : 23)]) return;
-    const dir = hs(si, 61) < 0.5 ? 1 : -1, sf = dir > 0 ? s : tot - s;
+    if (Math.abs(d) > LV_R[o + (d > 0 ? 2 : 3)]) return;
+    const sd = (q.seed % 997) * 0.731, sf = LV_DIR > 0 ? s : tot - s;
     const free = q.e > -1e8 && !q.jend, ee = free ? Math.max(0, q.e) : 0, fe = free ? Math.max(0, q.e + 1.7) : 0;
     const ns = LV_R[o], coreE = LV_R[o + 1] - hyp(ee, d);
-    // the dark ground: a band along the seam that is always there, and a margin round every stream; far from both, nothing
+    // the dark ground: a band along the seam that is always there, and a margin round every strand; far from both, nothing
     let far = 1e9;
-    for (let i = 0; i < ns; i++) far = Math.min(far, hyp(fe, d - LV_R[o + 2 + i * 3]) - LV_R[o + 3 + i * 3] - LV_R[o + 4 + i * 3]);
+    for (let i = 0, p = o + 4; i < ns; i++, p += 5) { const r = hyp(fe + LV_R[p + 3], d - LV_R[p]); LV_D[i] = r; far = Math.min(far, r - LV_R[p + 1] - LV_R[p + 2]); }
     if (far > 2.6 && coreE < -2.6) return;
-    const rag = 0.4 * (fbm(x * 0.8 + sd, y * 0.8, 2) - 0.5) + 0.12 * (vn(x * 2.7, y * 2.7) - 0.5);   // ragged edges
-    let best = -9, rk = -9;
-    for (let i = 0; i < ns; i++) {
-      const w = LV_R[o + 3 + i * 3], r = hyp(fe, d - LV_R[o + 2 + i * 3]), v = w - r + rag * Math.min(1, w * 1.5), g = w + LV_R[o + 4 + i * 3] - r;
-      best = i ? lavaSmax(best, v, 0.45) : v;
+    // ragged, notched edges
+    const rf = fbm(x * 0.9 + sd, y * 0.9, 2), rag = 0.4 * (rf - 0.5) + 0.06 * (vn(x * 3.1, y * 3.1) - 0.5) - 0.3 * sst(0.64, 0.76, rf);   // (bitten into where it is highest: notches)
+    // a point's depth into the lava is the smooth union of its depth into each strand, so where they meet they pool
+    let best = -9, rk = -9, cool = 0, cv = -9;
+    for (let i = 0, p = o + 4; i < ns; i++, p += 5) {
+      const w = LV_R[p + 1], r = LV_D[i], v = w - r + rag * Math.min(1, w * 1.5), g = w + LV_R[p + 2] - r;
+      if (v > cv) { cv = v; cool = LV_R[p + 4]; }
+      best = i ? lavaSmax(best, v, 0.9) : v;
       rk = i ? lavaSmax(rk, g, 2.6) : g;   // margins close to each other run together into dark islands
     }
-    // its edge ragged
     const bandE = lavaSmax(coreE, rk, 1.2) + 1.1 * rag;
     if (bandE < -0.5) return;
     LV_E[0] = LV_E[1] = LV_E[2] = 0;
     q.u = 0; q.v = 0;
     // the rock: rough at two scales, standing up along the seam and lying low where the lava has spread, scorched brown
     // beside the lava
-    const n1 = fbm(x * 0.65 + sd, y * 0.65, 3), n2 = vn(x * 2.4 + 3, y * 2.4);
+    const n1 = fbm(x * 0.65 + sd, y * 0.65, 2), n2 = vn(x * 2.4 + 3, y * 2.4);
     const near = sst(-1.4, 0, best), hr = 0.7 + 1.05 * sst(-1, 2.5, coreE);
     let h = (hr + 0.5 * n1 + 0.14 * (n2 - 0.5)) * Math.sqrt(c01(bandE / 1.3)) + 0.2;
     h = h * (1 - 0.4 * near) + 0.4 * near * 0.85 * hr;
@@ -12938,16 +13008,16 @@ defSkins((() => {
     // the chilled margin of each stream: dull red, darkening into the rock
     const mg = c01(1 + best / 0.4);
     if (mg > 0) lavaGlow(900 + 150 * mg, 0.7 * mg * mg);
-    // the melt: dull red at its ragged edge, orange, then yellow-white in the middle of the thickest streams
+    // the melt: dark red at its ragged edge, orange, then yellow-white only in the middle of the widest strands and sheets
     const a = sst(-0.1, 0.14, best);
     if (a > 0) {
-      const core = c01((best - 0.6) / 1.6), body = c01(best / 0.45), sw = fbm(sf * 0.22 + sd + 5, d * 0.9, 2);
-      const T = 990 + 210 * body + 300 * core - 110 * sst(0.45, 0.8, sw) * (1 - core);
+      const core = c01((best - 1.5) / 1.3), body = c01(best / 0.9), sw = fbm(sf * 0.22 + sd + 5, d * 0.9, 2);
+      const T = 980 + 230 * body + 300 * core - 110 * sst(0.45, 0.8, sw) * (1 - core) - 170 * cool * (1 - core);   // (a toe runs cooler)
       lavaGlow(T, a);
       h = h * (1 - a) + (0.8 * hr + 0.2 + 0.12 * core + 0.03 * (sw - 0.5)) * a;
       cr = cr * (1 - a) + LV_MELT[0] * a; cg = cg * (1 - a) + LV_MELT[1] * a; cb = cb * (1 - a) + LV_MELT[2] * a;
       ks = ks * (1 - a) + 0.12 * a; sh = a > 0.5 ? 60 : sh;
-      q.u = TAU * (sf / LAVA_LAM + 1.1 * fbm(sf * 0.05 + sd, 0.3 * d, 2)); q.v = LAVA_RIP * a * (0.3 + 0.7 * body) * sst(9, 6.5, Math.abs(d));   // (the ripple runs down the seam's streams, not out along the branches)
+      q.u = TAU * (sf / LAVA_LAM + 1.1 * vn(sf * 0.05 + sd, 0.3 * d)); q.v = LAVA_RIP * a * (0.3 + 0.7 * body) * sst(9, 6.5, Math.abs(d));   // (the ripple runs down the seam's streams, not out along the branches)
     }
     q.h = h; q.al = aa(bandE, q.k * 1.8); q.r = cr; q.g = cg; q.b = cb; q.ks = ks; q.sh = sh;
     q.er = LV_E[0]; q.eg = LV_E[1]; q.eb = LV_E[2];
@@ -13224,7 +13294,7 @@ defSkins((() => {
 
   // =====================================================================================================
   const ITEMS = {
-    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 13.5, sha: 0.56, pen: 0.7, aoa: 0.75, nrm: true, pvo: [0, 4.5] },
+    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 14.7, sha: 0.56, pen: 0.7, aoa: 0.75, nrm: true, pvo: [0, 3.5] },
     brick: { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 },
     hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.4, hmax: 9.4, vary: 4 },
     rope: { mat: matRope, shade: ropeLight, mode: 'round', rho: 7, reach: 7.4, hmax: 9.8, sha: 0.52, pen: 1.4, aoa: 0.58, rechain: 1 },
