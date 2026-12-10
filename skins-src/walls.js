@@ -1318,11 +1318,18 @@ defSkins((() => {
     if (q.al > 0 && q.mt !== 2 && q.pd < VBASE + 0.6) q.post = true;
   }
 
-  // ---- Washi Tape: kozo-paper masking tape printed with indigo diagonal stripes, one hand-torn piece per edge, overlapping
-  // at the corners. Each piece is a translucent paper layer (cloudy formation, long whiter fibres) with ink on it; pieces
-  // laid later sit on top, and what lies under a piece is seen through it filtered twice and softened by its scatter.
-  const WASHI = lin('#f4eedd'), WINK = lin('#1b2b66'), WPT = WASHI.map((v) => 0.8 * Math.sqrt(v)), WLT = WINK.map((v, i) => Math.log(v / WASHI[i]));
+  // ---- Washi Tape: indigo-dyed kozo-paper masking tape printed with small cream sakura, one hand-torn piece per edge,
+  // overlapping at the corners. Each piece is a translucent paper layer (cloudy formation, long paler fibres) with an opaque
+  // cream print on it; pieces laid later sit on top, and what lies under a piece is seen through it filtered twice and
+  // softened by its scatter. The blossoms are scattered at random (size, place and turn), and run off the slit edges as a
+  // print cut from wide stock does, so nothing repeats along a run or from run to run.
+  const WAI = lin('#2c4682'), WGOF = lin('#f3eddc'), WPT = WAI.map((v) => 0.8 * Math.sqrt(v));
   const fieldCV = new Float64Array(64), fieldA = new Float64Array(64), fieldC = new Float64Array(64), fieldT = new Float64Array(64);
+  // a five-petal blossom of radius 1 at the origin, rotated by t: signed distance-ish (positive inside)
+  function fieldBloom(x, y, t) {
+    const r = Math.sqrt(x * x + y * y), an = Math.atan2(y, x) + t, pet = 0.62 + 0.38 * Math.abs(Math.cos(an * 2.5));
+    return pet - r;
+  }
   function matWashi(q) {
     const hw = 5.9, n = q.n;
     let any = 0;
@@ -1371,29 +1378,31 @@ defSkins((() => {
       const f1 = Math.pow(1 - Math.abs(2 * vn(a * 0.16 + c * 0.05 + o, c * 1.5 - a * 0.035) - 1), 14);
       const f2 = Math.pow(1 - Math.abs(2 * vn(a * 0.2 - c * 0.1 + 31, c * 1.9 + a * 0.09 + o) - 1), 16);
       const fib = Math.min(1, f1 + f2 * 0.8), grain = vn(a * 3.1 + o, c * 3.1);
-      let pa, pr, pg, pb, m = 0, dn = 1;
+      let pa, pr, pg, pb;
       if (te >= 0) {
         pa = cov * clamp(0.86 + 0.14 * (form - 0.5) + 0.12 * fib, 0.7, 0.97) * (0.8 + 0.2 * sst(0, 0.9, te));
         pa += (cov - pa) * 0.6 * air;
         const w = 0.95 + 0.06 * (grain - 0.5) + 0.06 * fib - 0.04 * (form - 0.5) + 0.05 * air;
-        pr = WASHI[0] * w; pg = WASHI[1] * w; pb = WASHI[2] * w;
-        // the print: a ruled border along each slit edge and bold diagonal stripes between, the edges bitten by the
-        // fibres and the density mottled; softened when seen through a piece above
-        const P = 8.4, ph = hs(sd, 5) * P, bite = 0.05 * (vn(a * 2.6 + o, c * 2.6) - 0.5), u = (a + c) * 0.7071 + ph + bite;
-        const soft = 0.22 + 1.1 * above, ac = Math.abs(c), bo = hw - 0.35, bi = hw - 1.3;
-        const ms = c01(0.5 + (1.85 - Math.abs(fr(u / P) - 0.5) * P) / soft), mb = c01(0.5 + Math.min(ac - bi, bo - ac) / soft);
-        m = Math.max(ms, mb) * sst(-0.1, 0.5, te); dn = 0.95 + 0.3 * (vn(a * 0.6 + o, c * 0.6 + 5) - 0.5) - 0.1 * fib - 0.1 * grain;
-        m = c01(m) * (1 - 0.25 * above);
+        pr = WAI[0] * w; pg = WAI[1] * w; pb = WAI[2] * w;
+        // the print: blossoms in two loose rows, each its own size, place and turn; softened when seen through a piece above
+        const soft = 0.22 + 1.1 * above, P = 6.2, u = a + hs(sd, 5) * P, col = Math.floor(u / P);
+        let best = -9;
+        for (let dc = -1; dc <= 1; dc++) for (let rr = 0; rr <= 1; rr++) {
+          const cc = col + dc, h1 = hs(cc * 13 + rr * 7 + o, 21), h2 = hs(cc * 5 + rr * 11 + o, 22), h3 = hs(cc * 3 + rr * 17 + o, 23);
+          const cx = (cc + 0.15 + 0.7 * h1 + rr * 0.5) * P, cy = (rr ? 2.9 : -2.9) + (h2 - 0.5) * 2.2, R = 2.0 + 0.8 * h3;
+          best = Math.max(best, fieldBloom((u - cx) / R, (c - cy) / R, h1 * 6.3) * R);
+        }
+        // opaque cream ink, its laydown a little uneven, thinning where the paper is torn
+        const mw = c01(0.5 + best / soft) * (0.84 + 0.14 * vn(a * 0.9 + o, c * 0.9)) * sst(-0.1, 0.5, te) * (1 - 0.25 * above);
+        if (mw > 0) { pr += (WGOF[0] * w - pr) * mw; pg += (WGOF[1] * w - pg) * mw; pb += (WGOF[2] * w - pb) * mw; pa += (cov - pa) * 0.85 * mw; }
       } else {
-        // the torn fringe: loose fibres pulled out past the tear, no ink on them
+        // the torn fringe: loose fibres pulled out past the tear, paler than the sheet and unprinted
         const wisp = Math.pow(1 - Math.abs(2 * vn(c * 2.2 + o, a * 0.45) - 1), 5);
         pa = cov * wisp * 0.85 * sst(-2.2, -0.2, te);
         if (pa < 0.01) continue;
-        pr = WASHI[0] * 1.03; pg = WASHI[1] * 1.03; pb = WASHI[2] * 1.03;
+        pr = WAI[0] * 1.1; pg = WAI[1] * 1.1; pb = WAI[2] * 1.1;
       }
-      // ink absorbs (Beer-Lambert): its density scales the optical depth; m is the area it covers
-      const la = pa + (1 - pa) * m * 0.9, lr = pr * (1 - m + m * Math.exp(dn * WLT[0])), lg = pg * (1 - m + m * Math.exp(dn * WLT[1])), lb = pb * (1 - m + m * Math.exp(dn * WLT[2]));
-      r = lr * la + r * (1 - la) * WPT[0]; g = lg * la + g * (1 - la) * WPT[1]; b = lb * la + b * (1 - la) * WPT[2]; A = la + A * (1 - la);
+      r = pr * pa + r * (1 - pa) * WPT[0]; g = pg * pa + g * (1 - pa) * WPT[1]; b = pb * pa + b * (1 - pa) * WPT[2]; A = pa + A * (1 - pa);
       if (te >= 0) lay++;
     }
     if (A <= 0.003) return;
