@@ -532,32 +532,47 @@ defSkins((() => {
   // other, no shadow where it is stuck. Some have a corner starting to lift (a curl that catches the window as a streak,
   // shades the vinyl under it and throws a soft shadow); trapped air is laid over each tile (stickerBubbles). Picked: peeled off and
   // held up, printed the other way about: white face, coloured border, bowed a little.
-  // trapped air: one small lit dome baked once and laid over each tile at spots hashed from the tile, 0 to 2 of them,
-  // their sizes running from a pinhead to a few millimetres (so no two stickers share a bubble)
+  // trapped air: what gets caught under vinyl varies: round pinheads, blisters drawn out along a slight wrinkle, wide
+  // flat ones that barely lift, sharp little tents, lobed ones pinned at a few points, a tight cluster of tiny ones.
+  // Each is a small height field under the film, lit like the rest (lit side lighter, far side in shade, a glint only
+  // where a slope turns far enough to the window), baked lazily per shape, angle and height, and laid over each tile
+  // at spots hashed from the tile: 0 to 2 per sticker, each its own shape, size, angle and height
   const STK_CK = [-1, -1, 3, 2];                    // each variant's lifting corner (none, none, bottom, lower right)
-  let STKB = null;
-  function stickerBubble() {
-    if (STKB) return STKB;
-    if (!ENC) encInit();
-    const R = 4, K = 6, n = 2 * R * K, out = new ImageData(n, n), px = out.data, c = n / 2;
-    for (let y = 0, j = 0; y < n; y++) for (let x = 0; x < n; x++, j += 4) {
-      const u = (x + 0.5 - c) / K, v = (y + 0.5 - c) / K, q = (u * u + v * v) / (R * R); if (q >= 1) continue;
-      const gr = -4 * 0.7 * (1 - q) / (R * R), gx = gr * u, gy = gr * v, l = Math.hypot(gx, gy, 1), nx = -gx / l, ny = -gy / l, nz = 1 / l;
-      const dl = (nx * LV[0] + ny * LV[1] + nz * LV[2]) / LV[2] - 1, nh = nx * HV[0] + ny * HV[1] + nz * HV[2], gl = ss(0.955, 0.99, nh);
-      const a = sat(Math.abs(dl) * 0.95 + gl * 0.8), wv = dl > 0 || gl > 0.2 ? 255 : 0;   // lit side lighter, far side in shade, a pin glint
-      px[j] = px[j + 1] = px[j + 2] = wv; px[j + 3] = Math.round(a * 255 * ss(1, 0.8, q));
+  const STKB = new Map();
+  const STK_CL = [0, 1, 2].map((k) => { const r = rng(1777 + k * 31); return Array.from({ length: 4 + k }, () => { const a = r() * 6.28, q = 0.25 + r() * 0.5, ri = 0.16 + r() * 0.16; return [Math.cos(a) * q, Math.sin(a) * q, ri]; }); });
+  const STK_SH = [   // on a unit disc: u along the axis, v across; height in the same units
+    (u, v) => { const q = u * u + v * v; return q < 1 ? (1 - q) ** 2 : 0; },                                                              // pinhead
+    (u, v, k) => { const w = v * 2.8 + 0.8 * u * u * (k - 1), q = u * u + w * w; return q < 1 ? (1 - q) ** 1.5 : 0; },                    // blister along a wrinkle, bowed
+    (u, v, k) => { const a = Math.atan2(v, u), q = (u * u + v * v) * (1 + 0.18 * Math.sin(2 * a + k * 2.4) + 0.1 * Math.sin(3 * a + k)); return q < 1 ? ss(1, 0, q) : 0; },   // flat and wide, a soft swell
+    (u, v) => { const d = Math.hypot(Math.max(0, Math.abs(u) - 0.35) * 1.4, v * 1.8); return d < 1 ? (1 - d) ** 1.3 : 0; },                // tented: a short sharp ridge
+    (u, v, k) => { const a = Math.atan2(v, u), q = (u * u + v * v) * (1 + 0.17 * Math.sin(2 * a + k * 2.1) + 0.09 * Math.sin(3 * a + k * 4.3)); return q < 1 ? (1 - q) ** 1.6 : 0; },   // irregular, pinned unevenly
+    (u, v, k) => { let h = 0; for (const [cx, cy, ri] of STK_CL[k]) { const q = ((u - cx) ** 2 + (v - cy) ** 2) / (ri * ri); if (q < 1) h = Math.max(h, ri * (1 - q) ** 2); } return h; },   // a cluster
+  ];
+  const STK_HT = [0.2, 0.1, 0.045, 0.26, 0.17, 0.3];  // each shape's height for its size (a flat one barely lifts; a tent is steep)
+  function stickerBubble(s, ai, k, hc) {
+    const key = s + '|' + ai + '|' + k + '|' + hc; let u = STKB.get(key); if (u) return u;
+    const n = 40, e = 2 / n, out = new ImageData(n, n), px = out.data, th = ai * Math.PI / 6, ct = Math.cos(th), sn = Math.sin(th), Hs = STK_HT[s] * [0.6, 1, 1.5][hc], Hf = new Float32Array(n * n);
+    for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) { const X = (x + 0.5) * e - 1, Y = (y + 0.5) * e - 1; Hf[i] = Hs * STK_SH[s](X * ct + Y * sn, -X * sn + Y * ct, k); }
+    for (let y = 1, j; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
+      const i = y * n + x, gx = (Hf[i + 1] - Hf[i - 1]) / (2 * e), gy = (Hf[i + n] - Hf[i - n]) / (2 * e); if (!gx && !gy) continue;
+      const l = Math.hypot(gx, gy, 1), nx = -gx / l, ny = -gy / l, nz = 1 / l;
+      const dl = (nx * LV[0] + ny * LV[1] + nz * LV[2]) / LV[2] - 1, gl = ss(0.955, 0.988, nx * HV[0] + ny * HV[1] + nz * HV[2]);
+      j = i * 4; px[j] = px[j + 1] = px[j + 2] = dl > 0 || gl > 0.2 ? 255 : 0; px[j + 3] = Math.round(sat(Math.abs(dl) * 0.9 + gl * 0.75) * 255);
     }
-    return (STKB = bmpURL(out));
+    u = bmpURL(out); STKB.set(key, u); return u;
   }
   function stickerBubbles(g, t, H, st) {
     const r = rng(hs('stb', t.i, Math.round(t.x), Math.round(t.y))), nb = [0, 0, 1, 1, 1, 2][(r() * 6) | 0]; if (!nb) return;
     const ck = st ? -1 : STK_CK[VAR('sticker', t)], cd = ck < 0 ? null : CORN[ck], got = [];
     for (let tries = 0; got.length < nb && tries < 14; tries++) {
-      const a = r() * 6.2832, rr = 23 + r() * 14, x = Math.cos(a) * rr, y = Math.sin(a) * rr, R = 1.5 + r() * r() * 2.8;
+      const p = r(), sh = p < 0.3 ? 0 : p < 0.5 ? 1 : p < 0.64 ? 2 : p < 0.76 ? 3 : p < 0.9 ? 4 : 5;
+      const R = [0.9, 2.2, 2.8, 1.4, 1.8, 1.8][sh] + r() * [1.1, 1.8, 1.8, 1, 1.6, 1.2][sh];
+      const a = r() * 6.2832, rr = 23 + r() * 14, x = Math.cos(a) * rr, y = Math.sin(a) * rr;
       if ((Math.abs(x) < 18 && y > 4) || sdR(x, y, AP + 1.2, 6) > -(R + 1.2) || (cd && x * cd[0] + y * cd[1] > 30) || got.some((b) => Math.hypot(x - b[0], y - b[1]) < b[2] + R + 3)) continue;   // clear of the count, the cut, a lifting flap, each other
       got.push([x, y, R]);
       const s = st ? LIFT.sc : 1, cx = t.x + (st ? LIFT.ox : 0) + x * s, cy = t.y + (st ? LIFT.oy : 0) + y * s, rs = R * s;
-      g.append(H.mk('image', { href: stickerBubble(), x: f2(cx - rs), y: f2(cy - rs), width: f2(2 * rs), height: f2(2 * rs), preserveAspectRatio: 'none' }));
+      const href = stickerBubble(sh, sh === 0 ? 0 : (r() * 6) | 0, sh === 1 || sh === 2 || sh >= 4 ? (r() * 3) | 0 : 0, (r() * 3) | 0);
+      g.append(H.mk('image', { href, x: f2(cx - rs), y: f2(cy - rs), width: f2(2 * rs), height: f2(2 * rs), preserveAspectRatio: 'none' }));
     }
   }
   U.sticker = {
