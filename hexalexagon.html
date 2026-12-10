@@ -11951,7 +11951,6 @@ defSkins((() => {
   const bodyR = (q) => (q.e > 0 && !q.jend ? hyp(q.e, q.d) : Math.abs(q.d));
 
   // ---- Picket Fence: white-painted pickets nailed alternately either side of the rails (a shadowbox fence), square posts with pyramid caps
-  const ITEMS = {};   // id -> { mat, mode, reach, hmax, ... } (filled in beside each material below)
   const PAINT = lin('#f3f1ea'), WOOD = lin('#8c7a63');
   function picketPost(q) {   // a square post, its pyramid cap axis-aligned on screen, so every run that reaches it draws it the same
     const ax = Math.abs(q.px), ay = Math.abs(q.py), m = Math.max(ax, ay), hc = 3.6;
@@ -11962,7 +11961,6 @@ defSkins((() => {
     q.h = h; q.al = Math.max(q.al, cov); q.r = PAINT[0] * w; q.g = PAINT[1] * w; q.b = PAINT[2] * w * 0.98; q.ks = 0.12; q.sh = 24; q.post = true;
     return true;
   }
-  ITEMS.picket = { mat: matPicket, mode: 'mitre', posts: 1, postR: 4.2, reach: 4.6, hmax: 10.5, sha: 0.68, pen: 0.7 };
   function matPicket(q) {
     const d = q.d, a = q.a, L = q.L;
     if (Math.abs(d) < 4.6 && a > -0.5 && a < L + 0.5) {
@@ -11992,7 +11990,6 @@ defSkins((() => {
   // ---- Brick: the top course of a one-brick wall in Flemish bond (header, two stretchers side by side, header…), lime mortar
   const BRICKS = ['#a4472e', '#b4553a', '#93402b', '#bf6440', '#9d4b34', '#ad5135', '#c06a48', '#8a3a27', '#b2492f'].map(lin);
   const BURNT = ['#5c3631', '#4e302f', '#6a3b30'].map(lin), MORTAR = lin('#b9b0a0'), CLAY = lin('#d48a5e');
-  ITEMS.brick = { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 };
   function matBrick(q) {
     const hw = 4.8, mj = 0.5, hd = 4.3, st = 9.1, Pd = 2 * mj + hd + st, d = q.d, ad = Math.abs(d);
     let edge = hw - ad;                            // distance to the wall's face
@@ -12027,7 +12024,6 @@ defSkins((() => {
 
   // ---- Hedge: clipped box hedge, small glossy leaves in two layers over a dark interior
   const LEAF = ['#3c6d29', '#477c31', '#538a37', '#2f5d22', '#5f9439', '#6e9f3c', '#426f2b'].map(lin), DEEP = lin('#14240e'), NEWG = lin('#8db54a');
-  ITEMS.hedge = { mat: matHedge, mode: 'round', rho: 7, reach: 7.2, hmax: 8.2 };
   function matHedge(q) {
     const hw = 6.0, r = bodyR(q), x = q.x, y = q.y, hT = 7.2;
     if (r > hw + 1.2) return;
@@ -12059,7 +12055,6 @@ defSkins((() => {
 
   // ---- Rope: three-strand manila, right-hand (Z) laid, whipped at the ends
   const MANILA = lin('#cfa86d'), TWINE = lin('#5a3f22');
-  ITEMS.rope = { mat: matRope, mode: 'round', rho: 6, reach: 4.4, hmax: 4.7, part: false };
   function matRope(q) {
     const R = 3.4, d = q.d, ad = Math.abs(d);
     const cut = 0.9, e = q.e;
@@ -12095,7 +12090,6 @@ defSkins((() => {
 
   // ---- Ice: a bar of clear ice, rounded by melting, with a cloudy core of trapped air, bubbles, frost and a crack or two
   const ICE = lin('#e4f4ff');
-  ITEMS.ice = { mat: matIce, mode: 'round', rho: 6, reach: 5.0, hmax: 4.9, caustic: 1 };
   function matIce(q) {
     const hw = 4.5, r = bodyR(q), x = q.x, y = q.y;
     const hwv = hw + 0.35 * (fbm(q.s * 0.12 + 4, 0.5, 2) - 0.5);
@@ -12126,7 +12120,6 @@ defSkins((() => {
 
   // ---- Gold Bar: cast ingots laid end to end, satin tops with a stamped cartouche, mirror-bright sloped sides
   const GOLD = [1.0, 0.6, 0.13];
-  ITEMS.gold = { mat: matGold, mode: 'mitre', reach: 4.4, hmax: 4.1 };
   function matGold(q) {
     if (q.stub) { q.h = 3.8 * aa(4.2 - Math.abs(q.d), q.k); q.al = 0; return; }
     const d = q.d, ad = Math.abs(d), L = q.L;
@@ -12164,7 +12157,6 @@ defSkins((() => {
       }
     }
   }
-  ITEMS.laser = { mat: matThread, mode: 'mitre', posts: 1, postR: 3.0, reach: 2.6, hmax: 10.9, part: false, sha: 0.78, pen: 0.45 };
   function matThread(q) {
     const R = 1.8, zt = 3.8, d = q.d, ad = Math.abs(d), along = q.a, L = q.L;
     if (along > -0.2 && along < L + 0.2 && ad < R + 0.7) {
@@ -12187,7 +12179,6 @@ defSkins((() => {
     if (t < 0.7) { const u = (t - 0.33) / 0.37; return [0.85 + 0.3 * u, 0.08 + 0.32 * u, 0.0 + 0.03 * u]; }
     const u = (t - 0.7) / 0.3; return [1.15 + 0.3 * u, 0.4 + 0.5 * u, 0.03 + 0.3 * u];
   }
-  ITEMS.lava = { mat: matLava, mode: 'round', rho: 7, reach: 5.8, hmax: 4.2, emissive: true, glow: 5 };
   function matLava(q) {
     const r = bodyR(q), x = q.x, y = q.y, hw = 5.0 + 0.9 * (fbm(q.s * 0.16 + 2, 1.3, 2) - 0.5);
     if (r > hw + 0.4) return;
@@ -12240,7 +12231,6 @@ defSkins((() => {
     q.h = Math.max(h, r < Rf ? h : q.h); q.lo = lo; q.al = aa((r < Rf ? Rf : Rb) - r, q.k) || q.al; q.r = BRASS[0]; q.g = BRASS[1]; q.b = BRASS[2]; q.mt = 1; q.sh = rough; q.post = r < Rf; q.op = op;
     if (r >= Rf && r < Rb) { q.lo = 0; }
   }
-  ITEMS.velvet = { mat: matVelvet, mode: 'mitre', posts: 1, postR: 5.6, reach: 3.3, hmax: 10.7, part: false };
   function matVelvet(q) {
     const R = 2.9, d = q.d, ad = Math.abs(d), along = q.a, L = q.L, pr = 2.2;
     if (along > pr - 0.5 && along < L - pr + 0.5 && ad < R + 0.3) {
@@ -12259,7 +12249,6 @@ defSkins((() => {
 
   // ---- Washi Tape: translucent kozo-fibre paper tape, one torn strip per edge, overlapping at the corners
   const AQUA = [118, 200, 214].map((v) => lin1(v / 255));
-  ITEMS.field = { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 0.5, part: false };
   function matWashi(q) {
     let A = 0, r = 0, g = 0, b = 0, lay = 0;
     for (let i = 0; i < q.n; i++) {
@@ -12288,7 +12277,18 @@ defSkins((() => {
   }
 
   // =====================================================================================================
-  // ITEMS: each wall's settings sit just above its material, in the order the panel lists them
+  const ITEMS = {
+    picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 4.2, reach: 4.6, hmax: 10.5, sha: 0.68, pen: 0.7 },
+    brick: { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 },
+    hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 7.2, hmax: 8.2 },
+    rope: { mat: matRope, mode: 'round', rho: 6, reach: 4.4, hmax: 4.7, part: false },
+    ice: { mat: matIce, mode: 'round', rho: 6, reach: 5.0, hmax: 4.9, caustic: 1 },
+    gold: { mat: matGold, mode: 'mitre', reach: 4.4, hmax: 4.1 },
+    laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 3.0, reach: 2.6, hmax: 10.9, part: false, sha: 0.78, pen: 0.45 },
+    lava: { mat: matLava, mode: 'round', rho: 7, reach: 5.8, hmax: 4.2, emissive: true, glow: 5 },
+    velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 5.6, reach: 3.3, hmax: 10.7, part: false },
+    field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 0.5, part: false },
+  };
 
   // ---------- one run: normalised (a run and its reverse are the same), cached by shape and by what meets its ends ----------
   const CACHE = new Map(), STAT = {};
