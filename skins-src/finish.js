@@ -503,39 +503,60 @@ defSkins((() => {
     },
   };
 
-  // ---- Sticker: a die-cut gloss vinyl sticker: the colour printed on white vinyl, kiss-cut with a white border and
-  // round corners, gloss laminate on top that mirrors the room (a long soft reflection, rippled by the vinyl's slight
-  // waviness), a hairline edge, and on some a corner starting to lift. Picked: peeled off the sheet and held up,
-  // printed the other way about: white face, coloured border.
+  // ---- Sticker: a die-cut gloss vinyl sticker stuck down on the tray. White vinyl a tenth of a millimetre thick, the
+  // colour printed on it, a clear gloss laminate over everything, kiss-cut with an even white border and round corners.
+  // The print is dead flat; what makes it a sticker is the laminate: a clear-coat mirror (F0 0.04) that shows the
+  // skylight as a glare with a crisp, wandering edge (the vinyl is never laid quite flat, and the laminate has a fine
+  // orange peel), the cut edge rolled over into a hairline of light on the window side and a dark contact line on the
+  // other, no shadow where it is stuck. Some have a corner starting to lift (a curl that catches the window as a streak,
+  // shades the vinyl under it and throws a soft shadow) or a little air trapped under the film. Picked: peeled off and
+  // held up, printed the other way about: white face, coloured border, bowed a little.
   U.sticker = {
-    V: 3, mul: false, other: () => linOf('#fbfbf8'),
+    V: 4, mul: false, other: () => linOf('#f7f8f5'),
     model(m, st, v) {
-      const nW = vnoise(701 + v), ck = [null, 2, 4][v], lift = st ? 0 : 1;
+      const { K, w } = m, kk = K * (st ? LIFT.sc : 1), n = m.A.length, nW = vnoise(701 + v), nO = vnoise(719 + v), r = rng(733 + v * 17);
+      const AC = AP + 1.2, RC = 6, BD = 3.7, HC = 150, tanE = LV[2] / Math.hypot(LV[0], LV[1]);
+      // the lifting corner: past a straight peel line the vinyl bends up on an arc of radius CR (resting variants 2, 3)
+      const ck = st ? -1 : [-1, -1, 3, 2][v], cd = ck < 0 ? null : CORN[ck], PL = 35.5 + r() * 1.5, CR = 16.5 + r() * 2, tx = (r() - 0.5) * 0.03, ty = (r() - 0.5) * 0.03;
+      // trapped air: a low dome under the film, clear of the letter and the count
+      const ba = [-2.5, -0.65, 0.35, 2.8][(r() * 4) | 0] + (r() - 0.5) * 0.4, br = 28 + r() * 4, B0 = v === 1 ? [Math.cos(ba) * br, Math.sin(ba) * br, 3.2 + r() * 0.8] : null;
+      const ED = new Float32Array(n);
       pix(m, (x, y, i, bx, by) => {
-        const sd = sdR(bx, by, AP + 1.4, 6.5), d = -sd;
-        m.A[i] = sat(0.5 - sd * m.K); if (d < -1) return;
-        const pr = -sdR(bx, by, AP + 1.4 - 4.2, 3.2);
-        const print = sat(0.5 + pr * m.K);
+        let ux = bx, uy = by, hh = 0.14;
+        if (cd) { const s = bx * cd[0] + by * cd[1] - PL; if (s > 0) { const q = Math.min(s, CR * 0.97), arc = CR * Math.asin(q / CR) - q; hh += CR - Math.sqrt(CR * CR - q * q); ux += cd[0] * arc; uy += cd[1] * arc; } }   // foreshortened: the tip pulls in
+        const sd = sdR(ux, uy, AC, RC), d = -sd;
+        m.A[i] = sat(0.5 - sd * kk); if (d < -1) return;
+        const print = sat(0.5 - sdR(ux, uy, AC - BD, RC - BD) * kk);
         m.M[i] = st ? 1 - print : print;
-        let hh = 0.25 + 0.06 * (fbm(nW, bx / 12, by / 12, 2) - 0.5);
-        if (ck != null && lift) { const p = bx * CORN[ck][0] + by * CORN[ck][1], s = 50 - p; if (s < 14) hh += 4.2 * (1 - s / 14) ** 2.2; }
-        if (st) { const p = bx * CORN[3][0] + by * CORN[3][1], s = 50 - p; if (s < 18) hh += 3 * (1 - s / 18) ** 2; }   // held up: the bottom corner droops back
-        m.Hg[i] = hh;
+        if (st) { const u = bx * 0.94 + by * 0.34; hh += 2.2 * (u / 46) ** 2 + 1.2 * ss(30, 50, by); }   // held up: bowed, the bottom corner sagging back
+        hh += 0.12 * (nW(bx / 15, by / 15) - 0.5) + 0.025 * (nW(bx / 6 + 31, by / 6 + 7) - 0.5) + 0.0012 * (nO(bx * 1.2, by * 1.2) - 0.5);   // laid by hand, never quite flat; orange peel
+        if (B0) { const q = ((bx - B0[0]) ** 2 + (by - B0[1]) ** 2) / (B0[2] * B0[2]); if (q < 1) hh += 0.32 * (1 - q) ** 2; }
+        m.Hg[i] = hh; ED[i] = d;
       });
-      const { NX, NY, NZ } = normals(m);
-      for (let i = 0; i < m.A.length; i++) {
-        if (m.A[i] <= 0) continue;
-        const px = i % m.w, py = (i / m.w) | 0, bx = X0 + (px + 0.5) / m.K, by = Y0 + (py + 0.5) / m.K;
-        const nl = Math.max(0, NX[i] * LV[0] + NY[i] * LV[1] + NZ[i] * LV[2]);
-        const vx = -bx / CAMH * 1.6, vy = -by / CAMH * 1.6, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
-        const vn = Vx * NX[i] + Vy * NY[i] + Vz * NZ[i], rx = 2 * vn * NX[i] - Vx, ry = 2 * vn * NY[i] - Vy, rz = 2 * vn * NZ[i] - Vz;
-        m.D[i] = 0.4 + 0.95 * nl;
-        m.S[i] = fres(0.05, Math.max(0, vn)) * env(rx, ry, rz) * 1.25 + 1.2 * Math.max(0, NX[i] * HV[0] + NY[i] * HV[1] + NZ[i] * HV[2]) ** 700;
-      }
-      // the vinyl's cut edge: a hair of white catching the light on the upper left, a dark hairline on the lower right
-      pix(m, (x, y, i, bx, by) => { const a = m.A[i]; if (a <= 0 || a >= 1) return; const o = edgeN(bx, by), k = o[0] * LH[0] + o[1] * LH[1]; m.D[i] *= 1 + 0.1 * k; });
+      const { NX, NY, NZ } = normals(m), Hg = m.Hg;
+      pix(m, (x, y, i, bx, by) => {
+        if (m.A[i] <= 0) return;
+        let nx = NX[i] - tx * NZ[i], ny = NY[i] - ty * NZ[i], nz = NZ[i];   // each laid a hair off flat
+        const d = ED[i];
+        { const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; }
+        if (d < 0.9) { const o = edgeN(bx, by), t = 1.4 * (1 - ss(0, 0.9, d)); nx += o[0] * t * nz; ny += o[1] * t * nz; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; }   // the laminate rolled over the cut
+        // the lifted flap shades the vinyl beside it: march towards the light over the height field
+        let occ = 0;
+        if (cd && bx * cd[0] + by * cd[1] > PL - 12) {
+          const c = i % w, rw = (i / w) | 0, h0 = Hg[i];
+          for (let t = 0.5; t < 10; t += 0.5) { const qx = Math.round(c + LH[0] * t * K), qy = Math.round(rw + LH[1] * t * K); if (qx < 0 || qy < 0 || qx >= w || qy >= m.h) break; occ = Math.max(occ, ss(0, 0.3 + 0.12 * t, Hg[qy * w + qx] - h0 - t * tanE)); }
+        }
+        const nl = Math.max(0, nx * LV[0] + ny * LV[1] + nz * LV[2]);
+        // a camera above the tile: the reflection sweeps across it; the skylight's frame is crisp in a mirror
+        const vx = -x / HC, vy = -y / HC, vl = Math.hypot(vx, vy, 1), Vx = vx / vl, Vy = vy / vl, Vz = 1 / vl;
+        const vn = Vx * nx + Vy * ny + Vz * nz, rx = 2 * vn * nx - Vx, ry = 2 * vn * ny - Vy, rz = 2 * vn * nz - Vz;
+        const sk = rx * SKY[0] + ry * SKY[1] + rz * SKY[2], F = fres(0.04, Math.max(0, vn));
+        const e = env(rx, ry, rz) + (sk > 0.9 ? 1.7 * ss(0.9625, 0.9675, sk) - 1.2 * ss(0.955, 0.985, sk) : 0);
+        m.D[i] = (0.36 + 0.97 * nl * (1 - 0.8 * occ)) * (1 - F);
+        m.S[i] = F * e * 1.3;
+      });
       if (st) { shadow(m, 7, true, 0.85, 4, 0.4); shadow(m, 3, true, 0.8, 1.6, 0.18); }
-      else { shadow(m, 0.25, true, 0.8, 0.9, 0.4); shadow(m, 0.1, false, 0.8, 0.45, 0.25, 'sticker' + st); }
+      else { if (cd) { shadow(m, 0.2, true, 0.85, 0.5, 0.4); shadow(m, 0.6, true, 0.85, 1.6, 0.3); } else shadow(m, 0.34, false, 0.85, 0.5, 0.4, 'sticker' + st); shadow(m, 0.1, false, 0.8, 0.3, 0.4, 'sticker' + st); }   // the flap's shadow: crisp at the peel line, softer out at the tip
     },
   };
 
@@ -1025,14 +1046,21 @@ defSkins((() => {
         }
         continue;
       }
+      if (id === 'sticker') {   // peeled off: no dent, a film of adhesive in its shape: tacky and faintly glossy, a bead
+        // where the glue stops, its sheen towards the window, grey with lint and dust; a scrap of white vinyl where it tore
+        const ds = -sdR(x, y, AP + 1.2, 6), gin = sat(0.5 + ds * K); if (gin <= 0) continue;
+        const patch = 0.6 + 0.4 * ss(0.3, 0.7, fbm(n2, x / 6, y / 6, 2)), bead = Math.exp(-(((ds - 0.5) / 0.55) ** 2)), sheen = ss(-5, 30, -(x * LH[0] + y * LH[1]));
+        put(j, lt ? [118, 108, 84] : [178, 180, 176], gin * patch * (lt ? 0.1 : 0.085));
+        put(j, lt ? [80, 72, 58] : [215, 216, 210], bead * (lt ? 0.2 : 0.16) * (0.75 + 0.25 * k));
+        put(j, [255, 255, 255], gin * patch * sheen * (lt ? 0.14 : 0.07));
+        if (ph(Math.round(x * 1.2), Math.round(y * 1.2), 1321) > 0.9985) put(j, lt ? [96, 90, 82] : [196, 192, 184], gin * 0.4);   // dust caught in it
+        const cx = x - CORN[4][0] * 46, cy = y - CORN[4][1] * 46, tear = ss(0.56, 0.6, fbm(n1, x / 2.2, y / 2.2, 3) + 0.62 - Math.hypot(cx, cy) / 7) * (1 - ss(1.2, 2.6, ds));
+        put(j, [240, 241, 236], gin * tear * 0.9);
+        continue;
+      }
       if (k > 0) put(j, [0, 0, 0], 0.6 * k * wall * deep * (lt ? 0.5 : 0.8));
       else put(j, [255, 255, 255], -0.55 * k * wall * deep * (lt ? 0.6 : 0.2));
       put(j, [0, 0, 0], inside * (lt ? 0.045 : 0.07) * deep);
-      if (id === 'sticker') {   // a few shreds of the white face paper left on the glue, at the edge where it tore
-        const edge = 1 - ss(0.5, 4.5, d), tear = ss(0.66, 0.72, fbm(n1, x / 3.2, y / 3.2, 3)) * edge * ss(0.45, 0.6, n2(x / 14, y / 14));
-        put(j, [244, 242, 236], inside * tear * 0.9);
-        put(j, lt ? [140, 125, 90] : [200, 195, 170], inside * 0.05);
-      }
       if (id === 'stamp') { const dm = -sdR(x, y, 37.2, 2.6), ring = Math.exp(-((dm / 0.6) ** 2)) * ss(0.4, 0.7, n1(x / 2, y / 2)); put(j, lt ? [70, 70, 80] : [205, 205, 215], ring * 0.18); }
       if (id === 'gem') {   // the paper pressed its twelve creases into the tray's dust: the corners' a touch firmer
         let cw = 0; for (let q = 0; q < 12; q++) { const ang = (Math.PI / 6) * q, u2 = [Math.cos(ang), Math.sin(ang)], al = x * u2[0] + y * u2[1], pe = Math.abs(x * -u2[1] + y * u2[0]); if (al > 3 && d > 1.5) cw = Math.max(cw, Math.exp(-((pe / 0.4) ** 2)) * (q & 1 ? 1 : 0.6) * (0.6 + 0.4 * n1(al / 4, q))); }
