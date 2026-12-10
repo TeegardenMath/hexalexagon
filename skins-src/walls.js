@@ -540,92 +540,126 @@ defSkins((() => {
     if (edge < 0.6) q.h -= (0.6 - edge) * 1.2;
   }
 
-  // ---- Hedge: a clipped privet/box hedge from above. Shears cut a flat crown with rounded shoulders; under it the leaves
-  // bunch into sprig clumps whose crowns the shears flattened, with deep crevices between them where the light dies.
-  // Every leaf is a small tilted glossy plane: a few glint, and those tipped away from the window pass light and glow.
-  // Near a three-way junction the clumps are laid out from the junction's own vertex, so all three runs agree across seams.
+  // ---- Hedge: a clipped privet/box hedge seen from a window. It reads as a few big soft masses, one plant or a few
+  // merged, with smooth lit crowns; the leaf texture shows at their edges and down the shadowed creases between them.
+  // Masses differ in size, height and colour along the run, and stretches go fuller and lighter or thinner and darker.
+  // The outline is soft and porous, with the odd sprig, so the shadow it casts is uneven and dappled.
+  // Near a three-way junction the masses, clumps and leaves are laid out from the vertex itself, so the three runs agree;
+  // runs and junctions each pick one of `vary` looks by where they sit on the board, so equal shapes don't repeat.
   const HEDGE_LEAF = ['#66842d', '#729032', '#819a37', '#5f7f34', '#8ca23e', '#6d8c3e', '#95a942', '#788f34'].map(lin);
-  const HEDGE_OLD = lin('#2b4321'), HEDGE_DEEP = lin('#111b0e'), HEDGE_NEW = lin('#a9c454'), HEDGE_TR = lin('#c9d84c');
-  const HEDGE_HW = 6.5, HEDGE_HT = 7.0, HEDGE_CC = 2.9, HEDGE_LC = 0.88, HEDGE_HUB = 8.5;
+  const HEDGE_OLD = lin('#29411f'), HEDGE_DEEP = lin('#101a0d'), HEDGE_NEW = lin('#a9c454'), HEDGE_TR = lin('#c9d84c');
+  const HEDGE_HW = 6.4, HEDGE_HT = 6.6, HEDGE_CC = 2.9, HEDGE_LC = 0.88, HEDGE_HUB = 9.5, HEDGE_ML = 7.5;
   const hedgeEnv = (r) => { const u = r / HEDGE_HW; return u >= 1 ? 0 : HEDGE_HT * Math.sqrt(1 - u * u * u); };
-  const HEDGE_C = { v: -9, b: 0, lift: 0, id: 0, hub: false, d2: 0 };
-  function hedgeClumps(fx, fy, ox, oy, hub, Vx, Vy, r, best) {   // clumps on a jittered grid in frame (fx, fy); ox, oy: frame origin in run coords
+  const hedgeSmax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
+  const HEDGE_C = { v: -9, id: 0 }, HEDGE_M = { M: -9, top: 0, id: 0, best: -9 };
+  // the big masses: soft domes ~7.5 units apart, smoothly merged
+  function hedgeClumps(fx, fy, ox, oy, hub, Vx, Vy, holes, best) {   // small clumps on a warped jittered grid in frame (fx, fy); ox, oy: its origin in run coords
     const cc = HEDGE_CC, ix = Math.floor(fx / cc), iy = Math.floor(fy / cc);
-    // warped, so the crevices between clumps wander instead of ringing each clump
     const wx = fx + 1.5 * (vn(fx * 0.55 + 31, fy * 0.55) - 0.5), wy = fy + 1.5 * (vn(fx * 0.55, fy * 0.55 + 57) - 0.5);
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       const cx = ix + di, cy = iy + dj, h1 = hs(cx * 3 + 11, cy * 5 + 7), h2 = hs(cx * 7 + 13, cy * 11 + 3), h3 = hs(cx * 13 + 5, cy * 3 + 91), h4 = hs(cx * 5 + 77, cy * 7 + 41);
       const px = (cx + 0.15 + 0.7 * h1) * cc, py = (cy + 0.15 + 0.7 * h2) * cc;
-      // a clump belongs to the hub frame if its centre is within the hub, else to the run's own frame
       const vd = hyp(px + ox - Vx, py + oy - Vy);
       if (hub ? vd > HEDGE_HUB : vd < HEDGE_HUB) continue;
-      if (h1 * h2 < 0.03) continue;                                  // a missing clump: a hole into the dark interior
+      if (h1 * h2 < holes) continue;                                  // a missing clump: a hole into the dark interior
       const rad = cc * (0.68 + 0.28 * h3), d2 = ((wx - px) ** 2 + (wy - py) ** 2) / (rad * rad);
       if (d2 > 2.2) continue;
-      const lift = h4 < 0.14 ? -1.0 + h4 : h4 > 0.45 ? 0.25 + 0.5 * (h4 - 0.45) : (h4 - 0.3) * 1.2;   // recessed, overgrown (sheared flat), or in between
-      const b = (h3 - 0.4) * 1.1;                                     // regrowth bulging the sides: the silhouette's lumps
-      const v = Math.min(0.1 + 0.15 * h1, lift - 3.6 * d2 * d2) + hedgeEnv(Math.max(0, r - b)) - hedgeEnv(r);
-      if (v > best.v) { best.v = v; best.b = b; best.lift = lift; best.id = (cx * 73 + cy * 151 + (hub ? 5 : 0)) | 0; best.hub = hub; best.d2 = d2; }
+      const v = Math.min(0.15, (h4 - 0.5) * 0.8 - 3.2 * d2 * d2);
+      if (v > best.v) { best.v = v; best.id = (cx * 73 + cy * 151 + (hub ? 5 : 0)) | 0; }
+    }
+  }
+  function hedgeMasses(fx, fy, ox, oy, hub, Vx, Vy, M) {
+    const cm = HEDGE_ML, ix = Math.floor(fx / cm), iy = Math.floor(fy / cm);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const cx = ix + di, cy = iy + dj, h1 = hs(cx * 5 + 201, cy * 3 + 17), h2 = hs(cx * 11 + 7, cy * 13 + 211), h3 = hs(cx * 7 + 99, cy * 5 + 3), h4 = hs(cx * 3 + 59, cy * 17 + 133);
+      const px = (cx + 0.1 + 0.8 * h1) * cm, py = (cy + 0.1 + 0.8 * h2) * cm;
+      if (hub ? hyp(px + ox - Vx, py + oy - Vy) > HEDGE_HUB : hyp(px + ox - Vx, py + oy - Vy) < HEDGE_HUB) continue;
+      const rad = cm * (0.72 + 0.26 * h3), m = -0.9 + 1.5 * h4 - 2.0 * ((fx - px) ** 2 + (fy - py) ** 2) / (rad * rad);
+      M.M = M.M < -8 ? m : hedgeSmax(M.M, m, 1.2);
+      if (m > M.best) { M.best = m; M.top = -0.9 + 1.5 * h4; M.id = (cx * 41 + cy * 97 + (hub ? 3 : 0)) | 0; }
     }
   }
   function matHedge(q) {
-    const hw = HEDGE_HW, x = q.x, y = q.y, ad = Math.abs(q.d);
-    // clipped square at a free end, its corners rounded (a superellipse), not a hemispherical cap
+    const hw = HEDGE_HW, x = q.x, y = q.y, ad = Math.abs(q.d), VR = q.VR || [0, 0, 0];
+    // clipped square at a free end, its corners rounded (a superellipse)
     const r = q.e > 0 && !q.jend ? Math.pow(q.e ** 4 + ad ** 4, 0.25) : ad;
-    if (r > hw + 1.9) return;
-    // the run's own frame (shifted by its seed) and, near a junction, the junction's frame
-    const sx = (q.seed % 997) * 0.731, sy = ((q.seed / 997) | 0) % 991 * 0.519;
-    let Vx = 1e9, Vy = 1e9, vd = 1e9;
-    if (q.EN) for (const E of q.EN) if (E.j) { const dd = hyp(x - E.vx, y - E.vy); if (dd < vd) { vd = dd; Vx = E.vx; Vy = E.vy; } }
-    const C = HEDGE_C; C.v = -9; C.b = 0; C.lift = 0; C.id = 0; C.hub = false; C.d2 = 1;
-    if (vd > HEDGE_HUB - 3.5) hedgeClumps(x + sx, y + sy, -sx, -sy, false, Vx, Vy, r, C);
-    if (vd < HEDGE_HUB + 3.5) hedgeClumps(x - Vx, y - Vy, Vx, Vy, true, Vx, Vy, r, C);
-    const env = hedgeEnv(r), envB = hedgeEnv(Math.max(0, r - C.b));
-    let base = env + C.v;                                                       // the clump surface
-    const floor = r < hw - 0.4 ? Math.max(0.4, env - 3.4) : 0;                  // the dark interior under the clumps
-    // leaves: in the same frame as the leaf pattern around them
-    const hubL = vd < HEDGE_HUB, lx0 = hubL ? x - Vx : x + sx, ly0 = hubL ? y - Vy : y + sy, lc = HEDGE_LC;
+    if (r > hw + 2.4) return;
+    const sx = (q.seed % 997) * 0.731, sy = ((q.seed / 997) | 0) % 991 * 0.519, sS = (q.seed % 613) * 1.37;
+    // the nearest junction vertex, if any, and its own variant
+    let Vx = 1e9, Vy = 1e9, vd = 1e9, vv = 0;
+    if (q.EN) for (let i = 0; i < q.EN.length; i++) { const E = q.EN[i]; if (!E.j) continue; const dd = hyp(x - E.vx, y - E.vy); if (dd < vd) { vd = dd; Vx = E.vx; Vy = E.vy; vv = VR[i + 1]; } }
+    const hubW = sst(HEDGE_HUB - 2, HEDGE_HUB + 5, vd);          // 0 in the hub (shared by every run there), 1 along the run
+    // the stretch: fuller and lighter, or thinner and darker, changing slowly along the run (in the hub: the vertex's own)
+    const s = q.s, fullR = fbm(s * 0.045 + sS, 7.7 + VR[0] * 3.1, 2), fullH = 0.3 + 0.4 * hs(vv * 13 + 5, 77);
+    const full = clamp((fullH + (fullR - fullH) * hubW - 0.5) * 2.2 + 0.5, 0, 1), thin = 1 - full;
+    // big masses (each a plant, or a few grown together): soft domes on a jittered grid, laid out like the small clumps
+    const M = HEDGE_M; M.M = -9; M.top = 0; M.id = 0; M.best = -9;
+    if (vd > HEDGE_HUB - 9) hedgeMasses(x + sx, y + sy, -sx, -sy, false, Vx, Vy, M);
+    if (vd < HEDGE_HUB + 9) hedgeMasses(x - Vx + vv * 37.3, y - Vy + vv * 21.1, Vx - vv * 37.3, Vy - vv * 21.1, true, Vx, Vy, M);
+    if (M.M < -8) M.M = -2.5;
+    const Mv = clamp(M.M, -3.4, 1.0);
+    const crease = c01((M.top - Mv - 0.4) / 1.8);                     // how far down a mass's flank or into a crease between masses
+    const rim = sst(hw - 2.6, hw, r), edge = Math.max(crease, rim);   // where the leaf texture shows
+    // the outline: steady width, a little fuller in full stretches, pinched a little at the creases
+    const bulge = 0.3 * (full - 0.5) + 0.6 * clamp(Mv + 0.4, -1, 0.9) + 0.45 * (fbm(x * 0.35 + sx, y * 0.35 + sy, 2) - 0.5);
+    const env = hedgeEnv(Math.max(0, r - bulge));
+    // small clumps under the masses: strongest at their edges, faint on the crowns
+    const C = HEDGE_C; C.v = -9; C.id = 0;
+    const holes = (0.006 + 0.05 * thin) * edge;
+    if (vd > HEDGE_HUB - 3.5) hedgeClumps(x + sx, y + sy, -sx, -sy, false, Vx, Vy, holes, C);
+    if (vd < HEDGE_HUB + 3.5) hedgeClumps(x - Vx + vv * 37.3, y - Vy + vv * 21.1, Vx - vv * 37.3, Vy - vv * 21.1, true, Vx, Vy, holes, C);
+    const amp = 0.38 + 0.62 * edge;
+    const base = env + Mv + (C.v < -8 ? -3 : C.v) * amp;
+    const floor = r < hw - 0.4 ? Math.max(0.4, env - 3.6) : 0;
+    // leaves, in the frame of the texture around them
+    const hubL = vd < HEDGE_HUB, lx0 = hubL ? x - Vx + vv * 37.3 : x + sx, ly0 = hubL ? y - Vy + vv * 21.1 : y + sy, lc = HEDGE_LC;
     const ix = Math.floor(lx0 / lc), iy = Math.floor(ly0 / lc);
-    let top = -1e9, lh = 0, ltx = 0, lty = 0, lid = 0, lq = 1, sprig = false;
-    const edgeBand = r > hw + C.b - 0.6;
+    let top = -1e9, ltx = 0, lty = 0, lid = 0, lq = 1, sprig = false, lh = 0;
+    const edgeBand = r > hw + bulge - 0.6;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       const cx = ix + di, cy = iy + dj, h1 = hs(cx * 17 + 3, cy * 19 + 29), h2 = hs(cx * 23 + 61, cy * 7 + 13), h3 = hs(cx * 29 + 7, cy * 31 + 101), h4 = hs(cx * 37 + 43, cy * 11 + 59);
       const ex = lx0 - (cx + 0.1 + 0.8 * h1) * lc, ey = ly0 - (cy + 0.1 + 0.8 * h2) * lc, th = h3 * Math.PI, cs = Math.cos(th), sn = Math.sin(th);
       const u = ex * cs + ey * sn, w = -ex * sn + ey * cs, len = 0.6 + 0.16 * h4, wid = 0.34 + 0.08 * h1;
       const qq = (u / len) ** 2 + (w / wid) ** 2;
       if (qq >= 1) continue;
-      const isSprig = h4 > 0.93 && h2 > 0.55;
+      const isSprig = h4 > 0.955 && h2 > 0.5 && hs(cx * 3 + 1, cy * 5 + 2) > 0.4;
       if (edgeBand && !isSprig && base <= 0) continue;
-      const tx = (h2 - 0.5) * 1.3, ty = (hs(cx * 41 + 5, cy * 43 + 17) - 0.5) * 1.3;
-      const z = 0.12 * h4 + 0.1 * (1 - qq) + tx * ex + ty * ey;               // a tilted, slightly cupped plane, stacked over its neighbours
+      const tx = (h2 - 0.5) * 1.3 * amp, ty = (hs(cx * 41 + 5, cy * 43 + 17) - 0.5) * 1.3 * amp;
+      const z = (0.12 * h4 + 0.1 * (1 - qq)) * amp + tx * ex + ty * ey;
       if (z > top) { top = z; ltx = tx; lty = ty; lid = (cx * 131 + cy * 17) | 0; lq = qq; sprig = isSprig && (base <= 0.3 || edgeBand); lh = h4; }
     }
-    let h, cover = 1, gap = false;
+    let h, gap = false, cover;
     if (top > -1e8) h = base + top;
-    else { h = base - 0.35; gap = true; }                                     // between leaves: the layer below
-    if (sprig && r < hw + 0.7 + 0.9 * lh) { h = Math.max(h, 1.5 + 1.6 * lh + top); cover = c01((1 - lq) * 4); }   // a new shoot, past the clip line
-    else cover = c01(0.5 + (hw + C.b - r) * q.k) * c01(base * 3);
+    else { h = base - 0.4 * amp; gap = edge > 0.3; }
+    if (sprig && r < hw + 0.8 + 1.0 * (lh - 0.95) * 20) { h = Math.max(h, 1.8 + 1.4 * lh + top); cover = c01((1 - lq) * 4); }
+    else {
+      // a soft, porous outline: the outermost leaves let the ground through, leaf by leaf
+      const fz = (hw + bulge - r) * 0.75 + 0.2 + 1.1 * (hs(lid, 61) - 0.5);
+      cover = c01(fz) * c01(base * 3);
+    }
     if (h < floor) { h = floor; gap = true; }
     if (cover <= 0 || h <= 0) {
-      if (floor > 0) { q.h = floor; q.al = 1; q.r = HEDGE_DEEP[0]; q.g = HEDGE_DEEP[1]; q.b = HEDGE_DEEP[2]; }
+      if (floor > 0 && r < hw + bulge - 1.2) { q.h = floor; q.al = 1; q.r = HEDGE_DEEP[0]; q.g = HEDGE_DEEP[1]; q.b = HEDGE_DEEP[2]; }
       return;
     }
-    // colour: the leaf's own, darkened and aged with depth below the crown (light dies through the canopy)
-    const depth = Math.max(0, (sprig ? h : envB + 0.2) - h) + (gap ? 0.6 : 0);
-    const pk = HEDGE_LEAF[((hs(lid, 7) * 9.1 + hs(C.id, 3) * 2.3) * 8 | 0) % 8], gl = 0.82 + 0.3 * hs(lid, 23) + 0.12 * (fbm(x * 0.21 + 5, y * 0.21, 2) - 0.5);
-    const age = c01(depth / 2.6), ext = Math.exp(-depth * 0.5);
+    // colour: the leaf's own, but on a crown leaves blend into the mass's tone; darker and older down into the creases
+    const depth = sprig ? 0 : Math.max(0, M.top - Mv) * 0.9 + Math.max(0, -C.v) * amp * 0.7 + (gap ? 0.6 : 0);
+    const pk = HEDGE_LEAF[((hs(lid, 7) * 9.1 + hs(C.id, 3) * 2.3) * 8 | 0) % 8];
+    const tone = 0.9 + 0.22 * hs(M.id, 5) + 0.16 * (full - 0.5), gl = tone * (1 + (0.3 * (hs(lid, 23) - 0.5)) * (0.3 + 0.7 * edge));
+    const age = c01(depth / 2.8), ext = Math.exp(-depth * 0.5);
     let cr = (pk[0] + (HEDGE_OLD[0] - pk[0]) * age) * gl, cg = (pk[1] + (HEDGE_OLD[1] - pk[1]) * age) * gl, cb = (pk[2] + (HEDGE_OLD[2] - pk[2]) * age) * gl;
-    // whole stretches differ a little: some plants yellower and more vigorous, some darker and bluer
-    const pt = fbm(x * 0.07 + sx * 0.1 + 3, y * 0.07 + 11, 2) - 0.5; cr *= 1 + 0.5 * pt; cg *= 1 + 0.18 * pt; cb *= 1 - 0.3 * pt;
-    // new growth since the last clip: soft lime leaves on overgrown clumps and on shoots
-    const nw = sprig ? 0.3 : c01((C.lift - 0.15) / 0.4) * (lh > 0.5 ? 0.55 : 0.12) * (1 - age);
+    // each plant its own green: some yellower, some bluer
+    const yl = (hs(M.id, 9) - 0.5) * 0.5 + 0.25 * (full - 0.5); cr *= 1 + 0.6 * yl; cb *= 1 - 0.5 * yl;
+    // new growth since the last clip: lime, on the fuller plants and on shoots
+    const nw = sprig ? 0.3 : c01((M.top - 0.1) / 0.6) * full * (lh > 0.5 ? 0.22 : 0.05) * (1 - age);
     cr += (HEDGE_NEW[0] - cr) * nw; cg += (HEDGE_NEW[1] - cg) * nw; cb += (HEDGE_NEW[2] - cb) * nw;
-    // translucency: a leaf tipped away from the window is lit through from behind and glows yellow-green instead of greying
+    // translucency: a leaf tipped away from the window is lit through from behind and glows yellow-green
     const nl = Math.sqrt(ltx * ltx + lty * lty + 1), ndl = (ltx * LX + lty * LY + LZ) / nl, tr = c01((LZ - ndl) / 0.3) * Math.exp(-depth * 1.2) * (gap ? 0 : 1);
     cr += (HEDGE_TR[0] * 0.75 - cr) * tr * 0.5; cg += (HEDGE_TR[1] * 0.75 - cg) * tr * 0.5; cb += (HEDGE_TR[2] * 0.75 - cb) * tr * 0.5;
     const dk = ext * (gap ? 0.7 : 1);
     q.h = h; q.al = cover; q.r = cr * dk; q.g = cg * dk; q.b = cb * dk;
-    q.ks = gap ? 0 : (0.3 + 0.5 * hs(lid, 41)) * ext * (1 - 0.6 * nw); q.sh = 48;
+    q.op = 0.45 + 0.55 * c01((hw + bulge - r) / 1.6);              // the fringe is porous: its shadow is dappled and light
+    q.ks = gap ? 0 : (0.1 + 0.3 * hs(lid, 41)) * ext * (1 - 0.6 * nw); q.sh = 45;
   }
 
   // ---- Rope: three-strand manila, right-hand (Z) laid. Each strand is a helical tube; the top surface is the highest of the
@@ -1449,7 +1483,7 @@ defSkins((() => {
   const ITEMS = {
     picket: { mat: matPicket, mode: 'mitre', posts: 1, postR: 18, reach: 18, hmax: 14.7, sha: 0.64, pen: 0.6, aoa: 0.75, nrm: true, pvo: [0, 3.5] },
     brick: { mat: matBrick, mode: 'mitre', reach: 5.0, hmax: 6.4 },
-    hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.3, hmax: 8.6 },
+    hedge: { mat: matHedge, mode: 'round', rho: 7, reach: 8.4, hmax: 9.4, vary: 4 },
     rope: { mat: matRope, shade: ropeLight, mode: 'round', rho: 7, reach: 7.4, hmax: 9.8, sha: 0.52, pen: 1.4, aoa: 0.58, rechain: 1 },
     ice: { mat: matIce, prep: icePrep, mode: 'round', rho: 4, reach: 10.2, hmax: 3.6, sha: 0.55 },
     gold: { mat: matGold, mode: 'mitre', reach: 6.2, hmax: 4.6, metal: goldMetal, sha: 0.62 },
@@ -1469,14 +1503,24 @@ defSkins((() => {
     const ox = pts[0][0], oy = pts[0][1];
     pts = pts.map((p) => [p[0] - ox, p[1] - oy]);
     const ck = (dirs) => (dirs || []).map((d) => Math.round(Math.atan2(d[1], d[0]) * 57.3 / 5) * 5).sort((x, y) => x - y).join('/');
-    const key = id + '|' + k + '|' + pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(';') + '|' + ck(c[0]) + '|' + ck(c[1]);
-    return { id, key, pts, c, closed, ox, oy, k };
+    let key = id + '|' + k + '|' + pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(';') + '|' + ck(c[0]) + '|' + ck(c[1]);
+    // hedge: opt-in `vary: n`: n looks per shape, picked by where the run and each of its junction vertices sit on the board
+    // (a vertex's pick is the same for every run meeting there), handed to the material as Q.VR = [run, end 0, end 1]
+    let vr = null;
+    const IT = ITEMS[id];
+    if (IT && IT.vary) {
+      const vh = (x, y) => strHash(Math.round(x) + ',' + Math.round(y)) % IT.vary, pe = pts[pts.length - 1];
+      vr = [vh(ox + pe[0] * 0.5 + 0.3, oy + pe[1] * 0.5 + 0.7), c[0] && c[0].length ? vh(ox, oy) : 0, c[1] && c[1].length ? vh(ox + pe[0], oy + pe[1]) : 0];
+      key += '|v' + vr.join('.');
+    }
+    return { id, key, pts, c, closed, ox, oy, k, vr };
   }
   function bakeKey(R) {
     let C = CACHE.get(R.key);
     if (!C) {
       const t0 = performance.now(), it = ITEMS[R.id];
       Q_ends0J = !!(R.c[0] && R.c[0].length); Q_ends1J = !!(R.c[1] && R.c[1].length);
+      Q.VR = R.vr || null;   // hedge: see runKey's `vary`
       C = bake(it, R.pts, R.closed ? null : R.c, R.k, R.closed, strHash(R.key) % 100000);
       CACHE.set(R.key, C);
       const st = STAT[R.id] || (STAT[R.id] = { n: 0, ms: 0 }); st.n++; st.ms += performance.now() - t0;
