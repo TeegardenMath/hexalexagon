@@ -626,33 +626,89 @@ defSkins((() => {
     if (q.pd < 6) stanchion(q);
   }
 
-  // ---- Washi Tape: translucent kozo-fibre paper tape, one torn strip per edge, overlapping at the corners
-  const AQUA = [118, 200, 214].map((v) => lin1(v / 255));
+  // ---- Washi Tape: kozo-paper masking tape printed with indigo diagonal stripes, one hand-torn piece per edge, overlapping
+  // at the corners. Each piece is a translucent paper layer (cloudy formation, long whiter fibres) with ink on it; pieces
+  // laid later sit on top, and what lies under a piece is seen through it filtered twice and softened by its scatter.
+  const WASHI = lin('#f4eedd'), WINK = lin('#1b2b66'), WPT = WASHI.map((v) => 0.8 * Math.sqrt(v)), WLT = WINK.map((v, i) => Math.log(v / WASHI[i]));
+  const fieldCV = new Float64Array(64), fieldA = new Float64Array(64), fieldC = new Float64Array(64), fieldT = new Float64Array(64);
   function matWashi(q) {
-    let A = 0, r = 0, g = 0, b = 0, lay = 0;
-    for (let i = 0; i < q.n; i++) {
+    const hw = 5.9, n = q.n;
+    let any = 0;
+    // pass 1: where each piece lies, and how much paper is there
+    for (let i = 0; i < n; i++) {
+      fieldCV[i] = 0;
       const sd = (q.seed * 7 + i * 131) >>> 0, j1 = hs(sd, 1), j2 = hs(sd, 2), j3 = hs(sd, 3), j4 = hs(sd, 4);
-      const rot = (j1 - 0.5) * 0.035, cs = Math.cos(rot), sn = Math.sin(rot), a0 = q.A[i], c0 = q.C[i] - (j2 - 0.5) * 0.9;
-      const a = a0 * cs + c0 * sn, c = -a0 * sn + c0 * cs, L = q.SL[i], hw = 6.1, ac = Math.abs(c);
+      const rot = (j1 - 0.5) * 0.03, cs = Math.cos(rot), sn = Math.sin(rot), a0 = q.A[i], c0 = q.C[i] - (j2 - 0.5) * 0.8;
+      const a = a0 * cs + c0 * sn, c = -a0 * sn + c0 * cs, L = q.SL[i], ac = Math.abs(c);
       if (ac > hw + 0.4) continue;
-      const e0 = 4.6 + 1.6 * j3, e1 = 4.6 + 1.6 * j4;
-      // the torn ends: ragged, feathered with fibres
-      const t0 = a + e0 + 1.1 * (fbm(c * 0.45 + sd, 3.3, 3) - 0.5) + 0.5 * Math.abs(c) / hw * (j3 - 0.5), t1 = L + e1 - a + 1.1 * (fbm(c * 0.45 + sd, 7.7, 3) - 0.5) - 0.5 * Math.abs(c) / hw * (j4 - 0.5);
-      const te = Math.min(t0, t1);
-      if (te < -0.9) continue;
-      // kozo fibres: long thin filaments, lying mostly along the paper's machine direction
-      const f1 = Math.pow(1 - Math.abs(2 * vn(a * 0.3 + c * 0.07 + sd, c * 2.3 - a * 0.05) - 1), 11), f2 = Math.pow(1 - Math.abs(2 * vn(a * 0.45 - c * 0.2 + 31, c * 2.9 + a * 0.16 + sd) - 1), 13);
-      const fibre = f1 * 0.85 + f2 * 0.7, thin = fbm(a * 0.33 + sd, c * 0.33, 3);
-      let cov = aa(hw - ac, q.k * 1.5);
-      if (te < 0.6) { const ff = vn(c * 4.5 + sd, a * 0.6) * vn(c * 1.7, a * 2.3 + 4); cov *= te < 0 ? (ff > 0.5 - te * 0.3 ? c01((ff - 0.5) * 3) : 0) : c01(te / 0.6 + (ff - 0.5)); }
-      if (cov <= 0) continue;
-      const al = cov * clamp(0.7 + 0.14 * (thin - 0.5) + 0.22 * fibre, 0, 0.94);
-      const wt = 0.95 + 0.12 * (thin - 0.5), gap = Math.exp(-((ac - 2.6) ** 2) / 0.3) * 0.07;
-      const cr = AQUA[0] * wt * (1 - gap) + fibre * 0.16, cg = AQUA[1] * wt * (1 - gap) + fibre * 0.15, cb = AQUA[2] * wt * (1 - gap) + fibre * 0.13;
-      r = cr * al + r * (1 - al); g = cg * al + g * (1 - al); b = cb * al + b * (1 - al); A = al + A * (1 - al); lay++;
+      // past a bend the end is torn well beyond the corner, as a hand-laid piece is; at a junction or a free end, less far
+      // (the torn tip, fringe included, must stay inside the run's reach)
+      const e0 = (i > 0 ? 6 + 1.8 * j3 : Q_ends0J ? 4.4 + 1.2 * j3 : 3.6 + 1.2 * j3), e1 = (i < n - 1 ? 6 + 1.8 * j4 : Q_ends1J ? 4.4 + 1.2 * j4 : 3.6 + 1.2 * j4), o = sd % 211;
+      // hand-torn ends: a slanting line, ragged at two scales
+      const near0 = a < L / 2, te = near0 ? a + e0 + 0.5 * c * (j3 - 0.5) + 2.6 * (fbm(c * 0.26 + o, 3.3, 3) - 0.5) + 0.7 * (vn(c * 1.6 + o, 8.1) - 0.5)
+        : L + e1 - a + 0.5 * c * (j4 - 0.5) + 2.6 * (fbm(c * 0.26 + o, 7.7, 3) - 0.5) + 0.7 * (vn(c * 1.6 + o, 2.9) - 0.5);
+      if (te < -2.2) continue;
+      fieldA[i] = a; fieldC[i] = c; fieldT[i] = te;
+      fieldCV[i] = aa(hw - ac + 0.07 * (vn(a * 2.3 + o, c) - 0.5), q.k * 1.3);
+      any = 1;
     }
-    if (A <= 0) return;
-    q.al = A; q.r = r / A; q.g = g / A; q.b = b / A; q.h = 0.1 + 0.06 * lay; q.ks = 0.03; q.sh = 8; q.op = 0.25;
+    if (!any) return;
+    // pass 2: composite, bottom piece first
+    let A = 0, r = 0, g = 0, b = 0, lay = 0, lift = 0, crease = 0;
+    for (let i = 0; i < n; i++) {
+      const cov = fieldCV[i];
+      if (cov <= 0) continue;
+      let above = 0; for (let j = i + 1; j < n; j++) above = Math.max(above, fieldCV[j] * c01(fieldT[j] + 0.5));
+      const sd = (q.seed * 7 + i * 131) >>> 0, o = sd % 211, a = fieldA[i], c = fieldC[i], te = fieldT[i], L = q.SL[i];
+      // now and then a torn corner lifts off the tile, and a small tented wrinkle runs in from an edge (not under another piece)
+      let li = 0, ci = 0;
+      if (te > -0.6 && above < 0.3 && hs(sd, 6) < 0.45) {
+        const atEnd = hs(sd, 7) < 0.5, sg = hs(sd, 8) < 0.5 ? -1 : 1, Rl = 4 + 2.5 * hs(sd, 9), dd = te + (hw - sg * c);
+        if ((atEnd ? a > L / 2 : a < L / 2) && dd < Rl) li = 1.3 * Math.pow(1 - dd / Rl, 1.6) * c01(cov);
+      }
+      if (above < 0.3 && hs(sd, 10) < 0.4) {
+        const sg = hs(sd, 11) < 0.5 ? -1 : 1, th = 1.2 + 0.7 * hs(sd, 12), ax = L * (0.2 + 0.6 * hs(sd, 13)), ct = Math.cos(th), st = Math.sin(th);
+        const wa = a - ax, wc = c - sg * hw, along = sg * (-wa * ct - wc * st), dl = -wa * st + wc * ct, len = 4 + 4 * hs(sd, 14);
+        if (along > -0.5 && along < len) ci = 0.2 * Math.exp(-dl * dl / 0.3) * sst(len, len * 0.4, along) * cov;
+      }
+      lift = Math.max(lift, li); crease = Math.max(crease, ci);
+      // off the tile there is air under the paper instead of adhesive, so it scatters more: whiter and less see-through
+      const air = Math.max(sst(0.03, 0.5, li), sst(0.02, 0.12, ci));
+      // the paper: cloudy formation and long kozo fibres lying mostly along the tape
+      const form = fbm(a * 0.22 + o, c * 0.22, 2);
+      const f1 = Math.pow(1 - Math.abs(2 * vn(a * 0.16 + c * 0.05 + o, c * 1.5 - a * 0.035) - 1), 14);
+      const f2 = Math.pow(1 - Math.abs(2 * vn(a * 0.2 - c * 0.1 + 31, c * 1.9 + a * 0.09 + o) - 1), 16);
+      const fib = Math.min(1, f1 + f2 * 0.8), grain = vn(a * 3.1 + o, c * 3.1);
+      let pa, pr, pg, pb, m = 0, dn = 1;
+      if (te >= 0) {
+        pa = cov * clamp(0.86 + 0.14 * (form - 0.5) + 0.12 * fib, 0.7, 0.97) * (0.8 + 0.2 * sst(0, 0.9, te));
+        pa += (cov - pa) * 0.6 * air;
+        const w = 0.95 + 0.06 * (grain - 0.5) + 0.06 * fib - 0.04 * (form - 0.5) + 0.05 * air;
+        pr = WASHI[0] * w; pg = WASHI[1] * w; pb = WASHI[2] * w;
+        // the print: a ruled border along each slit edge and bold diagonal stripes between, the edges bitten by the
+        // fibres and the density mottled; softened when seen through a piece above
+        const P = 8.4, ph = hs(sd, 5) * P, bite = 0.05 * (vn(a * 2.6 + o, c * 2.6) - 0.5), u = (a + c) * 0.7071 + ph + bite;
+        const soft = 0.22 + 1.1 * above, ac = Math.abs(c), bo = hw - 0.35, bi = hw - 1.3;
+        const ms = c01(0.5 + (1.85 - Math.abs(fr(u / P) - 0.5) * P) / soft), mb = c01(0.5 + Math.min(ac - bi, bo - ac) / soft);
+        m = Math.max(ms, mb) * sst(-0.1, 0.5, te); dn = 0.95 + 0.3 * (vn(a * 0.6 + o, c * 0.6 + 5) - 0.5) - 0.1 * fib - 0.1 * grain;
+        m = c01(m) * (1 - 0.25 * above);
+      } else {
+        // the torn fringe: loose fibres pulled out past the tear, no ink on them
+        const wisp = Math.pow(1 - Math.abs(2 * vn(c * 2.2 + o, a * 0.45) - 1), 5);
+        pa = cov * wisp * 0.85 * sst(-2.2, -0.2, te);
+        if (pa < 0.01) continue;
+        pr = WASHI[0] * 1.03; pg = WASHI[1] * 1.03; pb = WASHI[2] * 1.03;
+      }
+      // ink absorbs (Beer-Lambert): its density scales the optical depth; m is the area it covers
+      const la = pa + (1 - pa) * m * 0.9, lr = pr * (1 - m + m * Math.exp(dn * WLT[0])), lg = pg * (1 - m + m * Math.exp(dn * WLT[1])), lb = pb * (1 - m + m * Math.exp(dn * WLT[2]));
+      r = lr * la + r * (1 - la) * WPT[0]; g = lg * la + g * (1 - la) * WPT[1]; b = lb * la + b * (1 - la) * WPT[2]; A = la + A * (1 - la);
+      if (te >= 0) lay++;
+    }
+    if (A <= 0.003) return;
+    q.al = c01(A); q.r = r / A; q.g = g / A; q.b = b / A;
+    q.h = 0.2 + 0.08 * Math.max(0, lay - 1) + lift + crease;
+    if (lift > 0.06) q.lo = q.h - 0.08;
+    q.ks = 0.02; q.sh = 6; q.op = lift > 0.06 ? 0.55 : 0.32;
   }
 
   // =====================================================================================================
@@ -666,7 +722,7 @@ defSkins((() => {
     laser: { mat: matThread, mode: 'mitre', posts: 1, postR: 3.0, reach: 2.6, hmax: 10.9, part: false, sha: 0.78, pen: 0.45 },
     lava: { mat: matLava, mode: 'round', rho: 7, reach: 5.8, hmax: 4.2, emissive: true, glow: 5 },
     velvet: { mat: matVelvet, mode: 'mitre', posts: 1, postR: 5.6, reach: 3.3, hmax: 10.7, part: false },
-    field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 0.5, part: false },
+    field: { mat: matWashi, mode: 'mitre', reach: 7.8, hmax: 1.6, part: false, sha: 0.75 },
   };
 
   // ---------- one run: normalised (a run and its reverse are the same), cached by shape and by what meets its ends ----------
