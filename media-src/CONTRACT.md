@@ -89,6 +89,20 @@ defMedium((() => {
 
 ## Each hook
 
+### Layer order
+
+Each `drawBoard` appends these groups to the board SVG, bottom to top:
+
+1. `tray.under` (the bed between and around the tiles)
+2. `finish.gone` (empty slots)
+3. tiles: one `<g class="tile">` each, holding `finish.tile`, then `font.letter`, then `counts.count`
+4. the hint glow
+5. classic wall halos (only when the walls are not a medium's)
+6. walls: one `<g class="mwall">` per run
+7. the trail
+
+So walls sit over every tile, and the trail sits over walls and letters. Nothing draws after the trail, so an effect that should cover the whole board (light, weather) has to be split: one part in `tray.under`, one part on each tile in `finish.tile`.
+
 ### `finish.tile(g, t, H)`
 Append the tile body to `g`, a `<g class="tile">`, before the letter and count are added on top. This covers:
 - material, texture, edges and the shadow it casts
@@ -252,3 +266,18 @@ Use `--hash big-abcde` for the 31-tile board and `--hash ring-abcde` for the rin
 - what you split or changed from the preview, and why
 - mixes or cases that look weak
 - anything the contract made awkward
+
+## Shipping a new medium (after the first twelve)
+
+This contract was written for porting the twelve approved media. A brand-new medium also needs the steps below. Do them only once Charlie has approved the drafts.
+
+1. **Draft without touching the game.** Write `media-src/<id>.js` and render it with `shot.js --medium <id>`. Test mode loads a module that isn't built in straight from `media-src/`, so the shipped game is unaffected until step 2.
+2. **Build it in.** Add the id to `ORDER` in `media-src/build.js`, then run `node media-src/build.js --thumbs` (needs the dev server) to shoot its panel thumbnail and inline it. `defMedium` then adds the Medium item and its eight pieces to the Style panel by itself. The pieces join the capsule machine by themselves too, at the rarities in `MRAR`.
+3. **Palette.** The ramp must not look like any other colour set: compare it side by side with all of them on a board. It needs Charlie's review like any medium colour.
+4. **Achievements** (around `const MPUN` in `hexalexagon.html`):
+   - add a punned name to `MPUN`, which creates the "solve a puzzle in the whole <medium>" achievement `med:<id>`;
+   - **the `stmedia` ladder's top rung is `'stmedia' + MEDIA_IDS.length`.** A thirteenth medium would rename `stmedia12` to `stmedia13`, removing an achievement id that players already hold. Achievement ids must never be removed, so pin the rungs (keep `stmedia12`, add a new top rung) before shipping a new medium.
+   - run `node tools/achsim.js 60 3` (must say `errors: 0`); after many new achievements, also see `tools/tokens.js`.
+5. **Optional:** a preset outfit that uses the new palette or pieces (search for the preset list near `function setLook`).
+6. **Before a release:** `node tools/codes.js` must show 73/73, then check the browser console with the medium on.
+
