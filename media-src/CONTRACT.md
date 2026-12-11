@@ -276,7 +276,8 @@ This contract was written for porting the twelve approved media. A brand-new med
 3. **Palette.** The ramp must not look like any other colour set: compare it side by side with all of them on a board. It needs Charlie's review like any medium colour.
 4. **Achievements** (around `const MPUN` in `hexalexagon.html`):
    - add a punned name to `MPUN`, which creates the "solve a puzzle in the whole <medium>" achievement `med:<id>`;
-   - **the `stmedia` ladder's top rung is `'stmedia' + MEDIA_IDS.length`.** A thirteenth medium would rename `stmedia12` to `stmedia13`, removing an achievement id that players already hold. Achievement ids must never be removed, so pin the rungs (keep `stmedia12`, add a new top rung) before shipping a new medium.
+   - **the `stmedia` ladder's rungs are pinned** (`[3, 6, 12, 13]`, filtered to the media that exist), because achievement ids must never be removed or renamed. Each new medium adds a rung on top with a new name; the top rung's description says "every medium" by itself.
+   - **large images:** keep them as separate files (as Garden Path does with `media-src/garden-assets/*.webp`, loaded by relative URL), never inlined; publish them with the artifact at the same paths.
    - run `node tools/achsim.js 60 3` (must say `errors: 0`); after many new achievements, also see `tools/tokens.js`.
 5. **Optional:** a preset outfit that uses the new palette or pieces (search for the preset list near `function setLook`).
 6. **Before a release:** `node tools/codes.js` must show 73/73, then check the browser console with the medium on.

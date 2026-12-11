@@ -5,7 +5,7 @@
 // Run it only when no one is testing ports: once a module is inlined, ?mtest=<id> uses the inlined copy.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const DIR = __dirname, ROOT = path.join(DIR, '..'), HTML = path.join(ROOT, 'hexalexagon.html'), TH = path.join(DIR, 'thumbs');
-const ORDER = ['collage', 'riso', 'lino', 'engraving', 'graphite', 'felt', 'stitch', 'crayon', 'halftone', 'watercolour', 'marbled', 'mosaic'];
+const ORDER = ['collage', 'riso', 'lino', 'engraving', 'graphite', 'felt', 'stitch', 'crayon', 'halftone', 'watercolour', 'marbled', 'mosaic', 'garden'];
 const ids = ORDER.filter((id) => fs.existsSync(path.join(DIR, id + '.js')));
 fs.mkdirSync(TH, { recursive: true });
 if (process.argv.includes('--thumbs')) {
