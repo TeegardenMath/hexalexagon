@@ -15,7 +15,7 @@ defMedium((() => {
   const LXY = Math.hypot(L3[0], L3[1]), LDX = L3[0] / LXY, LDY = L3[1] / LXY, TANE = L3[2] / LXY;
   const HV = norm3([L3[0], L3[1], L3[2] + 1]);
   const ANG0 = Math.atan2(L3[1], L3[0]);
-  const RAMP = ['#e0503c', '#ee8034', '#f2b53a', '#d0c55a', '#84bf80', '#3fa898', '#438cc6', '#5a6cc4', '#7a55b4'];
+  const RAMP = ['#a6262e', '#d46a4c', '#d9a441', '#8a9a5b', '#4f7a5a', '#5b8aa6', '#2c3e6b', '#7a4a6e', '#3a2a22'];
   const FLOSS = [44, 30, 24], SNOW = [244, 241, 233];        // DMC 3371 black-brown, B5200 snow white
 
   // ---------------- small helpers ----------------

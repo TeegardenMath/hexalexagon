@@ -16,7 +16,7 @@
 defMedium((() => {
   const ID = 'mosaic', P = 'm-mosaic-';
   const NSV = 'http://www.w3.org/2000/svg';
-  const MOS = ['#d9442e', '#e87a26', '#efb12c', '#a9b043', '#7db474', '#2c9a88', '#2f7dbf', '#4a5ab7', '#6e45a3'];
+  const MOS = ['#efe9dc', '#d6a93a', '#c4633a', '#9e1f24', '#5d2b6b', '#26418f', '#2a9d9a', '#2e7d4f', '#1f1d22'];
   const NERO = '#2a2622', GROUT = [146, 136, 121];
 
   // ---------- small helpers ----------

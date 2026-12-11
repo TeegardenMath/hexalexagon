@@ -35,7 +35,7 @@ defMedium((() => {
 
   /* ---------- the palette ---------- */
   // the colour Carle would actually have mixed for each step (saturated, a touch of white for body)
-  const HUE = ['#e4503c', '#ef8432', '#f3b534', '#d2c95a', '#86c07f', '#3fa898', '#3f86c4', '#5a69c4', '#7752b3'];
+  const HUE = ['#e8452c', '#f08a3a', '#f2c230', '#8cc63f', '#2f9a5f', '#2aa6b5', '#1d3f9e', '#5a3a8a', '#e45c8f'];
   const EDGE = ['#d23a4a', '#8e4aa6'];   // the outer neighbours of coral and violet
   const INK = '#22232f', PAPER = '#fffdf6';
   const DARKTXT = (n) => n >= 2 && n <= 5;   // orange/gold/olive/sage take dark letters; the rest take white paper letters

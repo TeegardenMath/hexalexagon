@@ -382,7 +382,7 @@ defMedium((() => {
     blurb: 'A wire-bound cartridge sketchbook: HB construction lines left in, coloured pencil laid in loose over them.',
     fonts: ['Architects Daughter', 'Kalam:wght@300;400;700', 'Nanum Pen Script'],
     // a tin of nine artists' coloured pencils: scarlet lake, orange, cadmium yellow, olive yellow, sap green, turquoise, cobalt, ultramarine, violet
-    ramp: ['#e0462f', '#ee7a22', '#f0ad1e', '#c2bf37', '#6cb45a', '#1f9e8f', '#2f7fc6', '#3f52c0', '#7b3fa8'],
+    ramp: ['#b5483a', '#d98a4e', '#e2c27a', '#9fb07a', '#5d8a6a', '#6f9bb0', '#5b6a9a', '#8f7aa3', '#7a5c4a'],
     names: { palette: 'Pencil Tin', tray: 'Cartridge Pad', finish: 'Loose Hatching', font: '2B Capitals', counts: 'Pencilled Numbers', walls: '6B Rule', trail: 'Circled Letters', party: 'Shavings' },
 
     build(H) {

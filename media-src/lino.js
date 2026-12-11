@@ -18,7 +18,7 @@ defMedium((() => {
     Bt: { c: '#a9b8ee', o: [1.2, -1.4] },   // cobalt, thin
   };
   const KOFF = [0.7, 0.5];                              // the key block's own slip
-  const STEPS = [['V'], ['Y', 'Vt'], ['Y'], ['L', 'Ct'], ['L', 'Cm'], ['T'], ['B'], ['B', 'Rt'], ['M', 'Bt']];
+  const STEPS = [['V'], ['Y', 'Vt'], ['Y'], ['L', 'Cm'], ['T'], ['Cm'], ['B'], ['M'], ['B', 'M']];
   const FONT = 'Alfa Slab One';
   const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const toHex = (a) => '#' + a.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');

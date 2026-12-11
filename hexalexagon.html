@@ -1080,7 +1080,7 @@ defMedium((() => {
 
   /* ---------- the palette ---------- */
   // the colour Carle would actually have mixed for each step (saturated, a touch of white for body)
-  const HUE = ['#e4503c', '#ef8432', '#f3b534', '#d2c95a', '#86c07f', '#3fa898', '#3f86c4', '#5a69c4', '#7752b3'];
+  const HUE = ['#e8452c', '#f08a3a', '#f2c230', '#8cc63f', '#2f9a5f', '#2aa6b5', '#1d3f9e', '#5a3a8a', '#e45c8f'];
   const EDGE = ['#d23a4a', '#8e4aa6'];   // the outer neighbours of coral and violet
   const INK = '#22232f', PAPER = '#fffdf6';
   const DARKTXT = (n) => n >= 2 && n <= 5;   // orange/gold/olive/sage take dark letters; the rest take white paper letters
@@ -1653,9 +1653,9 @@ defMedium((() => {
   const TU = 240, RES = 2.5, PX = TU * RES;
   // the nine steps, built from the three drums: [drum, coverage %]
   const RECIPE = [
-    [['Y', 100], ['P', 100]], [['Y', 100], ['P', 50]], [['Y', 100], ['P', 18]],
-    [['Y', 100], ['B', 20]], [['Y', 70], ['B', 45]], [['B', 75], ['Y', 30]],
-    [['B', 100]], [['B', 100], ['P', 50]], [['P', 100], ['B', 60]],
+    [['P', 100]], [['P', 100], ['Y', 30]], [['Y', 100], ['P', 50]],
+    [['Y', 100]], [['Y', 100], ['B', 20]], [['Y', 70], ['B', 60]],
+    [['B', 100]], [['B', 100], ['P', 50]], [['P', 100], ['B', 45]],
   ];
   const NEED = { P: [100, 50, 18], Y: [100, 70, 30], B: [100, 75, 60, 45, 20] };
   const SPOT = [25, 45, 70, 100];   // screens of the custom spot drum (paper-coloured knock-back plates)
@@ -2273,7 +2273,7 @@ defMedium((() => {
     Bt: { c: '#a9b8ee', o: [1.2, -1.4] },   // cobalt, thin
   };
   const KOFF = [0.7, 0.5];                              // the key block's own slip
-  const STEPS = [['V'], ['Y', 'Vt'], ['Y'], ['L', 'Ct'], ['L', 'Cm'], ['T'], ['B'], ['B', 'Rt'], ['M', 'Bt']];
+  const STEPS = [['V'], ['Y', 'Vt'], ['Y'], ['L', 'Cm'], ['T'], ['Cm'], ['B'], ['M'], ['B', 'M']];
   const FONT = 'Alfa Slab One';
   const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const toHex = (a) => '#' + a.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
@@ -3748,7 +3748,7 @@ defMedium((() => {
     blurb: 'A wire-bound cartridge sketchbook: HB construction lines left in, coloured pencil laid in loose over them.',
     fonts: ['Architects Daughter', 'Kalam:wght@300;400;700', 'Nanum Pen Script'],
     // a tin of nine artists' coloured pencils: scarlet lake, orange, cadmium yellow, olive yellow, sap green, turquoise, cobalt, ultramarine, violet
-    ramp: ['#e0462f', '#ee7a22', '#f0ad1e', '#c2bf37', '#6cb45a', '#1f9e8f', '#2f7fc6', '#3f52c0', '#7b3fa8'],
+    ramp: ['#b5483a', '#d98a4e', '#e2c27a', '#9fb07a', '#5d8a6a', '#6f9bb0', '#5b6a9a', '#8f7aa3', '#7a5c4a'],
     names: { palette: 'Pencil Tin', tray: 'Cartridge Pad', finish: 'Loose Hatching', font: '2B Capitals', counts: 'Pencilled Numbers', walls: '6B Rule', trail: 'Circled Letters', party: 'Shavings' },
 
     build(H) {
@@ -4018,7 +4018,7 @@ defMedium((() => {
   const U = 4;                       // texture px per board unit (letters, dots, walls)
   const HU = 3;                    // texture px per board unit for the hex pieces (the board shows <= ~3 px/unit)
   const FONT = '700 40px Fredoka';
-  const RAMP = ['#dd5340', '#ec8434', '#f1b437', '#cdc55c', '#84b97d', '#3fa291', '#4a86be', '#5b66b6', '#7553a6'];
+  const RAMP = ['#c2463a', '#e08a5a', '#e6b84a', '#a9b86a', '#4f9a8a', '#8fb8d0', '#3d5a8a', '#c98aa8', '#8a8580'];
   const BOARDCOL = '#5a6371', FLOSS = '#efe4cc', INK = '#2a262c', CREAM = '#f1e9d6';
   const PB = 56, PR = 45.2, LB = 30, DB = 14;
   let K = null, VARS = null, LDISP = null, TRAY = null, WALLURL = null, OFFCUTS = null, PARTY = null, fontAsked = false;
@@ -4629,7 +4629,7 @@ defMedium((() => {
   const LXY = Math.hypot(L3[0], L3[1]), LDX = L3[0] / LXY, LDY = L3[1] / LXY, TANE = L3[2] / LXY;
   const HV = norm3([L3[0], L3[1], L3[2] + 1]);
   const ANG0 = Math.atan2(L3[1], L3[0]);
-  const RAMP = ['#e0503c', '#ee8034', '#f2b53a', '#d0c55a', '#84bf80', '#3fa898', '#438cc6', '#5a6cc4', '#7a55b4'];
+  const RAMP = ['#a6262e', '#d46a4c', '#d9a441', '#8a9a5b', '#4f7a5a', '#5b8aa6', '#2c3e6b', '#7a4a6e', '#3a2a22'];
   const FLOSS = [44, 30, 24], SNOW = [244, 241, 233];        // DMC 3371 black-brown, B5200 snow white
 
   // ---------------- small helpers ----------------
@@ -5450,7 +5450,7 @@ defMedium((() => {
   const INK = '#2a211e';        // the "black" crayon (a warm, waxy black)
   const CHALK = '#fbf6e9';      // the "white" crayon, for letters on very dark tiles
   const NAVY = '#1f2f6b';       // the "midnight blue" crayon used for the trace
-  const CRAYONS = ['#ec4f37', '#f6832a', '#f7b52a', '#cdc63a', '#76bf6a', '#25a493', '#358bd2', '#5161c7', '#7c4fb5'];
+  const CRAYONS = ['#ed1c24', '#ff7f27', '#ffd400', '#7ac143', '#00a651', '#00aeef', '#2e3192', '#8e44ad', '#7b4a2a'];
   const WAX = `url(#${P}wax)`;
   let TEX = null;                       // { paper: dataURL, grain: canvas } made in build
   const geo = new Map();                // per-tile scribble geometry (pure geometry, fill-independent)
@@ -5908,16 +5908,16 @@ defMedium((() => {
   const T = 128, RES = 3, PX = T * RES;
   const SCR = { C: [2, 1, 9], M: [1, 1, 14], Y: [1, 0, 20], K: [1, 1, 14] };
   const REG = { C: [1.6, -0.9], M: [-1.2, 1.3], Y: [1.0, 1.7], K: [0, 0] };       // colour plates vs the keyline
-  const RECIPE = [                        // the medium's own ramp: [flat plates], [dot plate, dot %]
-    { flat: ['M', 'Y'], dots: null },     // 1 comic red
-    { flat: ['Y'], dots: ['M', 48] },     // 2 orange
-    { flat: ['Y'], dots: ['M', 20] },     // 3 gold
-    { flat: ['Y'], dots: ['C', 24] },     // 4 olive
-    { flat: ['Y'], dots: ['C', 58] },     // 5 sage
-    { flat: ['C'], dots: ['Y', 40] },     // 6 teal
-    { flat: ['C'], dots: ['M', 28] },     // 7 blue
-    { flat: ['C'], dots: ['M', 66] },     // 8 indigo
-    { flat: ['M'], dots: ['C', 74] },     // 9 violet
+  const RECIPE = [
+    { flat: ['M', 'Y'], dots: null },
+    { flat: [], dots: ['M', 24] },
+    { flat: ['Y'], dots: null },
+    { flat: ['Y'], dots: ['C', 58] },
+    { flat: [], dots: ['C', 40] },
+    { flat: ['C'], dots: null },
+    { flat: ['C'], dots: ['M', 66] },
+    { flat: ['M'], dots: ['C', 74] },
+    { flat: ['K'], dots: null },
   ];
   const mix = (rc) => {
     const c = PAPER.map((v) => v / 255);
@@ -6372,7 +6372,7 @@ defMedium((() => {
 defMedium((() => {
   const ID = 'watercolour', P = 'm-watercolour-';
   // artists' pigments standing in for the game ramp, 1 -> 9
-  const PIG = [['#e2503c', 'pyrrole scarlet'], ['#ec8132', 'cadmium orange'], ['#eeb02c', 'new gamboge'], ['#c8bf3e', 'green gold'], ['#7fb77a', 'terre verte'], ['#2f9f93', 'cobalt teal'], ['#3d82c2', 'cerulean'], ['#4a5cc0', 'ultramarine'], ['#7048ad', 'ultramarine violet']];
+  const PIG = [['#d0457f', 'quinacridone rose'], ['#d8402f', 'cadmium red'], ['#c9894a', 'raw sienna'], ['#d9a94e', 'yellow ochre'], ['#6b8e3a', 'sap green'], ['#2f8a76', 'viridian'], ['#4b9bc8', 'cerulean'], ['#3a4fa8', 'ultramarine'], ['#6e4a34', 'burnt umber']];
   const PAYNES = '#2c3442', SEPIA = '#5b3a24', GRAPHITE = '#55534e', PAPER = '#f7f2e7', BASE = [247, 242, 231], KD = [0.62, 0.58, 0.66];
   const R = 47, SC = 2.5, BOX = 52, N = 260, LSC = 3, LBOX = 32, LN = 192, PXU = 1.35, NV = 3;   // sprite px per unit, box half-size; paper css px per unit; wash variants
   const S = { paperF: null, paperURL: '', tapeH: '', tapeV: '', vars: [], wash: new Map(), lets: new Map(), fontOK: false, ldx: null, ldy: null, geo: new Map(), wait: [], col: new Map() };
@@ -6844,7 +6844,7 @@ defMedium((() => {
   const INK = '#211a14', RED = '#b3321f', LABEL = '#f3ead4', PAPER = '#f1e8d2';
   const FONT = "'Libre Caslon Text',Georgia,'Times New Roman',serif";
   // the bath for each step, as a Victorian marbler would set it: [vein thrown first, dark floated on the bath, a second colour, the ground, the paper]
-  const RAMPC = ['#d4503a', '#e08236', '#e2ae3c', '#c9c05c', '#82b07c', '#3f9a8a', '#3e7fb5', '#5363ae', '#6f4f9c'];
+  const RAMPC = ['#ece2cb', '#d2a24a', '#a8452f', '#c46a7a', '#6b4a32', '#6f8a4a', '#6b7a8c', '#1f4a5c', '#2d3e6e'];
   const DARK = ['#5a1c16', '#5e2a10', '#5a3a0e', '#3e4614', '#21432a', '#0f3438', '#142e52', '#1d2048', '#2a1a40'];
   const SECOND = ['#e6c27a', '#ead9a8', '#b9472f', '#a3442e', '#dcc888', '#d9c48a', '#cfb886', '#c9a95e', '#d0b070'];
   const VEINC = ['#232842', '#2b3350', '#26283c', '#2a2c30', '#8a2a22', '#8c2c24', '#9a2a22', '#8c2a2a', '#2a1830'];
@@ -7699,7 +7699,7 @@ defMedium((() => {
 defMedium((() => {
   const ID = 'mosaic', P = 'm-mosaic-';
   const NSV = 'http://www.w3.org/2000/svg';
-  const MOS = ['#d9442e', '#e87a26', '#efb12c', '#a9b043', '#7db474', '#2c9a88', '#2f7dbf', '#4a5ab7', '#6e45a3'];
+  const MOS = ['#efe9dc', '#d6a93a', '#c4633a', '#9e1f24', '#5d2b6b', '#26418f', '#2a9d9a', '#2e7d4f', '#1f1d22'];
   const NERO = '#2a2622', GROUT = [146, 136, 121];
 
   // ---------- small helpers ----------

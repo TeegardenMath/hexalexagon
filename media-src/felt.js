@@ -9,7 +9,7 @@ defMedium((() => {
   const U = 4;                       // texture px per board unit (letters, dots, walls)
   const HU = 3;                    // texture px per board unit for the hex pieces (the board shows <= ~3 px/unit)
   const FONT = '700 40px Fredoka';
-  const RAMP = ['#dd5340', '#ec8434', '#f1b437', '#cdc55c', '#84b97d', '#3fa291', '#4a86be', '#5b66b6', '#7553a6'];
+  const RAMP = ['#c2463a', '#e08a5a', '#e6b84a', '#a9b86a', '#4f9a8a', '#8fb8d0', '#3d5a8a', '#c98aa8', '#8a8580'];
   const BOARDCOL = '#5a6371', FLOSS = '#efe4cc', INK = '#2a262c', CREAM = '#f1e9d6';
   const PB = 56, PR = 45.2, LB = 30, DB = 14;
   let K = null, VARS = null, LDISP = null, TRAY = null, WALLURL = null, OFFCUTS = null, PARTY = null, fontAsked = false;

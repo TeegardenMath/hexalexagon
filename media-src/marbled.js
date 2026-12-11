@@ -7,7 +7,7 @@ defMedium((() => {
   const INK = '#211a14', RED = '#b3321f', LABEL = '#f3ead4', PAPER = '#f1e8d2';
   const FONT = "'Libre Caslon Text',Georgia,'Times New Roman',serif";
   // the bath for each step, as a Victorian marbler would set it: [vein thrown first, dark floated on the bath, a second colour, the ground, the paper]
-  const RAMPC = ['#d4503a', '#e08236', '#e2ae3c', '#c9c05c', '#82b07c', '#3f9a8a', '#3e7fb5', '#5363ae', '#6f4f9c'];
+  const RAMPC = ['#ece2cb', '#d2a24a', '#a8452f', '#c46a7a', '#6b4a32', '#6f8a4a', '#6b7a8c', '#1f4a5c', '#2d3e6e'];
   const DARK = ['#5a1c16', '#5e2a10', '#5a3a0e', '#3e4614', '#21432a', '#0f3438', '#142e52', '#1d2048', '#2a1a40'];
   const SECOND = ['#e6c27a', '#ead9a8', '#b9472f', '#a3442e', '#dcc888', '#d9c48a', '#cfb886', '#c9a95e', '#d0b070'];
   const VEINC = ['#232842', '#2b3350', '#26283c', '#2a2c30', '#8a2a22', '#8c2c24', '#9a2a22', '#8c2a2a', '#2a1830'];

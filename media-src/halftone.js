@@ -11,16 +11,16 @@ defMedium((() => {
   const T = 128, RES = 3, PX = T * RES;
   const SCR = { C: [2, 1, 9], M: [1, 1, 14], Y: [1, 0, 20], K: [1, 1, 14] };
   const REG = { C: [1.6, -0.9], M: [-1.2, 1.3], Y: [1.0, 1.7], K: [0, 0] };       // colour plates vs the keyline
-  const RECIPE = [                        // the medium's own ramp: [flat plates], [dot plate, dot %]
-    { flat: ['M', 'Y'], dots: null },     // 1 comic red
-    { flat: ['Y'], dots: ['M', 48] },     // 2 orange
-    { flat: ['Y'], dots: ['M', 20] },     // 3 gold
-    { flat: ['Y'], dots: ['C', 24] },     // 4 olive
-    { flat: ['Y'], dots: ['C', 58] },     // 5 sage
-    { flat: ['C'], dots: ['Y', 40] },     // 6 teal
-    { flat: ['C'], dots: ['M', 28] },     // 7 blue
-    { flat: ['C'], dots: ['M', 66] },     // 8 indigo
-    { flat: ['M'], dots: ['C', 74] },     // 9 violet
+  const RECIPE = [
+    { flat: ['M', 'Y'], dots: null },
+    { flat: [], dots: ['M', 24] },
+    { flat: ['Y'], dots: null },
+    { flat: ['Y'], dots: ['C', 58] },
+    { flat: [], dots: ['C', 40] },
+    { flat: ['C'], dots: null },
+    { flat: ['C'], dots: ['M', 66] },
+    { flat: ['M'], dots: ['C', 74] },
+    { flat: ['K'], dots: null },
   ];
   const mix = (rc) => {
     const c = PAPER.map((v) => v / 255);

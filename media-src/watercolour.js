@@ -5,7 +5,7 @@
 defMedium((() => {
   const ID = 'watercolour', P = 'm-watercolour-';
   // artists' pigments standing in for the game ramp, 1 -> 9
-  const PIG = [['#e2503c', 'pyrrole scarlet'], ['#ec8132', 'cadmium orange'], ['#eeb02c', 'new gamboge'], ['#c8bf3e', 'green gold'], ['#7fb77a', 'terre verte'], ['#2f9f93', 'cobalt teal'], ['#3d82c2', 'cerulean'], ['#4a5cc0', 'ultramarine'], ['#7048ad', 'ultramarine violet']];
+  const PIG = [['#d0457f', 'quinacridone rose'], ['#d8402f', 'cadmium red'], ['#c9894a', 'raw sienna'], ['#d9a94e', 'yellow ochre'], ['#6b8e3a', 'sap green'], ['#2f8a76', 'viridian'], ['#4b9bc8', 'cerulean'], ['#3a4fa8', 'ultramarine'], ['#6e4a34', 'burnt umber']];
   const PAYNES = '#2c3442', SEPIA = '#5b3a24', GRAPHITE = '#55534e', PAPER = '#f7f2e7', BASE = [247, 242, 231], KD = [0.62, 0.58, 0.66];
   const R = 47, SC = 2.5, BOX = 52, N = 260, LSC = 3, LBOX = 32, LN = 192, PXU = 1.35, NV = 3;   // sprite px per unit, box half-size; paper css px per unit; wash variants
   const S = { paperF: null, paperURL: '', tapeH: '', tapeV: '', vars: [], wash: new Map(), lets: new Map(), fontOK: false, ldx: null, ldy: null, geo: new Map(), wait: [], col: new Map() };

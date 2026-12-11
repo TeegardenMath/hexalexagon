@@ -17,9 +17,9 @@ defMedium((() => {
   const TU = 240, RES = 2.5, PX = TU * RES;
   // the nine steps, built from the three drums: [drum, coverage %]
   const RECIPE = [
-    [['Y', 100], ['P', 100]], [['Y', 100], ['P', 50]], [['Y', 100], ['P', 18]],
-    [['Y', 100], ['B', 20]], [['Y', 70], ['B', 45]], [['B', 75], ['Y', 30]],
-    [['B', 100]], [['B', 100], ['P', 50]], [['P', 100], ['B', 60]],
+    [['P', 100]], [['P', 100], ['Y', 30]], [['Y', 100], ['P', 50]],
+    [['Y', 100]], [['Y', 100], ['B', 20]], [['Y', 70], ['B', 60]],
+    [['B', 100]], [['B', 100], ['P', 50]], [['P', 100], ['B', 45]],
   ];
   const NEED = { P: [100, 50, 18], Y: [100, 70, 30], B: [100, 75, 60, 45, 20] };
   const SPOT = [25, 45, 70, 100];   // screens of the custom spot drum (paper-coloured knock-back plates)
