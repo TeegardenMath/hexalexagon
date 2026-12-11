@@ -214,9 +214,8 @@ defSkins((() => {
     boxBlur(GH, BL, T1, W, Hh, Math.max(1, Math.round(1.6 * k)));
     const out = new Uint8ClampedArray(N * 4), dt = 0.42, sdx = DX * k * dt, sdy = DY * k * dt;
     const hmax = it.hmax, PEN = it.pen || 1, SHI = it.sha || SHA, AOI = it.aoa || AOA;   // sha, pen, aoa: shadow strength, penumbra scale, ground occlusion
-    let hit = -1;
     const march = (i, j, h0) => {
-      let vis = 1, fi = i, fj = j, z = h0, t = 0; hit = -1;
+      let vis = 1, fi = i, fj = j, z = h0, t = 0;
       const tmax = (hmax - h0) / TANE;
       while (t < tmax) {
         t += dt; fi += sdx; fj += sdy; z += dt * TANE;
@@ -229,7 +228,7 @@ defSkins((() => {
         let occ = c01(0.5 + 0.5 * (top - z) / pen);
         const lo = LO[q]; if (lo > 0) occ *= c01(0.5 + 0.5 * (z - lo) / pen);
         occ *= OP[q];
-        if (1 - occ < vis) { vis = 1 - occ; hit = q; if (vis < 0.02) return 0; }
+        if (1 - occ < vis) { vis = 1 - occ; if (vis < 0.02) return 0; }
       }
       return vis;
     };
@@ -282,25 +281,19 @@ defSkins((() => {
       }
       const A1 = AL[p];
       // the ground: shadow and occlusion (and light focused through ice)
-      let ga = 0, gr2 = 0, gg = 0, gb = 0;
+      let ga = 0;
       if (A1 < 0.995) {
-        hit = -1; const visG = own === 1 ? march(i, j, 0.02) : 1, sa = SHI * (1 - visG), oa = AOI * c01(BL[p] / 3.4);
+        const visG = own === 1 ? march(i, j, 0.02) : 1, sa = SHI * (1 - visG), oa = AOI * c01(BL[p] / 3.4);
         ga = 1 - (1 - sa) * (1 - oa);
-        if (it.caustic && hit >= 0 && MT[hit] === 3) {
-          const c = Math.exp(-(DD[hit] * DD[hit]) / 1.4) * it.caustic * (1 - OP[hit] * 0.3);
-          const la = c01(c * 0.55); gr2 = 0.82 * la; gg = 0.95 * la; gb = 1.0 * la; ga = ga * (1 - la) + la;
-        }
       }
       const o = p * 4;
       if (A1 > 0) {
         const r8 = toS(R), g8 = toS(G), b8 = toS(Bc), A = A1 + ga * (1 - A1);
         if (A <= 0) continue;
-        const gw = ga * (1 - A1);
-        out[o] = (r8 * A1 + (gr2 > 0 ? 255 * gr2 / Math.max(ga, 1e-3) : 0) * gw) / A; out[o + 1] = (g8 * A1 + (gg > 0 ? 255 * gg / Math.max(ga, 1e-3) : 0) * gw) / A; out[o + 2] = (b8 * A1 + (gb > 0 ? 255 * gb / Math.max(ga, 1e-3) : 0) * gw) / A;
+        out[o] = r8 * A1 / A; out[o + 1] = g8 * A1 / A; out[o + 2] = b8 * A1 / A;
         out[o + 3] = A * 255;
       } else if (ga > 0) {
-        out[o] = 255 * gr2 / ga + 6 * (1 - (gr2 + gg + gb) / 3 / ga); out[o + 1] = 255 * gg / ga + 6; out[o + 2] = 255 * gb / ga + 10; out[o + 3] = ga * 255;
-        if (gr2 === 0) { out[o] = 8; out[o + 1] = 7; out[o + 2] = 10; }
+        out[o] = 8; out[o + 1] = 7; out[o + 2] = 10; out[o + 3] = ga * 255;
       }
     }
     const tB = performance.now();
@@ -1616,7 +1609,7 @@ defSkins((() => {
   }
 
   // the hook: queue runs; once the board's are all in, find junctions and draw
-  let pend = [], sched = false, HREF = null;
+  let pend = [], sched = false;
   const f2 = (v) => (Math.round(v * 100) / 100).toString();
   function place(g, im, H, fade) {
     const mk = H.mk;
@@ -1693,7 +1686,7 @@ defSkins((() => {
       wall(g, pts, H) {
         if (!pts || pts.length < 4) return;
         const p = []; for (let i = 0; i + 1 < pts.length; i += 2) p.push([+pts[i], +pts[i + 1]]);
-        pend.push({ g, p, id, H }); HREF = H;
+        pend.push({ g, p, id, H });
         if (!sched) { sched = true; queueMicrotask(flush); }
       },
     };
