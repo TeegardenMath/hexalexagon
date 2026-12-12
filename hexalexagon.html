@@ -73,6 +73,9 @@ body.specimen .speclabel{display:block}body.specimen #board{pointer-events:none}
 .glow{animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
 .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.pencilbtn{padding:0;width:44px;display:inline-grid;place-items:center}.pencilbtn svg{width:20px;height:20px}.pencilbtn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#board.pencil{cursor:crosshair}
+.note{fill:none;stroke:#2b2824;stroke-width:4.4;stroke-linecap:round;opacity:.85;pointer-events:none}.note.halo{stroke:#fbf7ee;stroke-width:9.5;opacity:.6}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 18px 20px}
 .panel h2{font:600 22px/1.1 Fredoka,system-ui,sans-serif;margin:0}
 .ph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -113,6 +116,12 @@ body.specimen .speclabel{display:block}body.specimen #board{pointer-events:none}
 @media (min-width:900px){body.styling .toasts{right:calc(min(420px,100vw) + 16px)}}   /* wide: over the word list, clear of the message bar */
 .toast{pointer-events:auto;cursor:pointer;display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:16px;padding:12px 16px 12px 12px;box-shadow:0 12px 34px rgba(0,0,0,.28);transform:translateY(-40px);opacity:0;transition:transform .4s cubic-bezier(.2,.9,.3,1.25),opacity .3s}
 .toast.in{transform:none;opacity:1}.toast.out{opacity:0;transform:translateY(-12px)}
+/* Pop-ups: Small — a short pill with the name only, gone in a couple of seconds */
+.toasts.sm{width:auto;max-width:calc(100vw - 32px)}.toasts.sm .toast{width:max-content;max-width:100%;margin:0 auto}
+.toast.sm{gap:8px;padding:5px 14px 5px 5px;border-left-width:4px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.2);transform:translateY(-14px)}
+.toast.sm.in{transform:none}.toast.sm .badge{width:28px;height:28px}.toast.sm .tn{font-size:15px}.toast.sm .tk{font-size:10px}.toast.sm .td,.toast.sm .tr{display:none}
+.popset{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;font-size:14px;color:var(--mute)}.popset>span{margin-right:2px}
+.popset button{padding:5px 13px;min-height:32px;font-size:13px}.popset button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .toast .badge{width:50px;height:50px}
 .tk{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--c);font-weight:600}
 .tn{font:600 21px/1.15 Fredoka,system-ui,sans-serif}
@@ -261,6 +270,10 @@ body.gsp-open{overflow:hidden}
 .stbar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.stbar i{display:block;height:100%;background:#e0a32c;border-radius:99px}
 .stact{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
 .stact button{padding:8px 14px;min-height:40px;font-size:14px}
+.stlooks{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.stlk{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--panel)}.stlk.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset}
+.stlk button{border:0;background:transparent;min-height:34px;font-size:13px;font-weight:500}.stlkw{display:inline-flex;align-items:center;gap:7px;padding:4px 4px 4px 6px}.stlkx{padding:4px 10px 4px 4px;color:var(--mute);font-size:16px!important}
+.stlks{display:inline-flex;border-radius:99px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.18)}.stlks i{width:6px;height:18px}
 .stog{display:inline-flex;align-items:center;gap:8px;font-size:14px;min-height:40px;cursor:pointer}
 .stog input{width:18px;height:18px;accent-color:#e0a32c}
 .stsec{margin-top:16px}
@@ -308,6 +321,7 @@ body.gsp-open{overflow:hidden}
       <div class="actions">
         <button id="hintBtn">Hint</button>
         <button id="clearBtn">Clear</button>
+        <button id="pencilBtn" class="pencilbtn" aria-pressed="false" aria-label="Pencil notes" title="Pencil: draw your own notes on the board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.2-4.6L16.4 4.2a1.9 1.9 0 0 1 2.7 0l.7.7a1.9 1.9 0 0 1 0 2.7L8.6 18.8z"/><path d="M14.6 6l3.4 3.4"/></svg></button>
         <button id="submitBtn">Enter word</button>
       </div>
     </div>
@@ -342,6 +356,7 @@ body.gsp-open{overflow:hidden}
   <div class="mbox">
     <div class="mhead"><div><h2 id="achTitle">Achievements</h2><p id="achSum"></p></div><button id="achClose">Close</button></div>
     <p class="mnote">Some are goals, some are riddles, and most are secrets that find you. Finding a secret often reveals a bigger goal.</p>
+    <div class="popset" id="popSet" role="group" aria-label="Achievement pop-ups"><span>Pop-ups</span><button type="button" data-pop="full">Full</button><button type="button" data-pop="small">Small</button><button type="button" data-pop="off">Off</button></div>
     <nav class="atoc" id="achToc" aria-label="Sections"></nav>
     <div id="achBody"></div>
     <div class="xfer">
@@ -356,7 +371,8 @@ body.gsp-open{overflow:hidden}
 <aside class="spanel" id="stylePanel" hidden aria-label="Style">
   <div class="sphead"><div><h2>Style</h2><p id="stSum"></p></div><button type="button" id="stClose">Done</button></div>
   <div class="stnext gacha" id="stNext"></div>
-  <div class="stact"><button type="button" id="stRand">Surprise me</button><button type="button" id="stReset">Classic look</button><button type="button" id="stSave" title="Remember what you’re wearing now, to come back to with My look">Save my look</button><button type="button" id="stMine" hidden>My look</button><label class="stog"><input type="checkbox" id="stShuf"> New look every puzzle</label></div>
+  <div class="stact"><button type="button" id="stRand">Surprise me</button><button type="button" id="stReset">Classic look</button><button type="button" id="stSave" title="Add what you’re wearing to your saved looks">Save my look</button><label class="stog"><input type="checkbox" id="stShuf"> New look every puzzle</label></div>
+  <div class="stlooks" id="stLooks" hidden aria-label="Saved looks"></div>
   <div id="stBody"></div>
 </aside>
 <aside class="spanel" id="modePanel" hidden aria-label="Modes">
@@ -15750,13 +15766,52 @@ function wearWhole(nl, how) {
 }
 document.getElementById('stReset').onclick = () => wearWhole(Object.assign({}, LOOK0), 'reset');
 // one saved favourite, kept with the rest of the look (so it syncs too). Pieces you no longer have fall back to classic.
-function myLook() { const x = (typeof AE !== 'undefined' && AE.getx && AE.getx('mylook')) || store.get('hexlex:myLook'); return x && typeof x === 'object' ? x : null; }
-function renderMine() { const m = myLook(), b = document.getElementById('stMine'); b.hidden = !m; if (m) b.title = 'Wear the look you saved'; }
-document.getElementById('stMine').onclick = () => { const m = myLook(); if (!m) return; const nl = {}; for (const k of LOOKKEYS) nl[k] = SBY[k][m[k]] && isOpenItem(SBY[k][m[k]]) ? m[k] : LOOK0[k]; wearWhole(nl, 'mine'); };
+// Saved looks: Save my look adds what you're wearing to a row of up to LOOKS_MAX (newest first). Tap one to wear it,
+// × to forget it. Each shows its palette and a name from its pieces, so they tell apart. (Players from before kept one
+// look under 'mylook'; it becomes the first of the row.)
+const LOOKS_MAX = 8;
+function myLooks() {
+  const ax = (k) => (typeof AE !== 'undefined' && AE.getx ? AE.getx(k) : null);
+  let a = ax('mylooks') || store.get('hexlex:myLooks');
+  if (!Array.isArray(a)) { const one = ax('mylook') || store.get('hexlex:myLook'); a = one && typeof one === 'object' ? [one] : []; }
+  return a.filter((m) => m && typeof m === 'object' && LOOKKEYS.every((k) => typeof m[k] === 'string')).slice(0, LOOKS_MAX);
+}
+function setMyLooks(a) { store.set('hexlex:myLooks', a); if (typeof AE !== 'undefined' && AE.setx) AE.setx('mylooks', a); }
+const sameLook = (a, b) => LOOKKEYS.every((k) => a[k] === b[k]);
+function lookName(m) {
+  const med = MEDIA_IDS.find((x) => MCATS.every((k) => m[k] === mid(x)));
+  if (med) return MEDIA[med].name;
+  const nm = (k) => (SBY[k][m[k]] || SBY[k][LOOK0[k]]).name;
+  return nm('palette') + ' · ' + nm('finish');
+}
+function renderMine() {
+  const box = document.getElementById('stLooks'), a = myLooks(); box.hidden = !a.length; if (!a.length) { box.innerHTML = ''; return; }
+  // two looks with the same palette and finish: each adds the first piece where it differs from the other
+  const names = a.map(lookName), shown = names.map((nm, i) => {
+    const twins = a.filter((o, j) => j !== i && names[j] === nm); if (!twins.length) return nm;
+    const k = ['tray', 'font', 'walls', 'counts', 'trail', 'party'].find((k) => twins.some((o) => o[k] !== a[i][k]));
+    return k && SBY[k][a[i][k]] ? nm + ' · ' + SBY[k][a[i][k]].name : nm;
+  });
+  box.innerHTML = a.map((m, i) => {
+    const c = ((SBY.palette[m.palette] || SBY.palette[LOOK0.palette]).c || []).filter((_, j) => j % 2 === 1).slice(0, 4), nm = shown[i];
+    return `<span class="stlk${sameLook(look, m) ? ' on' : ''}"><button type="button" class="stlkw" data-i="${i}" title="Wear this look"><span class="stlks">${c.map((x) => `<i style="background:${x}"></i>`).join('')}</span>${nm}</button><button type="button" class="stlkx" data-x="${i}" aria-label="Forget ${nm}" title="Forget this look">×</button></span>`;
+  }).join('');
+}
+document.getElementById('stLooks').onclick = (e) => {
+  const w = e.target.closest('[data-i]'), x = e.target.closest('[data-x]'), a = myLooks();
+  if (x) { const m = a.splice(+x.dataset.x, 1)[0]; setMyLooks(a); renderMine(); if (m) say(`Forgot ${lookName(m)}`); fire({ type: 'styleForget' }); return; }
+  if (!w) return;
+  const m = a[+w.dataset.i]; if (!m) return;
+  const nl = {}; for (const k of LOOKKEYS) nl[k] = SBY[k][m[k]] && isOpenItem(SBY[k][m[k]]) ? m[k] : LOOK0[k];
+  wearWhole(nl, 'mine'); renderMine();
+};
 document.getElementById('stSave').onclick = (e) => {
-  const m = Object.assign({}, look); store.set('hexlex:myLook', m); if (typeof AE !== 'undefined' && AE.setx) AE.setx('mylook', m);
-  renderMine(); const b = e.currentTarget; b.textContent = 'Saved ✓'; clearTimeout(b._t); b._t = setTimeout(() => (b.textContent = 'Save my look'), 1600);
-  fire({ type: 'styleSave' });
+  const m = Object.assign({}, look), a = myLooks(), had = a.findIndex((x) => sameLook(x, m)), full = had < 0 && a.length >= LOOKS_MAX;
+  if (had >= 0) a.splice(had, 1);
+  a.unshift(m); setMyLooks(a.slice(0, LOOKS_MAX)); renderMine();
+  const b = e.currentTarget; b.textContent = had >= 0 ? 'Already saved' : 'Saved ✓'; clearTimeout(b._t); b._t = setTimeout(() => (b.textContent = 'Save my look'), 1600);
+  if (full) say(`Saved. You keep ${LOOKS_MAX} looks, so the oldest one went`);
+  fire({ type: 'styleSave', n: Math.min(a.length, LOOKS_MAX), again: had >= 0 });
 };
 document.getElementById('stShuf').onchange = (e) => { lookShuffle = e.target.checked; saveLook(); fire({ type: 'style', k: '*', id: '*', how: lookShuffle ? 'shuffleOn' : 'shuffleOff' }); };
 // announce newly unlocked items (after the achievement toasts that earned them)
@@ -16646,6 +16701,7 @@ document.addEventListener('keydown', (ev) => { if (ev.metaKey || ev.ctrlKey || e
 const NS = 'http://www.w3.org/2000/svg';
 const mk = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
 let trailG, hintG, tileEls = [];
+let pencil = false, pdrag = null, notesG = null;   // pencil notes (see below the pointer input)
 function fitFrame() {
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (const [x, y] of CEN) { x0 = Math.min(x0, x - S); x1 = Math.max(x1, x + S); y0 = Math.min(y0, y - S); y1 = Math.max(y1, y + S); }
@@ -16712,8 +16768,8 @@ function drawBoardNow() {
   openSet = remainingEdges();
   svg.innerHTML = ''; tileEls = [];
   const under = mk('g', { class: 'munder' }), gone = mk('g', {}), tiles = mk('g', {}), halos = mk('g', {}), walls = mk('g', {});
-  trailG = mk('g', {}); hintG = mk('g', {});
-  svg.append(under, gone, tiles, hintG, halos, walls, trailG);
+  trailG = mk('g', {}); hintG = mk('g', {}); notesG = mk('g', { class: 'notes' });
+  svg.append(under, gone, tiles, notesG, hintG, halos, walls, trailG);
   const H = medH(), TM = pm('tray'), FM = pm('finish'), WM = pm('walls');
   if (TM && TM.tray.under) TM.tray.under(under, H, { cells: CEN.map(([x, y], i) => ({ i, x, y, live: rem[i] > 0 })) });
   CELLS.forEach((c, i) => {
@@ -16736,7 +16792,7 @@ function drawBoardNow() {
   for (const ch of WM ? chainWalls(msegs) : []) { const g = mk('g', { class: 'mwall' + (ch.isNew ? ' new' : '') }); WM.walls.wall(g, ch.pts, H); walls.append(g); }
   shownWalls = now; svg.classList.toggle('out', !!(pz && pz.out && !solved));
   if (solved) drawArt();
-  renderSel(); renderHint();
+  drawNotes(); renderSel(); renderHint();
 }
 function drawArt() {
   const hues = ['#ffd75e', '#7be0b0', '#ff8a78', '#8fc3ff', '#d6a8ff'];
@@ -16801,6 +16857,7 @@ function renderWin() {
   const ea = solved && pz ? pz.earned.map((id) => AE.name(id)).filter(Boolean) : [];
   $('winAch').hidden = !ea.length; $('winAch').textContent = ea.length ? `${ea.length} achievement${ea.length > 1 ? "s" : ""} this puzzle: ${ea.join(" · ")}` : '';
   $('hintBtn').disabled = solved; $('hintBtn').classList.toggle('nohint', ruleOn('nohint'));
+  $('pencilBtn').disabled = solved; if (solved && pencil) setPencil(false);
 }
 
 /* ---------- word checking ---------- */
@@ -16857,6 +16914,7 @@ svg.addEventListener('pointerdown', (ev) => {
   if (solved) { if (tileAt(ev, S) >= 0 || ghostAt(ev)) fire({ type: 'after' }); return; }
   if (wallAt(ev)) fire({ type: 'knock' });
   const i = tileAt(ev, S); if (i < 0) { if (ghostAt(ev)) fire({ type: 'ghost' }); return; }
+  if (pencil) { ev.preventDefault(); svg.setPointerCapture(ev.pointerId); pdrag = { start: i, last: i, mode: null, moved: false }; return; }
   fire({ type: 'press', i });
   ev.preventDefault(); svg.setPointerCapture(ev.pointerId);
   down = true; moved = false; typed = ''; bumpAt = -1;
@@ -16870,6 +16928,7 @@ svg.addEventListener('pointerdown', (ev) => {
   via = 'tap'; sBack = 0; sMax = sel.length; renderSel();
 });
 svg.addEventListener('pointermove', (ev) => {
+  if (pdrag) { pencilMove(ev); return; }
   if (!down) return;
   const i = tileAt(ev, S * 0.72); if (i < 0) return;
   const last = sel[sel.length - 1];
@@ -16880,6 +16939,7 @@ svg.addEventListener('pointermove', (ev) => {
   if (open(last, i)) { sel.push(i); sMax = Math.max(sMax, sel.length); moved = true; via = 'drag'; renderSel(); if (sel.length >= 12 && !snaked) { snaked = true; fire({ type: 'snake' }); } }
 });
 const up = () => {
+  if (pdrag) { pencilUp(); return; }
   if (!down) return; down = false;
   if (moved) fire({ type: 'stroke', back: sBack, max: sMax, len: sel.length });
   if (moved && sel.length > 1) submit();
@@ -16893,7 +16953,58 @@ const up = () => {
   }
 };
 svg.addEventListener('pointerup', up); svg.addEventListener('contextmenu', () => fire({ type: 'context' }));
-document.addEventListener('contextmenu', (ev) => { if (!svg.contains(ev.target)) fire({ type: 'context', page: true }); }); svg.addEventListener('pointercancel', () => { down = false; });
+document.addEventListener('contextmenu', (ev) => { if (!svg.contains(ev.target)) fire({ type: 'context', page: true }); }); svg.addEventListener('pointercancel', () => { down = false; if (pdrag) pencilUp(); });
+
+/* ---------- pencil notes ----------
+   The pencil button lets a player mark the board up to think with: drag between touching tiles to draw a line (a
+   connection you're sure of), tap a tile to ring it. Going over a mark again rubs it out, and Clear rubs out all of
+   them while the pencil is in hand. Notes keep with the puzzle (pz.notes), turn with the board, never cross a wall,
+   and fade away with their tiles. They are only ever drawn, never checked. */
+const noteKey = (a, b) => (a < b ? a + '-' + b : b + '-' + a);
+function notesOf() { if (!pz.notes || !Array.isArray(pz.notes.l)) pz.notes = { l: [], t: [] }; return pz.notes; }
+const noteCount = () => (pz && pz.notes ? pz.notes.l.length + pz.notes.t.length : 0);
+function drawNotes() {
+  if (!notesG) return; notesG.replaceChildren();
+  if (!pz || !pz.notes || solved) return;
+  const { l, t } = pz.notes, put = (d) => notesG.append(mk('path', { d, class: 'note halo' }), mk('path', { d, class: 'note' }));
+  for (const k of l) {
+    const [a, b] = k.split('-').map(Number); if (!(rem[a] > 0 && rem[b] > 0)) continue;
+    const [ax, ay] = CEN[a], [bx, by] = CEN[b], L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, r = S * 0.4;
+    const x1 = ax + ux * r, y1 = ay + uy * r, x2 = bx - ux * r, y2 = by - uy * r, w = ((a * 7 + b * 13) % 5 - 2) * 0.9;   // a slight hand-drawn bow
+    put(`M${x1.toFixed(1)} ${y1.toFixed(1)}Q${((x1 + x2) / 2 - uy * w).toFixed(1)} ${((y1 + y2) / 2 + ux * w).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`);
+  }
+  for (const i of t) {
+    if (!(rem[i] > 0)) continue;
+    const [x, y] = CEN[i], r = S * 0.74, a0 = (i * 0.9) % 6.28, pts = [];
+    for (let k = 0; k <= 26; k++) { const a = a0 + k / 24 * 6.6, rr = r * (1 + 0.03 * Math.sin(k * 1.7 + i)); pts.push((x + rr * Math.cos(a)).toFixed(1) + ' ' + (y + rr * Math.sin(a)).toFixed(1)); }   // one loop, just overlapping where it starts
+    put('M' + pts.join('L'));
+  }
+}
+function setPencil(on) {
+  pencil = on; pdrag = null; $('pencilBtn').setAttribute('aria-pressed', String(on)); svg.classList.toggle('pencil', on);
+  $('clearBtn').textContent = on ? 'Erase notes' : 'Clear';
+  if (on) { sel = []; typed = ''; renderSel(); say('Pencil: drag between tiles to draw a line, tap a tile to ring it. Go over a mark again to rub it out'); }
+  else if (P && !sel.length) say(solved ? 'Puzzle solved' : idleText());
+}
+function pencilMove(ev) {
+  const j = tileAt(ev, S * 0.72), d = pdrag; if (j < 0 || j === d.last) return;
+  d.tried = true;                                            // a drag, even a blocked one, never rings the tile it started on
+  if (EID[d.last][j] < 0) return;                            // a fast drag skipped a tile: wait for a neighbour
+  if (!open(d.last, j)) { say('Notes can’t cross walls either', 'bad'); return; }
+  const n = notesOf(), k = noteKey(d.last, j), has = n.l.includes(k);
+  if (!d.mode) d.mode = has ? 'erase' : 'draw';
+  if (d.mode === 'draw' && !has) n.l.push(k);
+  if (d.mode === 'erase' && has) n.l.splice(n.l.indexOf(k), 1);
+  d.last = j; d.moved = true; drawNotes();
+}
+function pencilUp() {
+  const d = pdrag; pdrag = null; if (!d || !pz) return;
+  const n = notesOf();
+  if (!d.moved && d.tried) return;
+  if (!d.moved) { const k = n.t.indexOf(d.start); if (k >= 0) n.t.splice(k, 1); else n.t.push(d.start); d.mode = k >= 0 ? 'erase' : 'ring'; drawNotes(); }
+  save(); fire({ type: 'note', mode: d.mode, n: noteCount() });
+}
+$('pencilBtn').onclick = () => { if (!P || solved) return; setPencil(!pencil); fire({ type: 'pencil', on: pencil }); };
 
 /* ---------- typing ---------- */
 function pathFor(word, prefix, thru) {
@@ -16943,7 +17054,9 @@ $('copyLink').onclick = copyShare;
 // toasts sit just under the header: clear of claude.ai's sign-in banner (bottom) and of the header buttons
 function placeToasts() { const h = document.querySelector('header'); if (h) document.documentElement.style.setProperty('--toastTop', Math.max(8, Math.round(h.getBoundingClientRect().bottom) + 8) + 'px'); }
 placeToasts(); addEventListener('resize', placeToasts); addEventListener('scroll', placeToasts, { passive: true });
-$('clearBtn').onclick = () => { fire({ type: 'clear', n: sel.length }); sel = []; typed = ''; renderSel(); say('Drag, tap or type across touching tiles'); };
+$('clearBtn').onclick = () => {
+  if (pencil) { const n = noteCount(); if (pz) pz.notes = { l: [], t: [] }; drawNotes(); save(); say(n ? 'Notes rubbed out' : 'No notes to rub out'); fire({ type: 'noteClear', n }); return; }
+  fire({ type: 'clear', n: sel.length }); sel = []; typed = ''; renderSel(); say('Drag, tap or type across touching tiles'); };
 $('submitBtn').onclick = () => { fire({ type: 'enter', n: sel.length }); submit(); };
 $('newBtn').onclick = newPuzzle; $('nextBtn').onclick = newPuzzle;
 document.querySelector('#win h3').addEventListener('click', () => { if (solved) celebrate('replay'); });
@@ -16957,6 +17070,14 @@ document.querySelector('details.how').addEventListener('toggle', (e) => fire({ t
 $('bonusBox').addEventListener('toggle', (e) => fire({ type: 'bonusbox', open: e.target.open }));
 $('code').addEventListener('click', () => fire({ type: 'code' }));
 document.addEventListener('pointerdown', () => { idleSec = 0; admireSec = 0; }, true);
+// Achievement pop-ups: full cards (the default), small name-only pills, or off. Set in the Achievements panel, per device.
+const popMode = () => (['small', 'off'].includes(store.get('hexlex:popups')) ? store.get('hexlex:popups') : 'full');
+function renderPopSet() { for (const b of document.querySelectorAll('#popSet [data-pop]')) b.setAttribute('aria-pressed', String(b.dataset.pop === popMode())); }
+document.getElementById('popSet').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pop]'); if (!b || b.dataset.pop === popMode()) return;
+  store.set('hexlex:popups', b.dataset.pop); renderPopSet(); fire({ type: 'popups', mode: b.dataset.pop });
+});
+renderPopSet();
 // The attestation of rootness (root asked for a secret way to have Garden Path the day it came out): say "I am root",
 // typed anywhere or entered in the progress-code box in Achievements (for phones), and all eight Garden Path pieces
 // are yours. Any spacing or capitals; saying it again only offers to put it on.
@@ -17969,6 +18090,10 @@ const AE = (() => {
   solve('sp', 'rapid3', 'Rapid Succession', 'Solve three puzzles within ten minutes', () => { const t = A.x.solveTs || []; return t.length >= 3 && t.at(-1) - t.at(-3) <= 600e3; });
   word('bd', 'countup', 'Counting Up', 'Trace a word whose tile numbers count 1, 2, 3, 4 (or back down)', (e) => { if (!e.path || e.path.length < 4) return false; const r = remOf(), b = e.path.map((c) => r[c] + (e.tgt ? 1 : 0)); return b.every((x, i) => !i || x === b[i - 1] + 1) || b.every((x, i) => !i || x === b[i - 1] - 1); });
   on('cu', 'iddqd', 'God Mode', 'Type IDDQD', 'secret', 'keys', () => sx.keys.endsWith('iddqd'));
+  on('cu', 'indoorvoice', 'Indoor Voice', 'Make achievement pop-ups small', 'secret', 'popups', (e) => e.mode === 'small');
+  on('cu', 'dnd', 'Do Not Disturb', 'Turn achievement pop-ups off (so this one arrived quietly)', 'secret', 'popups', (e) => e.mode === 'off');
+  on('cu', 'pencilpusher', 'Pencil Pusher', 'Draw a note on the board', 'secret', 'note', (e) => e.mode === 'draw' || e.mode === 'ring');
+  on('cu', 'eraserhead', 'Eraser Head', 'Rub out ten or more notes at once', 'secret', 'noteClear', (e) => e.n >= 10);
   on('cu', 'rootness', 'Attestation of Rootness', 'Say the secret words, and Garden Path is yours', 'secret', 'attest', () => 'I am root.');
   on('cu', 'rosebud', 'Rosebud', 'Type ROSEBUD', 'secret', 'keys', () => sx.keys.endsWith('rosebud'));
   on('cu', 'motherlode', 'Motherlode', 'Type MOTHERLODE', 'secret', 'keys', () => sx.keys.endsWith('motherlode'));
@@ -18165,6 +18290,7 @@ const AE = (() => {
   on('st', 'againagain', 'Again! Again!', 'Replay the celebration ten times on one board', 'secret', 'party', () => (pz.replays || 0) >= 10);
   on('st', 'stocking', 'Stocking Filler', 'Pull a capsule on Christmas Day', 'secret', 'pull', () => isDay(12, 25));
   on('st', 'lookbook', 'Look Book', 'Save your look', 'secret', 'styleSave', () => true);
+  on('st', 'capsulewardrobe', 'Capsule Wardrobe', `Keep ${typeof LOOKS_MAX !== 'undefined' ? LOOKS_MAX : 8} saved looks`, 'secret', 'styleSave', (e) => e.n >= (typeof LOOKS_MAX !== 'undefined' ? LOOKS_MAX : 8));
   on('md', 'ruleslawyer', 'Rules Lawyer', 'Flip the same rule ten times in one visit to Modes', 'secret', 'mode', (e) => e.kind === 'rule' && (sx.rf || {})[e.id] >= 10, { geo: false });
   word('md', 'bleakhouse', 'Bleak House', 'Find a HOUSE or a HOME under the Blindfold rule', (e) => ruleOn('blind') && inS(e.w, W('house home hovel')), 'secret', { geo: false });
   on('md', 'crimepun', 'Crime and Punishment', 'Find a CRIME or a THIEF, then take a strike in the same Three Strikes puzzle', 'secret', 'strike', () => ['crime', 'theft', 'thief', 'robber', 'burglar'].some(hasL), { geo: false });
@@ -18345,9 +18471,13 @@ const AE = (() => {
   let showing = false;
   function pump() {
     if (showing || !queue.length) return;
+    // Pop-ups (set in this panel): full cards, small name-only pills, or none (the button's count still goes up)
+    const pm = typeof popMode === 'function' ? popMode() : 'full', small = pm === 'small';
+    if (pm === 'off') { queue.length = 0; return; }
+    tbox.classList.toggle('sm', small);
     showing = true;
-    if (queue.length > 15 && !queue[0].custom) { /* a burst: one summary card instead of a two-minute queue */
-      const all = queue.splice(0).filter((q) => !q.custom), el = document.createElement('div'); el.className = 'toast'; el.style.setProperty('--c', '#e0a32c');
+    if (queue.length > (small ? 3 : 15) && !queue[0].custom) { /* a burst: one summary card instead of a two-minute queue */
+      const all = queue.splice(0).filter((q) => !q.custom), el = document.createElement('div'); el.className = 'toast' + (small ? ' sm' : ''); el.style.setProperty('--c', '#e0a32c');
       el.append(badge({ name: 'All' }, true));
       const tx = document.createElement('div'); tx.className = 'tt';
       const k = document.createElement('div'); k.className = 'tk'; k.textContent = 'Achievements unlocked';
@@ -18355,11 +18485,12 @@ const AE = (() => {
       const ds = document.createElement('div'); ds.className = 'td'; ds.textContent = all.slice(0, 14).map((q) => q.d.name).join(' · ') + (all.length > 14 ? ` · and ${all.length - 14} more in the trophy case` : '');
       tx.append(k, n, ds); el.append(tx); tbox.append(el);
       requestAnimationFrame(() => el.classList.add('in'));
-      setTimeout(() => { el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.remove(); showing = false; pump(); }, 350); }, 6500);
+      let gone = false; const out = () => { if (gone) return; gone = true; el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.remove(); showing = false; pump(); }, 350); };
+      const tm = setTimeout(out, small ? 2600 : 6500); el.addEventListener('click', () => { clearTimeout(tm); out(); });
       return;
     }
     if (queue[0].custom) {
-      const { title, text, onClick } = queue.shift().custom, el = document.createElement('div'); el.className = 'toast'; el.style.setProperty('--c', '#c4568a');
+      const { title, text, onClick } = queue.shift().custom, el = document.createElement('div'); el.className = 'toast' + (small ? ' sm' : ''); el.style.setProperty('--c', '#c4568a');
       el.append(badge({ name: 'S' }, true));
       const tx = document.createElement('div'); tx.className = 'tt';
       const k = document.createElement('div'); k.className = 'tk'; k.textContent = 'Style';
@@ -18367,12 +18498,12 @@ const AE = (() => {
       const ds = document.createElement('div'); ds.className = 'td'; ds.textContent = text;
       tx.append(k, n, ds); el.append(tx); tbox.append(el); requestAnimationFrame(() => el.classList.add('in'));
       let gone = false; const out = () => { if (gone) return; gone = true; el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.remove(); showing = false; pump(); }, 350); };
-      const tm = setTimeout(out, 6500); el.addEventListener('click', () => { clearTimeout(tm); out(); if (onClick) onClick(); });
+      const tm = setTimeout(out, small ? 3000 : 6500); el.addEventListener('click', () => { clearTimeout(tm); out(); if (onClick) onClick(); });
       return;
     }
     const { d, note, reveals } = queue.shift();
     const sec = SECS.find((s) => s[0] === d.sec);
-    const el = document.createElement('div'); el.className = 'toast'; el.style.setProperty('--c', sec[2]);
+    const el = document.createElement('div'); el.className = 'toast' + (small ? ' sm' : ''); el.style.setProperty('--c', sec[2]);
     el.append(badge(d, true));
     const tx = document.createElement('div'); tx.className = 'tt';
     const k = document.createElement('div'); k.className = 'tk'; const tk = tokOf(d); k.textContent = (d.vis === 'secret' ? 'Secret achievement' : 'Achievement unlocked') + ` · +${tk} token${tk === 1 ? '' : 's'}` + (queue.length ? ` · ${queue.length} more` : '');
@@ -18383,7 +18514,7 @@ const AE = (() => {
     if (nx) { const r = document.createElement('div'); r.className = 'tr'; r.textContent = `New goal: ${nx.name} · ${nx.desc}`; tx.append(r); }
     el.append(tx); tbox.append(el); 
     requestAnimationFrame(() => el.classList.add('in'));
-    const ms = queue.length > 6 ? 1500 : queue.length > 2 ? 2600 : (nx ? 5200 : 4200) - (queue.length ? 1000 : 0);
+    const ms = small ? (queue.length ? 1500 : 2200) : queue.length > 6 ? 1500 : queue.length > 2 ? 2600 : (nx ? 5200 : 4200) - (queue.length ? 1000 : 0);
     let gone = false; const out = () => { if (gone) return; gone = true; el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { el.remove(); showing = false; pump(); }, 350); };
     const tm = setTimeout(out, ms);
     el.addEventListener('click', () => { clearTimeout(tm); out(); ev({ type: 'toastClick' }); });
