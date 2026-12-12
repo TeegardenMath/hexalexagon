@@ -16957,11 +16957,25 @@ document.querySelector('details.how').addEventListener('toggle', (e) => fire({ t
 $('bonusBox').addEventListener('toggle', (e) => fire({ type: 'bonusbox', open: e.target.open }));
 $('code').addEventListener('click', () => fire({ type: 'code' }));
 document.addEventListener('pointerdown', () => { idleSec = 0; admireSec = 0; }, true);
+// The attestation of rootness (root asked for a secret way to have Garden Path the day it came out): say "I am root",
+// typed anywhere or entered in the progress-code box in Achievements (for phones), and all eight Garden Path pieces
+// are yours. Any spacing or capitals; saying it again only offers to put it on.
+function attestRoot(how) {
+  if (!MEDIA.garden || typeof AE === 'undefined' || !AE.owns) return false;
+  const need = MCATS.map((k) => k + ':' + mid('garden')).filter((key) => !AE.owns(key));
+  fire({ type: 'attest', how });
+  if (need.length) { fire({ type: 'grant', keys: need, attest: true }); checkStyleUnlocks(); }
+  else AE.notify('Rootness confirmed', 'Garden Path is already yours. Tap to wear it.', () => { openStyle(); setLook('medium', 'garden', 'notify'); });
+  return true;
+}
+const saysRoot = (t) => String(t || '').toLowerCase().replace(/[^a-z]/g, '') === 'iamroot';
+let rootKeys = '';
 document.addEventListener('keydown', (ev) => {
   idleSec = 0; admireSec = 0;
   if ((ev.metaKey || ev.ctrlKey) && /^z$/i.test(ev.key) && !(ev.target.closest && ev.target.closest('input,textarea'))) fire({ type: 'undo' });
   if (ev.metaKey || ev.ctrlKey || ev.altKey || (ev.target.closest && ev.target.closest('input,textarea'))) return;
   AE.keys(ev.key);
+  if (/^[a-zA-Z]$/.test(ev.key)) { rootKeys = (rootKeys + ev.key.toLowerCase()).slice(-7); if (rootKeys === 'iamroot') { rootKeys = ''; attestRoot('keys'); } }
   if (/^[a-zA-Z]$/.test(ev.key) && ev.getModifierState && ev.getModifierState('CapsLock')) fire({ type: 'caps' });
 }, true);
 setInterval(() => {
@@ -17955,6 +17969,7 @@ const AE = (() => {
   solve('sp', 'rapid3', 'Rapid Succession', 'Solve three puzzles within ten minutes', () => { const t = A.x.solveTs || []; return t.length >= 3 && t.at(-1) - t.at(-3) <= 600e3; });
   word('bd', 'countup', 'Counting Up', 'Trace a word whose tile numbers count 1, 2, 3, 4 (or back down)', (e) => { if (!e.path || e.path.length < 4) return false; const r = remOf(), b = e.path.map((c) => r[c] + (e.tgt ? 1 : 0)); return b.every((x, i) => !i || x === b[i - 1] + 1) || b.every((x, i) => !i || x === b[i - 1] - 1); });
   on('cu', 'iddqd', 'God Mode', 'Type IDDQD', 'secret', 'keys', () => sx.keys.endsWith('iddqd'));
+  on('cu', 'rootness', 'Attestation of Rootness', 'Say the secret words, and Garden Path is yours', 'secret', 'attest', () => 'I am root.');
   on('cu', 'rosebud', 'Rosebud', 'Type ROSEBUD', 'secret', 'keys', () => sx.keys.endsWith('rosebud'));
   on('cu', 'motherlode', 'Motherlode', 'Type MOTHERLODE', 'secret', 'keys', () => sx.keys.endsWith('motherlode'));
   on('cu', 'helpme', 'Help!', 'Type HELP', 'secret', 'keys', () => sx.keys.endsWith('help'));
@@ -18570,6 +18585,7 @@ const AE = (() => {
   document.getElementById('xPasteBtn').addEventListener('click', () => { const p = document.getElementById('xPaste'); p.hidden = !p.hidden; if (!p.hidden) { document.getElementById('xText').value = ''; document.getElementById('xText').focus(); } });
   document.getElementById('xMerge').addEventListener('click', async () => {
     const t = document.getElementById('xText'); let data;
+    if (typeof saysRoot === 'function' && saysRoot(t.value) && attestRoot('box')) { t.value = ''; document.getElementById('xPaste').hidden = true; xMsg('Attested. Welcome home, root.'); return; }
     try { data = await unpackA(t.value); if (!data || typeof data !== 'object' || typeof data.un !== 'object') throw 0; } catch (e) { xMsg('That doesn’t look like a Hexalexagon progress code.', true); return; }
     const before = nUn(); A = merge(A, data); persist(); renderBadge(); render(); try { syncLook(); checkStyleUnlocks(); } catch (e) {}
     t.value = ''; document.getElementById('xPaste').hidden = true;
