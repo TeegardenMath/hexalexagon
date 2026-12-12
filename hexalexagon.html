@@ -15773,7 +15773,12 @@ const LOOKS_MAX = 8;
 function myLooks() {
   const ax = (k) => (typeof AE !== 'undefined' && AE.getx ? AE.getx(k) : null);
   let a = ax('mylooks') || store.get('hexlex:myLooks');
-  if (!Array.isArray(a)) { const one = ax('mylook') || store.get('hexlex:myLook'); a = one && typeof one === 'object' ? [one] : []; }
+  if (!Array.isArray(a)) {
+    // a look saved before there was a row: on this device, or (from another device) in the synced extras. Write it into
+    // the row so it syncs everywhere from now on.
+    const one = ax('mylook') || store.get('hexlex:myLook'); a = one && typeof one === 'object' ? [Object.assign({}, LOOK0, one)] : [];
+    if (a.length && typeof AE !== 'undefined' && AE.setx) setMyLooks(a);
+  }
   return a.filter((m) => m && typeof m === 'object' && LOOKKEYS.every((k) => typeof m[k] === 'string')).slice(0, LOOKS_MAX);
 }
 function setMyLooks(a) { store.set('hexlex:myLooks', a); if (typeof AE !== 'undefined' && AE.setx) AE.setx('mylooks', a); }
@@ -18457,7 +18462,7 @@ const AE = (() => {
       if (!any && pass > 0) break;
     }
     if (e.type === 'solve') { if (got.length || (pz && pz.earned && pz.earned.length)) A.c.dry = 0; else add('dry'); X('lastHints', hints); }
-    if (e.type === 'load') { X('lastDay', day()); X('lastT', Date.now()); X('tz', now().getTimezoneOffset()); }
+    if (e.type === 'load') { const t0 = A.x.t; X('lastDay', day()); X('lastT', Date.now()); X('tz', now().getTimezoneOffset()); A.x.t = t0; }   // opening the game isn't a change of settings: a device with stale extras mustn't win the sync merge just by loading
     const firstCol = (d) => d.id.startsWith('col:') && d.id.endsWith(':0') && COLS.filter(([k]) => U(`col:${k}:0`)).length === 1;
     for (const [d, note] of got) queue.push({ d, note, reveals: D.filter((x) => x.after === d.id || (x.after === 'col:any' && firstCol(d))) });
     if (got.length || !QUIET.has(e.type)) persist();
@@ -18660,7 +18665,9 @@ const AE = (() => {
       for (const [k, v] of Object.entries(src.c || {})) m.c[k] = Math.max(m.c[k] || 0, v);
       for (const [k, v] of Object.entries(src.s || {})) { const s = m.s[k] || (m.s[k] = []); const seen = new Set(s); for (const x of v) if (!seen.has(x)) { s.push(x); seen.add(x); } }
       for (const [k, v] of Object.entries(src.wm || {})) m.wm[k] = Math.max(m.wm[k] || 0, v);
-      if (src.x && (src.x.t || 0) >= (m.x.t || 0)) m.x = Object.assign({}, src.x);
+      // extras (look, saved looks, …) merge key by key: the newer side wins where both have a key, and a key only one
+      // side has is always kept (it used to be the whole object, so a device that had never saved a look could wipe one)
+      if (src.x) { const newer = (src.x.t || 0) >= (m.x.t || 0); for (const [k, v] of Object.entries(src.x)) if (k !== 't' && (newer || !(k in m.x))) m.x[k] = v; if (newer) m.x.t = src.x.t || 0; }
       if (src.first && (!m.first || src.first < m.first)) m.first = src.first;
       m.seenN = Math.max(m.seenN, src.seenN || 0);
     }
