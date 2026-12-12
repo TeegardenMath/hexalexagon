@@ -266,6 +266,7 @@ body.specimen .speclabel{display:block}body.specimen #board{pointer-events:none}
 @media(max-aspect-ratio:21/20){.gsp-ui{grid-template-columns:1fr;grid-template-rows:auto 1fr auto}.gsp-side{grid-column:1;grid-row:3;align-self:end;padding:0 16px max(14px,env(safe-area-inset-bottom))}.gsplash .gsp-skip{position:relative;left:auto;bottom:auto;grid-column:1;grid-row:2;align-self:end;justify-self:start;margin:0 0 10px 18px;transform:rotate(-4deg);animation:none}.gsp-pv{width:78px;height:78px}.gsp-pv .pv{width:74px;height:58px}.gsp-card{padding:16px 14px}.gsp-grid{width:100%;max-width:330px;margin:0 auto;gap:7px}}
 @media(prefers-reduced-motion:reduce){.gsplash,.gsp-skip{animation:none}.gsp-card,.gsp-tile.pop{animation:gspFade .4s ease-out}}@keyframes gspFade{from{opacity:0}}
 body.gsp-open{overflow:hidden}
+#modeBtn.daily::after{content:'';position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#e0a32c;box-shadow:0 0 0 2px var(--bg)}
 .stylebtn{position:relative}.stylebtn.hastok::after{content:'';position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#c4568a;box-shadow:0 0 0 2px var(--bg)}
 .stbar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.stbar i{display:block;height:100%;background:#e0a32c;border-radius:99px}
 .stact{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
@@ -332,6 +333,7 @@ body.gsp-open{overflow:hidden}
         <p id="winText"></p>
         <p class="winach" id="winAch" hidden></p>
         <button class="primary" id="nextBtn">Next puzzle</button>
+        <button id="dailyBtn" hidden>Today’s daily</button>
       </div>
       <section class="panel">
         <div class="ph"><h2>Target words</h2><span class="tally" id="tally"></span></div>
@@ -16496,6 +16498,7 @@ const Splash = (() => {
     calm = matchMedia('(prefers-reduced-motion: reduce)').matches; still = false;   // reduced motion gets the calm roll, not a skip
     if (!root.hidden) { if (n) turn(n); return true; }
     root.hidden = false; document.body.classList.add('gsp-open'); live = true;
+    root.querySelector('#gspMsg').textContent = '';   // a "not enough tokens" from an earlier visit is stale: the balance has moved on since
     if (!seq || seq.done) { clearPull(); camK = 0; }
     renderSide(); resize(); bandS = { ...band };
     // paint the still layers at the resolution the close-up needs (repainted only if the screen changes a lot)
@@ -16511,6 +16514,7 @@ const Splash = (() => {
   function close() {
     if (!root || root.hidden) return;
     if (seq && !seq.done) skip();
+    root.querySelector('#gspMsg').textContent = '';
     root.hidden = true; document.body.classList.remove('gsp-open'); live = false; cancelAnimationFrame(raf); removeEventListener('resize', resize);
     seq = null; orbs = []; bursts = []; conf = []; inks = []; cardI = -1;
     renderStyle();
@@ -16649,13 +16653,27 @@ mdPanel.addEventListener('click', (e) => {
   else if (b.id === 'brkCancel') { setBrk({}); renderModes(); }
   else if (b.id === 'brkYes') { const a = brkAsk; brkAsk = null; if (a === 'now' || !P || solved) startBreak(brkPick); else { setBrk({ pend: brkPick, seed: P.seed }); renderModes(); say(`Break set: it starts when you finish or leave this puzzle`); } }
 });
+// the daily puzzle, from Modes or the Solved card
+function playDaily() {
+  if (P && P.seed === todayCode()) return;
+  if (P) fire({ type: 'reroll', dt: Date.now() - loadedAt, fresh: !solved && !found.size && !bonusFound.length, solved, el: elapsed, left: P.targets.length - found.size, n: found.size, since: pz && pz.solvedAt ? Date.now() - pz.solvedAt : 1e9 }); $('loading').hidden = false; $('loading').textContent = 'Fetching today’s puzzle…'; request(todayCode(), 'main'); fire({ type: 'mode', kind: 'daily' }); renderModes();
+}
+// Today's daily, until it's solved: an amber dot on Modes, and a button on the Solved card
+const dailyWaiting = () => typeof AE !== 'undefined' && !!P && P.seed !== todayCode() && !((AE._A().s.daily || []).includes(dayStr()));
+function renderDailyNudge() {
+  const w = dailyWaiting(), m = document.getElementById('modeBtn');
+  m.classList.toggle('daily', w); m.setAttribute('aria-label', w ? 'Modes (today’s daily puzzle is waiting)' : 'Modes'); m.title = w ? 'Today’s daily puzzle is waiting' : '';
+  document.getElementById('dailyBtn').hidden = !w;
+}
+document.getElementById('dailyBtn').onclick = () => { playDaily(); fire({ type: 'dailyNudge' }); };
+setInterval(() => { if (P) renderDailyNudge(); }, 60e3);   // a new day brings a new daily
 function closeModes() { mdOpen = false; mdPanel.hidden = true; document.body.classList.remove('styling'); document.getElementById('modeBtn').focus(); }
 document.getElementById('modeBtn').onclick = () => (mdOpen ? closeModes() : openModes());
 document.getElementById('mdClose').onclick = closeModes;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mdOpen && !AE.isOpen()) closeModes(); });
 mdPanel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'mdDaily') { if (P && P.seed === todayCode()) return; if (P) fire({ type: 'reroll', dt: Date.now() - loadedAt, fresh: !solved && !found.size && !bonusFound.length, solved, el: elapsed, left: P.targets.length - found.size, n: found.size, since: pz && pz.solvedAt ? Date.now() - pz.solvedAt : 1e9 }); $('loading').hidden = false; $('loading').textContent = 'Fetching today’s puzzle…'; request(todayCode(), 'main'); fire({ type: 'mode', kind: 'daily' }); renderModes(); return; }
+  if (b.id === 'mdDaily') { playDaily(); return; }
   if (b.dataset.lay) {
     const l = LBY[b.dataset.lay];
     if (!modeOpen(l)) { say(`${l.name} board: yours at ${l.at} achievements`); fire({ type: 'modeLocked', id: l.id }); return; }
@@ -16863,6 +16881,7 @@ function renderWin() {
   $('winAch').hidden = !ea.length; $('winAch').textContent = ea.length ? `${ea.length} achievement${ea.length > 1 ? "s" : ""} this puzzle: ${ea.join(" · ")}` : '';
   $('hintBtn').disabled = solved; $('hintBtn').classList.toggle('nohint', ruleOn('nohint'));
   $('pencilBtn').disabled = solved; if (solved && pencil) setPencil(false);
+  renderDailyNudge();
 }
 
 /* ---------- word checking ---------- */
