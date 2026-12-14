@@ -134,11 +134,16 @@ body.specimen .speclabel{display:block}body.specimen #board{pointer-events:none}
 .mhead h2{font:700 32px/1.05 Fredoka,system-ui,sans-serif;margin:0}
 .mhead p{margin:4px 0 0;color:var(--mute);font-size:14px}
 .mhead button{margin-left:auto;flex:none}
+/* the Close button once the header has scrolled away: pinned to the box's top right corner */
+.mfloat{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(22px,calc(50vw - 450px + 10px));z-index:2;width:42px;height:42px;padding:0;border-radius:50%;font:600 24px/1 system-ui,sans-serif;display:grid;place-items:center;box-shadow:0 4px 16px rgba(0,0,0,.28)}
+.mfloat[hidden]{display:none}
 .mnote{font-size:14px;color:var(--mute);margin:10px 0 0;max-width:60ch}
 .asec{margin-top:24px;scroll-margin-top:62px}.atoc{position:sticky;top:calc(-1 * max(3vh,12px));z-index:2;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:14px -20px 0;padding:10px 20px;background:var(--bg);border-bottom:1px solid var(--line)}.atoc::-webkit-scrollbar{display:none}.atoc button{flex:none;display:flex;align-items:center;gap:6px;padding:6px 11px;min-height:0;border-radius:999px;font:500 13px Inter,system-ui,sans-serif;white-space:nowrap}.atoc button::before{content:'';width:8px;height:8px;border-radius:2px;background:var(--c)}.atoc button.all::before{display:none}.atoc button small{color:var(--mute);font-size:12px}.asec h3 button{all:unset;display:flex;align-items:center;gap:10px;cursor:pointer;border-radius:6px}.asec h3 button:focus-visible{outline:2px solid var(--c);outline-offset:3px}.asec h3 button::after{content:'';width:7px;height:7px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s;margin-left:2px}.asec.fold h3 button::after{transform:rotate(-45deg)}.asec.fold .agrid,.asec.fold .amore,.asec.fold .anote{display:none}.asec.fold{margin-top:14px}.asec.fold h3{margin:0}
 .asec h3{display:flex;align-items:center;gap:10px;font:600 21px Fredoka,system-ui,sans-serif;margin:0 0 10px}
 .asec h3::before{content:'';width:11px;height:11px;border-radius:3px;background:var(--c)}
 .asec h3 span{font:500 13px Inter,system-ui,sans-serif;color:var(--mute)}
+.apin{--c:#e0a32c}.apin .acard.hl{box-shadow:0 0 0 3px var(--c);outline:none}
+.modal.xfloat .atoc{padding-right:68px}
 .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
 .acard{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 .acard.got{border-color:color-mix(in srgb,var(--c) 45%,var(--line));background:color-mix(in srgb,var(--c) 9%,var(--panel))}
@@ -156,6 +161,8 @@ body.specimen .speclabel{display:block}body.specimen #board{pointer-events:none}
 .tier{font:500 12px Inter,system-ui,sans-serif;font-style:normal;color:var(--mute)}
 .alist{margin-top:6px;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;line-height:1.5;opacity:.85}
 .winach{margin:-4px 0 12px;font-size:14px}
+.winlink{all:unset;cursor:pointer;font:inherit;color:inherit;text-decoration:underline dotted 1.5px;text-underline-offset:3px;border-radius:4px}
+.winlink:hover{text-decoration-style:solid}.winlink:focus-visible{outline:2px solid var(--accent,#4b8fc7);outline-offset:2px}
 @media(max-width:820px){.game{grid-template-columns:minmax(0,1fr)}.tray{padding:8px;border-radius:18px}.wordbar{height:48px;font-size:22px}}
 /* style panel + looks */
 .tray{background:var(--trayimg,linear-gradient(transparent,transparent)),radial-gradient(120% 90% at 30% 20%,var(--tray2),var(--tray));background-size:var(--traysz,auto),auto}
@@ -369,6 +376,7 @@ body.gsp-open{overflow:hidden}
       <p class="xmsg" id="xMsg" aria-live="polite"></p>
     </div>
   </div>
+  <button type="button" id="achX" class="mfloat" aria-label="Close achievements" title="Close" hidden>×</button>
 </div>
 <aside class="spanel" id="stylePanel" hidden aria-label="Style">
   <div class="sphead"><div><h2>Style</h2><p id="stSum"></p></div><button type="button" id="stClose">Done</button></div>
@@ -757,7 +765,10 @@ let found = new Set(), order = [], bonusFound = [], hints = 0, hintWord = null, 
 let rem = new Array(NC).fill(0), sel = [], typed = '', shownWalls = new Set(), justFound = null, msgTimer = null;
 let pz = null, loadedAt = 0, via = 'tap', idleSec = 0, admireSec = 0, bumpAt = -1, pokes = 0, snaked = false, sBack = 0, sMax = 0;
 const fire = (e) => { const ids = AE.ev(e); if (ids.length && pz) { pz.earned.push(...ids); save(); } if (ids.length) setTimeout(() => { checkStyleUnlocks(); checkModeUnlocks(); }, 60); return ids; };
-const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { const s = JSON.stringify(v); try { localStorage.setItem(k, s); } catch (e) {
+  // storage full: make room by dropping the resume saves of other puzzles (only the current one is ever read back), then try once more
+  if (!/quota/i.test((e && e.name) || '')) return;
+  try { for (const x of Object.keys(localStorage)) if (x.startsWith('hexlex:v2:p:') && x !== k) localStorage.removeItem(x); localStorage.setItem(k, s); } catch (e2) {} } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
 
 /* ---------- dictionary + worker ---------- */
 // share link: the published artifact URL (the page itself runs in a sandboxed frame whose own URL isn't shareable)
@@ -3213,13 +3224,17 @@ defMedium((() => {
     font: {
       letter(g, t, H) {
         const e = t[KEY], L = t.letter || '?';
-        const attrs = { x: 0, y: VC + 0.6, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': BODONI, 'font-weight': 900, 'font-size': 32.5, 'font-variation-settings': "'opsz' 28", fill: BLACK, stroke: PAPER, 'stroke-width': 2.8, 'stroke-linejoin': 'round', 'paint-order': 'stroke' };
-        if (e) { mk('text', attrs, e.v).textContent = L; return; }
+        const attrs = { x: 0, y: VC + 0.6, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': BODONI, 'font-weight': 900, 'font-size': 32.5, style: "font-variation-settings:'opsz' 6", fill: BLACK, stroke: PAPER, 'stroke-width': 2.8, 'stroke-linejoin': 'round', 'paint-order': 'stroke' };
+        // Bodoni's hairlines vanish at small sizes (Safari draws them thinner still, so N and V read as slashes): the smallest
+        // optical size plus a thin ink outline gives the uprights body. The paper halo goes first, the inked letter over it.
+        const ink = Object.assign({}, attrs, { stroke: BLACK, 'stroke-width': 1, 'paint-order': 'normal' });
+        const glyph = (parent) => { mk('text', attrs, parent).textContent = L; mk('text', ink, parent).textContent = L; };
+        if (e) { glyph(e.v); return; }
         // on someone else's tile: bring the centre plate along, a paper roundel with its sky ruling
         const c = mk('g', { transform: `translate(${f1(t.x)} ${f1(t.y - 2)})`, color: BLACK, filter: `url(#${P}ink)` }, g);
         mk('circle', { cx: 0, cy: VC, r: 21.6, fill: PAPER, stroke: 'rgba(40,30,15,.28)', 'stroke-width': 0.6 }, c);
         mk('use', { href: `#${P}vig` }, c);
-        mk('text', attrs, c).textContent = L;
+        glyph(c);
       },
     },
 
@@ -5398,7 +5413,12 @@ defMedium((() => {
     counts: {
       count(g, t, H) {
         const own = !!g.querySelector('.' + P + 't'), rgb = own ? inkFor(t.fill) : FLOSS;
-        const e = placeImage(g, glyphImage('N', String(t.n), own, rgb), t.x, t.y); if (own) dimFor(e, t.x, t.y); else e.setAttribute('class', 'upright');   // a loose patch may turn upright; on our tile the crosses sit on the tile's own Aida grid, so they turn with it
+        const o = glyphImage('N', String(t.n), own, rgb);
+        if (own) { dimFor(placeImage(g, o, t.x, t.y), t.x, t.y); return; }   // on our tile the crosses sit on the tile's own Aida grid, so they turn with it
+        // a loose patch on someone else's tile: other letters fill the middle and hang below it (p, y, g), so the patch
+        // shrinks and sits low, where a count usually goes. It may turn upright.
+        const k = 0.6, cx = o.x0 + o.w / 2, cy = o.y0 + o.h / 2;
+        placeImage(el('g', { class: 'upright', transform: `translate(${f2(t.x)} ${f2(t.y + 33)}) scale(${k}) translate(${f2(-cx)} ${f2(-cy)})` }, g), o);
       },
     },
     walls: {
@@ -8877,7 +8897,7 @@ defMedium((() => {
     blurb: 'Sun-warmed terracotta stepping stones, moss in the joints, small lives in the cracks.',
     fonts: ['Cinzel:wght@700', 'Courier Prime:wght@700'],
     ramp: RAMP,
-    names: { palette: 'Clay and Slate', tray: 'Garden Bed', finish: 'Terracotta', font: 'Carved Capitals', counts: 'Copper Markers', walls: 'Five Mosses', trail: 'Snail Trail', party: 'Butterflies' },
+    names: { palette: 'Clay and Slate', tray: 'Garden Bed', finish: 'Terracotta', font: 'Carved Capitals', counts: 'Copper Markers', walls: 'Five Mosses', trail: 'Garden Snail', party: 'Butterflies' },
     build(H) {
       const t0 = performance.now();
       flyLoad();   // preload the butterfly and seed sprites (Reduce Motion draws all snapshots at once)
@@ -15822,19 +15842,23 @@ document.getElementById('stSave').onclick = (e) => {
 };
 document.getElementById('stShuf').onchange = (e) => { lookShuffle = e.target.checked; saveLook(); fire({ type: 'style', k: '*', id: '*', how: lookShuffle ? 'shuffleOn' : 'shuffleOff' }); };
 // announce newly unlocked items (after the achievement toasts that earned them)
+// one-time notices: the flag is kept in localStorage and in the achievement state, so a browser that
+// fails to keep one new key (Safari with a full storage quota) doesn't hear the same news on every visit
+const doneOnce = (k) => !!(store.get('hexlex:' + k) || (AE.getx && AE.getx(k)));
+const setOnce = (k) => { store.set('hexlex:' + k, 1); if (AE.setx) AE.setx(k, 1); };
 function checkStyleUnlocks() {
   if (typeof AE === 'undefined' || !AE.notify) return;
-  if (!store.get('hexlex:gachaMigrated')) {
+  if (!doneOnce('gachaMigrated')) {
     // players from before the machine keep every look they had unlocked
     const seen = store.get('hexlex:styleSeen') || [], keys = capsulePool().map(ikey).filter((k) => seen.includes(k));
-    store.set('hexlex:gachaMigrated', 1);
+    setOnce('gachaMigrated');
     if (keys.length) fire({ type: 'grant', keys });
     const b = bank();
-    store.set('hexlex:tokRepriced', 1);
-    if (achN() > 0) AE.notify('New: the capsule machine', `Every achievement earns tokens (secret and hard ones earn more). ${keys.length ? `You keep the ${keys.length} looks you had, and you` : 'You'} have ${b.bal} tokens to spend in the Style panel. Tap to visit.`, openStyle);
+    setOnce('tokRepriced');
+    if (achN() > 0 && !b.pulls) AE.notify('New: the capsule machine', `Every achievement earns tokens (secret and hard ones earn more). ${keys.length ? `You keep the ${keys.length} looks you had, and you` : 'You'} have ${b.bal} tokens to spend in the Style panel. Tap to visit.`, openStyle);
   }
-  if (!store.get('hexlex:tokRepriced')) {   // tokens went from 1 or 2 an achievement to 1–6 by difficulty: tell players what that gave them
-    store.set('hexlex:tokRepriced', 1);
+  if (!doneOnce('tokRepriced')) {   // tokens went from 1 or 2 an achievement to 1–6 by difficulty: tell players what that gave them
+    setOnce('tokRepriced');
     const b = bank(), extra = b.earned - (b.flat || b.earned);
     if (extra > 0) AE.notify('Hard achievements pay more now', `Harder achievements and later ladder rungs earn extra tokens. Your trophy case is worth ${extra} more, so you have ${b.bal} to spend. Tap to visit.`, openStyle);
   }
@@ -16877,8 +16901,12 @@ const fmt = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 function renderWin() {
   $('win').hidden = !solved;
   if (solved) $('winText').textContent = `${P.targets.length} words in ${fmt(elapsed)}, ${hints ? hints + ' hint' + (hints > 1 ? 's' : '') : 'no hints'}, ${bonusFound.length} bonus word${bonusFound.length === 1 ? '' : 's'}.`;
-  const ea = solved && pz ? pz.earned.map((id) => AE.name(id)).filter(Boolean) : [];
-  $('winAch').hidden = !ea.length; $('winAch').textContent = ea.length ? `${ea.length} achievement${ea.length > 1 ? "s" : ""} this puzzle: ${ea.join(" · ")}` : '';
+  const ea = solved && pz ? pz.earned.filter((id) => AE.name(id)) : [], wa = $('winAch');
+  wa.hidden = !ea.length; wa.textContent = '';
+  if (ea.length) {   // each name opens the panel on this puzzle's achievements, that one ringed
+    wa.append(`${ea.length} achievement${ea.length > 1 ? 's' : ''} this puzzle: `);
+    ea.forEach((id, i) => { if (i) wa.append(' · '); const b = document.createElement('button'); b.type = 'button'; b.className = 'winlink'; b.textContent = AE.name(id); b.onclick = () => AE.open({ ids: ea, focus: id }); wa.append(b); });
+  }
   $('hintBtn').disabled = solved; $('hintBtn').classList.toggle('nohint', ruleOn('nohint'));
   $('pencilBtn').disabled = solved; if (solved && pencil) setPencil(false);
   renderDailyNudge();
@@ -17932,14 +17960,17 @@ const AE = (() => {
   const nonDefault = () => LOOKKEYS.filter((k) => look[k] !== LOOK0[k]).length;
   const openItems = () => allItems().filter(isOpenItem).length;
   const nOf = (k) => STYLE.find((g) => g.k === k).items.length;
+  // how many of a kind the player can wear now, shown beside "solve in every …" progress so they can tell
+  // whether they still need to try some on or still need to collect some
+  const ownOf = (k) => ({ own: () => STYLE.find((g) => g.k === k).items.filter(isOpenItem).length });
   const lookName = (o) => Object.entries(o).map(([k, v]) => SBY[k][v].name + ' ' + STYLE.find((g) => g.k === k).label.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1');
   on('st', 'stpanel', 'Fitting Room', 'Open the style panel', 'open', 'stylePanel', () => true);
   on('st', 'makeover', 'Makeover', 'Change your look', 'open', 'style', (e) => !/^shuffle/.test(e.how));
   lad('stitems', [[10, 'New Threads'], [25, 'Well Dressed'], [50, 'Clotheshorse'], [allItems().length, 'Fully Kitted Out']], ([n, nm], x) => goal('st', 'stitems' + n, nm, n === allItems().length ? 'Unlock every style, secret ones included' : `Unlock ${n} styles`, openItems, n, 'open', x));
-  lad('stpal', [[3, 'Colour Wheel'], [8, 'Kaleidoscope'], [nOf('palette'), 'Every Colour Under the Sun']], ([n, nm], x) => goal('st', 'stpal' + n, nm, `Solve puzzles in ${n === nOf('palette') ? 'every' : n + ' different'} tile palette${n === nOf('palette') ? '' : 's'}`, () => size('st:palette'), n, 'open', x));
-  lad('stfont', [[3, 'Typecast'], [nOf('font'), 'Font of Knowledge']], ([n, nm], x) => goal('st', 'stfont' + n, nm, n === 3 ? 'Solve puzzles in three different letter styles' : 'Solve a puzzle in every letter style', () => size('st:font'), n, 'open', x));
-  lad('sttray', [[4, 'Change of Scenery'], [nOf('tray'), 'Globetrotter']], ([n, nm], x) => goal('st', 'sttray' + n, nm, n === 4 ? 'Solve puzzles on four different trays' : 'Solve a puzzle on every tray', () => size('st:tray'), n, 'open', x));
-  lad('stwall', [[4, 'Home Improvement'], [nOf('walls'), 'Master Builder']], ([n, nm], x) => goal('st', 'stwall' + n, nm, n === 4 ? 'Solve puzzles behind four kinds of wall' : 'Solve a puzzle behind every kind of wall', () => size('st:walls'), n, 'open', x));
+  lad('stpal', [[3, 'Colour Wheel'], [8, 'Kaleidoscope'], [nOf('palette'), 'Every Colour Under the Sun']], ([n, nm], x) => goal('st', 'stpal' + n, nm, `Solve puzzles in ${n === nOf('palette') ? 'every' : n + ' different'} tile palette${n === nOf('palette') ? '' : 's'}`, () => size('st:palette'), n, 'open', Object.assign(ownOf('palette'), x)));
+  lad('stfont', [[3, 'Typecast'], [nOf('font'), 'Font of Knowledge']], ([n, nm], x) => goal('st', 'stfont' + n, nm, n === 3 ? 'Solve puzzles in three different letter styles' : 'Solve a puzzle in every letter style', () => size('st:font'), n, 'open', Object.assign(ownOf('font'), x)));
+  lad('sttray', [[4, 'Change of Scenery'], [nOf('tray'), 'Globetrotter']], ([n, nm], x) => goal('st', 'sttray' + n, nm, n === 4 ? 'Solve puzzles on four different trays' : 'Solve a puzzle on every tray', () => size('st:tray'), n, 'open', Object.assign(ownOf('tray'), x)));
+  lad('stwall', [[4, 'Home Improvement'], [nOf('walls'), 'Master Builder']], ([n, nm], x) => goal('st', 'stwall' + n, nm, n === 4 ? 'Solve puzzles behind four kinds of wall' : 'Solve a puzzle behind every kind of wall', () => size('st:walls'), n, 'open', Object.assign(ownOf('walls'), x)));
   lad('stparty', [[3, 'Party Animal'], [10, 'Life of the Party']], ([n, nm], x) => goal('st', 'stparty' + n, nm, n === 3 ? 'Finish puzzles with three different celebrations' : 'Finish puzzles with ten different celebrations', () => set('st:party').filter((k) => k !== 'quiet').length, n, 'open', x));
   lad('stsets', [[3, 'Lookbook'], [SETS.length, 'Fashion Week']], ([n, nm], x) => goal('st', 'stsets' + n, nm, n === 3 ? 'Put together three complete looks (the riddles in this section)' : 'Put together every complete look', () => size('st:sets'), n, n === 3 ? 'secret' : 'open', x));
   for (const [id, nm, clue, o] of SETS) on('st', 'set:' + id, nm, 'Wear ' + lookName(o), 'clue', 'style', () => isLook(o), { clue });
@@ -17981,7 +18012,7 @@ const AE = (() => {
   const medPieces = () => MCATS.filter((k) => SBY[k][look[k]] && SBY[k][look[k]].med).length;
   const MPUN = { collage: 'Paper Chase', riso: 'Hot off the Press', lino: 'A Cut Above', engraving: 'Stamp of Approval', graphite: 'Lead Role', felt: 'Felt Cute', stitch: 'A Stitch in Time', crayon: 'Wax Lyrical', halftone: 'Seeing Spots', watercolour: 'Go with the Flow', marbled: 'Lost Your Marbles', mosaic: 'Piece by Piece', garden: 'Up the Garden Path' };
   for (const m of MEDIA_IDS) if (MPUN[m]) solve('st', 'med:' + m, MPUN[m], `Solve a puzzle in the whole ${MEDIA[m].name} medium`, () => wearing(m));
-  if (MEDIA_IDS.length >= 7) lad('stmedia', [[3, 'Art School'], [6, 'Studio Practice'], [12, 'Old Master'], [13, 'Garden of Earthly Delights']].filter(([n]) => n <= MEDIA_IDS.length), ([n, nm], x) => goal('st', 'stmedia' + n, nm, n === MEDIA_IDS.length ? 'Solve a puzzle in every medium' : `Solve puzzles in ${n} different media`, () => size('st:media'), n, 'open', x));
+  if (MEDIA_IDS.length >= 7) lad('stmedia', [[3, 'Art School'], [6, 'Studio Practice'], [12, 'Old Master'], [13, 'Garden of Earthly Delights']].filter(([n]) => n <= MEDIA_IDS.length), ([n, nm], x) => goal('st', 'stmedia' + n, nm, n === MEDIA_IDS.length ? 'Solve a puzzle in every medium' : `Solve puzzles in ${n} different media`, () => size('st:media'), n, 'open', Object.assign({ own: () => MEDIA_IDS.filter((m) => medHave(m) === MCATS.length || owns(SBY.medium[m])).length }, x)));
   on('st', 'masterpiece', 'Masterpiece', 'Pull a legendary piece out of the capsule machine', 'secret', 'pull', (e) => e.res.some((r) => r.rar === 3 && r.isNew));
   on('st', 'medkit', 'Kit and Caboodle', 'Complete a medium by collecting all eight of its pieces', 'secret', 'pull', () => MEDIA_IDS.some((m) => medHave(m) === MCATS.length));
   on('st', 'gallery', 'Private View', 'Try on a whole medium you haven’t unlocked', 'secret', 'styleLocked', (e) => e.k === 'medium');
@@ -18559,19 +18590,44 @@ const AE = (() => {
     document.getElementById('achBtn').classList.toggle('fresh', n > (A.seenN || 0));
   }
   let openedAt = 0, endFired = false;
-  function open() {
+  // a group shown above the sections: the achievements of one puzzle (from the Solved card), or everything unlocked
+  // since the panel was last opened. {title, ids, focus}
+  let pin = null;
+  const PIN_MAX = 24;
+  function open(o) {
+    const since = A.seenT || 0;
+    if (o && Array.isArray(o.ids)) pin = { title: o.title || 'From this puzzle', ids: o.ids.filter((id) => BY[id]), focus: o.focus };
+    else { const ids = since ? D.filter((d) => A.un[d.id] > since).sort((a, b) => A.un[b.id] - A.un[a.id]).map((d) => d.id) : []; pin = ids.length ? { title: 'New since you last looked', ids: ids.slice(0, PIN_MAX), more: ids.length - PIN_MAX } : null; }
+    A.seenT = Date.now();
     modal.hidden = false; document.body.style.overflow = 'hidden'; openedAt = Date.now(); endFired = false;
     ev({ type: 'panel', toast: showing });
     render(); A.seenN = nUn(); persist(); renderBadge();
-    document.getElementById('achClose').focus();
+    modal.scrollTop = 0;
+    const hl = body.querySelector('.acard.hl');
+    if (hl) { hl.scrollIntoView({ block: 'center' }); hl.focus({ preventScroll: true }); } else document.getElementById('achClose').focus();
+    floatX();
   }
-  function close() { modal.hidden = true; document.body.style.overflow = ''; ev({ type: 'pclose', dt: Date.now() - openedAt }); }
+  function close() { pin = null; modal.hidden = true; document.body.style.overflow = ''; A.seenT = Date.now(); persist(); ev({ type: 'pclose', dt: Date.now() - openedAt }); }   // what unlocked while it was open was on show
   const total = () => D.filter(shown).length;
   function render() {
     const n = nUn();
     renderXfer();
     document.getElementById('achSum').textContent = `${n} of ${total()} unlocked · ${nSecret()} secrets found` + ({ cloud: ' · synced to your Claude account', local: ' · saved in this browser (sign in to Claude to sync devices)', off: ' · saved in this browser (cloud sync unavailable)' }[syncState] || '');
     body.innerHTML = ''; const toc = [];
+    if (pin && pin.ids.length) {
+      const sec = document.createElement('section'); sec.className = 'asec apin'; sec.id = 'apin';
+      const h = document.createElement('h3'), hc = document.createElement('span'); h.textContent = pin.title + ' '; hc.textContent = String(pin.ids.length + Math.max(0, pin.more || 0)); h.append(hc); sec.append(h);
+      const grid = document.createElement('div'); grid.className = 'agrid';
+      for (const id of pin.ids) {
+        const d = BY[id], sc = SECS.find((x) => x[0] === d.sec), c = card(d, A.un[id] ? 0 : 1);
+        if (sc) c.style.setProperty('--c', sc[2]);
+        if (id === pin.focus) { c.classList.add('hl'); c.tabIndex = -1; }
+        grid.append(c);
+      }
+      sec.append(grid);
+      if (pin.more > 0) { const m = document.createElement('p'); m.className = 'amore'; m.textContent = `Plus ${pin.more} more, in their sections below.`; sec.append(m); }
+      body.append(sec);
+    }
     for (const [sk, sn, col] of SECS) {
       const ds = D.filter((d) => d.sec === sk && shown(d));
       const shownC = [], hidden = [];
@@ -18609,7 +18665,7 @@ const AE = (() => {
   let fold = new Set(); try { fold = new Set(JSON.parse(localStorage.getItem('hexlex:achFold') || '[]')); } catch (e) {}
   const saveFold = () => { try { localStorage.setItem('hexlex:achFold', JSON.stringify([...fold])); } catch (e) {} };
   function setFold(sk, on) { if (on) fold.add(sk); else fold.delete(sk); saveFold(); const sec = document.getElementById('asec-' + sk); if (sec) { sec.classList.toggle('fold', on); sec.querySelector('h3 button').setAttribute('aria-expanded', String(!on)); } const tb = document.getElementById('achToc'), all = tb && tb.querySelector('.all'); if (all) all.textContent = allFolded() ? 'Unfold all' : 'Fold all'; }
-  const allFolded = () => [...body.querySelectorAll('.asec')].every((x) => fold.has(x.id.slice(5)));
+  const allFolded = () => [...body.querySelectorAll('.asec:not(.apin)')].every((x) => fold.has(x.id.slice(5)));
   function jump(sk) {
     if (fold.has(sk)) setFold(sk, false);
     const sec = document.getElementById('asec-' + sk); if (!sec) return;
@@ -18633,7 +18689,7 @@ const AE = (() => {
       const [cur, max] = d.g();
       if (kind === 1 || cur > 0) {
         const bar = document.createElement('div'); bar.className = 'bar'; const f = document.createElement('i'); f.style.width = (100 * cur / max).toFixed(1) + '%'; bar.append(f);
-        const s = document.createElement('small'); s.textContent = `${cur.toLocaleString()} / ${max.toLocaleString()}`;
+        const s = document.createElement('small'); s.textContent = `${cur.toLocaleString()} / ${max.toLocaleString()}` + (d.own ? ` (${d.own()} owned)` : '');
         t.append(bar, s);
       }
     }
@@ -18644,6 +18700,10 @@ const AE = (() => {
   }
   document.getElementById('achBtn').onclick = open;
   document.getElementById('achClose').onclick = close;
+  const achX = document.getElementById('achX');
+  achX.onclick = close;
+  const floatX = () => { const b = document.getElementById('achClose').getBoundingClientRect(); achX.hidden = modal.hidden || b.bottom > 0; modal.classList.toggle('xfloat', !achX.hidden); };
+  modal.addEventListener('scroll', floatX, { passive: true });
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
   modal.addEventListener('scroll', (e) => { const s = e.target; if (!endFired && s.scrollTop + s.clientHeight >= s.scrollHeight - 40 && s.scrollHeight > s.clientHeight + 200) { endFired = true; ev({ type: 'panelEnd' }); } }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) { close(); e.stopImmediatePropagation(); } }, true);
@@ -18689,6 +18749,7 @@ const AE = (() => {
       if (src.x) { const newer = (src.x.t || 0) >= (m.x.t || 0); for (const [k, v] of Object.entries(src.x)) if (k !== 't' && (newer || !(k in m.x))) m.x[k] = v; if (newer) m.x.t = src.x.t || 0; }
       if (src.first && (!m.first || src.first < m.first)) m.first = src.first;
       m.seenN = Math.max(m.seenN, src.seenN || 0);
+      if (src.seenT) m.seenT = Math.max(m.seenT || 0, src.seenT);
     }
     return m;
   }
@@ -18760,7 +18821,7 @@ const AE = (() => {
 
   renderBadge();
   const notify = (title, text, onClick) => { queue.push({ custom: { title, text, onClick } }); pump(); };
-  return { ev, keys, name: (id) => BY[id] && BY[id].name, isOpen: () => !modal.hidden, count: () => nUn(), has: (id) => !!A.un[id], tokens, owns: (k) => (A.s['st:own'] || []).includes(k), nOwn: () => size('st:own'), getx: (k) => A.x[k], setx: (k, v) => { X(k, v); persist(); }, notify, _A: () => A, _defs: D, _errs: errs };
+  return { ev, keys, name: (id) => BY[id] && BY[id].name, open, isOpen: () => !modal.hidden, count: () => nUn(), has: (id) => !!A.un[id], tokens, owns: (k) => (A.s['st:own'] || []).includes(k), nOwn: () => size('st:own'), getx: (k) => A.x[k], setx: (k, v) => { X(k, v); persist(); }, notify, _A: () => A, _defs: D, _errs: errs };
 })();
 
 { // a pull interrupted by a reload or closed tab still counts

@@ -393,13 +393,17 @@ defMedium((() => {
     font: {
       letter(g, t, H) {
         const e = t[KEY], L = t.letter || '?';
-        const attrs = { x: 0, y: VC + 0.6, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': BODONI, 'font-weight': 900, 'font-size': 32.5, 'font-variation-settings': "'opsz' 28", fill: BLACK, stroke: PAPER, 'stroke-width': 2.8, 'stroke-linejoin': 'round', 'paint-order': 'stroke' };
-        if (e) { mk('text', attrs, e.v).textContent = L; return; }
+        const attrs = { x: 0, y: VC + 0.6, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': BODONI, 'font-weight': 900, 'font-size': 32.5, style: "font-variation-settings:'opsz' 6", fill: BLACK, stroke: PAPER, 'stroke-width': 2.8, 'stroke-linejoin': 'round', 'paint-order': 'stroke' };
+        // Bodoni's hairlines vanish at small sizes (Safari draws them thinner still, so N and V read as slashes): the smallest
+        // optical size plus a thin ink outline gives the uprights body. The paper halo goes first, the inked letter over it.
+        const ink = Object.assign({}, attrs, { stroke: BLACK, 'stroke-width': 1, 'paint-order': 'normal' });
+        const glyph = (parent) => { mk('text', attrs, parent).textContent = L; mk('text', ink, parent).textContent = L; };
+        if (e) { glyph(e.v); return; }
         // on someone else's tile: bring the centre plate along, a paper roundel with its sky ruling
         const c = mk('g', { transform: `translate(${f1(t.x)} ${f1(t.y - 2)})`, color: BLACK, filter: `url(#${P}ink)` }, g);
         mk('circle', { cx: 0, cy: VC, r: 21.6, fill: PAPER, stroke: 'rgba(40,30,15,.28)', 'stroke-width': 0.6 }, c);
         mk('use', { href: `#${P}vig` }, c);
-        mk('text', attrs, c).textContent = L;
+        glyph(c);
       },
     },
 

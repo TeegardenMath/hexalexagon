@@ -211,7 +211,7 @@ defMedium((() => {
     blurb: 'Sun-warmed terracotta stepping stones, moss in the joints, small lives in the cracks.',
     fonts: ['Cinzel:wght@700', 'Courier Prime:wght@700'],
     ramp: RAMP,
-    names: { palette: 'Clay and Slate', tray: 'Garden Bed', finish: 'Terracotta', font: 'Carved Capitals', counts: 'Copper Markers', walls: 'Five Mosses', trail: 'Snail Trail', party: 'Butterflies' },
+    names: { palette: 'Clay and Slate', tray: 'Garden Bed', finish: 'Terracotta', font: 'Carved Capitals', counts: 'Copper Markers', walls: 'Five Mosses', trail: 'Garden Snail', party: 'Butterflies' },
     build(H) {
       const t0 = performance.now();
       flyLoad();   // preload the butterfly and seed sprites (Reduce Motion draws all snapshots at once)

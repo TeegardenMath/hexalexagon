@@ -766,7 +766,12 @@ defMedium((() => {
     counts: {
       count(g, t, H) {
         const own = !!g.querySelector('.' + P + 't'), rgb = own ? inkFor(t.fill) : FLOSS;
-        const e = placeImage(g, glyphImage('N', String(t.n), own, rgb), t.x, t.y); if (own) dimFor(e, t.x, t.y); else e.setAttribute('class', 'upright');   // a loose patch may turn upright; on our tile the crosses sit on the tile's own Aida grid, so they turn with it
+        const o = glyphImage('N', String(t.n), own, rgb);
+        if (own) { dimFor(placeImage(g, o, t.x, t.y), t.x, t.y); return; }   // on our tile the crosses sit on the tile's own Aida grid, so they turn with it
+        // a loose patch on someone else's tile: other letters fill the middle and hang below it (p, y, g), so the patch
+        // shrinks and sits low, where a count usually goes. It may turn upright.
+        const k = 0.6, cx = o.x0 + o.w / 2, cy = o.y0 + o.h / 2;
+        placeImage(el('g', { class: 'upright', transform: `translate(${f2(t.x)} ${f2(t.y + 33)}) scale(${k}) translate(${f2(-cx)} ${f2(-cy)})` }, g), o);
       },
     },
     walls: {
