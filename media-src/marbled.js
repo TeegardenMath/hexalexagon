@@ -581,6 +581,17 @@ defMedium((() => {
 
     // ---------- Tray: the frontispiece leaf ----------
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        // the specimen has been lifted: an unfoxed ghost where it sat, dried paste, and a torn scrap of its white core
+        const [q, rr] = cellOf(Object.assign({ rot: 0 }, t)), r = rng(hash3(q + 50, rr + 50, 9));
+        el('polygon', { points: hexS(t.x + .4, t.y + .3, 47.2), fill: '#b98d52', opacity: .3, filter: `url(#${P}soft)` }, g);
+        el('polygon', { points: hexS(t.x, t.y, 44.6), fill: '#f8f2e2', opacity: .62, filter: `url(#${P}soft)` }, g);
+        for (let k = 0; k < 4; k++) { const v = hexA(t.x, t.y, 38 + r() * 6)[Math.floor(r() * 6)]; el('ellipse', { cx: f1(v[0] + (r() - .5) * 14), cy: f1(v[1] + (r() - .5) * 14), rx: f1(2 + r() * 4), ry: f1(1.2 + r() * 2), fill: '#c29a5e', opacity: .3, transform: `rotate(${(r() * 180).toFixed(0)} ${f1(v[0])} ${f1(v[1])})` }, g); }
+        const an = Math.floor(r() * 6) * 60 - 30, c = hexA(t.x, t.y, 46.4)[Math.floor(r() * 6)], ang = an * Math.PI / 180;
+        const fr = [[0, 0], [11, 3], [7, 7], [9, 11], [3, 9], [1, 13]].map(([u, v]) => [c[0] + Math.cos(ang) * u - Math.sin(ang) * v * .2 - (c[0] - t.x) * u * .012, c[1] + Math.sin(ang) * u + (c[1] - t.y) * v * .02 - (c[1] - t.y) * u * .012]);
+        el('polygon', { points: ptsStr([c, ...fr.slice(1)].map((p, i) => [p[0] + (t.x - c[0]) * .1 * (i % 2), p[1] + (t.y - c[1]) * .1 * (i % 2)])), fill: '#f2ead6', stroke: '#c9b48c', 'stroke-width': .4 }, g);
+      },
       light: true,
       apply(box, H) {
         const L = [], B = [];
@@ -670,16 +681,6 @@ defMedium((() => {
           el('polygon', { points: ptsStr([A, [vx, vy], Bp]), fill: `url(#${P}lift)`, transform: `rotate(${(Math.atan2(uy, ux) * 180 / Math.PI).toFixed(0)} ${f1(vx)} ${f1(vy)})` }, sg);
           el('line', { x1: f1(A[0]), y1: f1(A[1]), x2: f1(Bp[0]), y2: f1(Bp[1]), stroke: '#3c2714', 'stroke-width': .35, opacity: .35 }, sg);
         }
-      },
-      gone(g, t, H) {
-        // the specimen has been lifted: an unfoxed ghost where it sat, dried paste, and a torn scrap of its white core
-        const [q, rr] = cellOf(Object.assign({ rot: 0 }, t)), r = rng(hash3(q + 50, rr + 50, 9));
-        el('polygon', { points: hexS(t.x + .4, t.y + .3, 47.2), fill: '#b98d52', opacity: .3, filter: `url(#${P}soft)` }, g);
-        el('polygon', { points: hexS(t.x, t.y, 44.6), fill: '#f8f2e2', opacity: .62, filter: `url(#${P}soft)` }, g);
-        for (let k = 0; k < 4; k++) { const v = hexA(t.x, t.y, 38 + r() * 6)[Math.floor(r() * 6)]; el('ellipse', { cx: f1(v[0] + (r() - .5) * 14), cy: f1(v[1] + (r() - .5) * 14), rx: f1(2 + r() * 4), ry: f1(1.2 + r() * 2), fill: '#c29a5e', opacity: .3, transform: `rotate(${(r() * 180).toFixed(0)} ${f1(v[0])} ${f1(v[1])})` }, g); }
-        const an = Math.floor(r() * 6) * 60 - 30, c = hexA(t.x, t.y, 46.4)[Math.floor(r() * 6)], ang = an * Math.PI / 180;
-        const fr = [[0, 0], [11, 3], [7, 7], [9, 11], [3, 9], [1, 13]].map(([u, v]) => [c[0] + Math.cos(ang) * u - Math.sin(ang) * v * .2 - (c[0] - t.x) * u * .012, c[1] + Math.sin(ang) * u + (c[1] - t.y) * v * .02 - (c[1] - t.y) * u * .012]);
-        el('polygon', { points: ptsStr([c, ...fr.slice(1)].map((p, i) => [p[0] + (t.x - c[0]) * .1 * (i % 2), p[1] + (t.y - c[1]) * .1 * (i % 2)])), fill: '#f2ead6', stroke: '#c9b48c', 'stroke-width': .4 }, g);
       },
     },
 

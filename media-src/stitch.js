@@ -729,6 +729,8 @@ defMedium((() => {
     },
     defs(defs, H) { defs.insertAdjacentHTML('beforeend', defsMarkup(TX.aidaURL)); },
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) { placeImage(g, goneImage(t, onDrum(), H.ramp()), t.x, t.y); },
       light: true,
       apply(e, H) {                                            // until the board is measured: plain cloth (tray.under then lays the whole photograph in)
         e.style.background = `#e6dfcc url(${TX.aidaURL}) 0 0/${f2(AP * CW * 1.1)}px ${f2(AP * CH * 1.1)}px`;
@@ -754,7 +756,6 @@ defMedium((() => {
         dimFor(placeImage(g, tileImage(t.fill, v, own), t.x, t.y, P + 't'), t.x, t.y);
         if (t.sel) placeImage(g, ringImage(), t.x, t.y);
       },
-      gone(g, t, H) { placeImage(g, goneImage(t, onDrum(), H.ramp()), t.x, t.y); },
       ink(t) { return darkInk(t.fill) ? '#2c1e18' : '#f7f3ea'; },
     },
     font: {

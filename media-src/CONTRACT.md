@@ -44,8 +44,8 @@ defMedium((() => {
     },
     build(H) { /* heavy one-off work: canvases, textures, sprite sheets. Store results on `this` or in the closure. */ },
     defs(defs, H) { /* once, after build: add shared <pattern>/<filter>/<linearGradient>… to the game's global <defs>, ids prefixed with P */ },
-    tray:   { light: true, apply(el, H) {}, under(g, H, info) {} },
-    finish: { tile(g, t, H) {}, gone(g, t, H) {}, ink(t, H) { return null; } },
+    tray:   { light: true, apply(el, H) {}, under(g, H, info) {}, gone(g, t, H) {} },
+    finish: { tile(g, t, H) {}, ink(t, H) { return null; } },
     font:   { letter(g, t, H) {} },
     counts: { count(g, t, H) {} },
     walls:  { wall(g, pts, H) {} },
@@ -94,7 +94,7 @@ defMedium((() => {
 Each `drawBoard` appends these groups to the board SVG, bottom to top:
 
 1. `tray.under` (the bed between and around the tiles)
-2. `finish.gone` (empty slots)
+2. `tray.gone` (empty slots)
 3. tiles: one `<g class="tile">` each, holding `finish.tile`, then `font.letter`, then `counts.count`
 4. the hint glow
 5. classic wall halos (only when the walls are not a medium's)
@@ -114,8 +114,8 @@ Don't draw the letter or the count here; your `font` and `counts` pieces do that
 
 The physical honesty can bend a little. For example, gold leaf drawn as its own layer still looks "under the glass" if you overlay the cap's highlight in the letter piece.
 
-### `finish.gone(g, t, H)` (optional)
-Draws the empty slot left by a used-up tile, e.g. bare cloth, an empty mortar socket, or a pencil outline. If you omit it, the game's dashed outline is used.
+### `tray.gone(g, t, H)` (optional)
+Draws the empty slot left by a used-up tile, e.g. bare cloth, an empty mortar socket, or a pencil outline. The slot belongs to the **tray**, not the tiles: it is drawn whenever your tray is worn, under any finish (other tiles on your garden bed leave dirt; your stones on a velvet tray leave velvet). So draw it as part of your surface, and don't assume your own tiles are around it. If you omit it, the game's dashed outline is used.
 
 ### `finish.ink(t, H)` (optional)
 Return the colour that classic letters and counts should use on your tile, or `null` for the game's default. Use it if your tile changes the colour under the letter, e.g. light paper or a selected tile that lightens.

@@ -222,6 +222,14 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        const pts = H.hexPts(t.x, t.y, H.R - 1);
+        g.append(
+          H.mk('polygon', { points: pts, fill: '#efe3c0', opacity: 0.3 }),
+          H.mk('polygon', { points: pts, fill: url('K14'), opacity: 0.7 }),
+          H.mk('polygon', { points: pts, fill: 'none', stroke: KEY, 'stroke-width': 2.4, 'stroke-dasharray': '7 5', 'stroke-linejoin': 'round' }));
+      },
       light: true,
       apply(el, H) {
         el.style.background = `radial-gradient(ellipse at 50% 48%, rgba(255,250,230,0) 55%, rgba(150,110,40,.22) 100%), ${trayBg} 0 0/100% 100% no-repeat, url(${newsURL}) 0 0/360px 360px`;
@@ -272,13 +280,6 @@ defMedium((() => {
         if (t.sel) {   // a comic impact flash behind the letter
           g.append(H.mk('polygon', { points: burstPts(H.rng(t.i * 31 + 7), t.x, t.y - 7, 31, 25, 11, 0.74), fill: CREAM, stroke: KEY, 'stroke-width': 2.6, 'stroke-linejoin': 'round' }));
         }
-      },
-      gone(g, t, H) {
-        const pts = H.hexPts(t.x, t.y, H.R - 1);
-        g.append(
-          H.mk('polygon', { points: pts, fill: '#efe3c0', opacity: 0.3 }),
-          H.mk('polygon', { points: pts, fill: url('K14'), opacity: 0.7 }),
-          H.mk('polygon', { points: pts, fill: 'none', stroke: KEY, 'stroke-width': 2.4, 'stroke-dasharray': '7 5', 'stroke-linejoin': 'round' }));
       },
       ink(t, H) {
         if (t.sel) return KEY;

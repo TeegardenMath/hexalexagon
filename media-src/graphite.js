@@ -412,6 +412,19 @@ defMedium((() => {
 
     // ---------- Tray: the page of the sketchbook, the coil and the pencil at its gutter ----------
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        // rubbed out: coloured pencil never erases clean, so a pale stain and the ghost of the outline stay behind
+        const rnd = at(t.x, t.y, 'gone'), { x, y } = t, mk = H.mk, page = onPage(), ink = page || trayIsLight() ? '#6a6c72' : '#c9ccd2';
+        const stain = pen('#e0462f');
+        g.append(mk('path', { d: hatch(x + 2, y + 1, 44, -1.05, 3.2, rnd, { short: .4 }), fill: 'none', stroke: stain.n, 'stroke-width': 1.6, opacity: page ? .16 : .22 }));
+        g.append(mk('path', { d: construct(x, y, 47, rnd, [2, 7]), fill: 'none', stroke: ink, 'stroke-width': .8, opacity: page ? .32 : .45 }));
+        let e = ''; for (let i = 0; i < 6; i++) { const a = -.5 + (rnd() - .5) * .4, cy = y - 30 + i * 12 + (rnd() - .5) * 4, L = 26 + rnd() * 14; e += `M${PT([x - L * Math.cos(a), cy - L * Math.sin(a)])}L${PT([x + L * Math.cos(a), cy + L * Math.sin(a)])}`; }
+        g.append(mk('path', { d: e, fill: 'none', stroke: '#9a9ca2', 'stroke-width': 7, 'stroke-linecap': 'round', opacity: .07, filter: `url(#${P}rub)` }));   // grey drag from a dirty eraser
+        let d = ''; for (let i = 0; i < 7; i++) { const px = x + (rnd() - .5) * 64, py = y + (rnd() - .5) * 54, l = 1.5 + rnd() * 3.5, a = rnd() * 3; d += `M${PT([px, py])}l${f1(Math.cos(a) * l)} ${f1(Math.sin(a) * l)}`; }
+        g.append(mk('path', { d, stroke: '#cbb8b2', 'stroke-width': 2.4, 'stroke-linecap': 'round', opacity: .9 }));   // eraser crumbs
+        g.append(mk('path', { d, stroke: '#8d8f95', 'stroke-width': .7, 'stroke-linecap': 'round', opacity: .5, transform: 'translate(.4 .5)' }));
+      },
       light: true,
       apply(el) {
         const A = TEX.art, bw = A.bw, px = f1(COIL / 2 - (14 - bw / 2)), a = .27, L = .41;   // pencil: barrel from 27% to 68% of the height
@@ -474,18 +487,6 @@ defMedium((() => {
         drawGhost(body, G.ghost, H);
         if (t.sel) drawCircle(body, t.x, t.y, H);
         g.append(body);
-      },
-      gone(g, t, H) {
-        // rubbed out: coloured pencil never erases clean, so a pale stain and the ghost of the outline stay behind
-        const rnd = at(t.x, t.y, 'gone'), { x, y } = t, mk = H.mk, page = onPage(), ink = page || trayIsLight() ? '#6a6c72' : '#c9ccd2';
-        const stain = pen('#e0462f');
-        g.append(mk('path', { d: hatch(x + 2, y + 1, 44, -1.05, 3.2, rnd, { short: .4 }), fill: 'none', stroke: stain.n, 'stroke-width': 1.6, opacity: page ? .16 : .22 }));
-        g.append(mk('path', { d: construct(x, y, 47, rnd, [2, 7]), fill: 'none', stroke: ink, 'stroke-width': .8, opacity: page ? .32 : .45 }));
-        let e = ''; for (let i = 0; i < 6; i++) { const a = -.5 + (rnd() - .5) * .4, cy = y - 30 + i * 12 + (rnd() - .5) * 4, L = 26 + rnd() * 14; e += `M${PT([x - L * Math.cos(a), cy - L * Math.sin(a)])}L${PT([x + L * Math.cos(a), cy + L * Math.sin(a)])}`; }
-        g.append(mk('path', { d: e, fill: 'none', stroke: '#9a9ca2', 'stroke-width': 7, 'stroke-linecap': 'round', opacity: .07, filter: `url(#${P}rub)` }));   // grey drag from a dirty eraser
-        let d = ''; for (let i = 0; i < 7; i++) { const px = x + (rnd() - .5) * 64, py = y + (rnd() - .5) * 54, l = 1.5 + rnd() * 3.5, a = rnd() * 3; d += `M${PT([px, py])}l${f1(Math.cos(a) * l)} ${f1(Math.sin(a) * l)}`; }
-        g.append(mk('path', { d, stroke: '#cbb8b2', 'stroke-width': 2.4, 'stroke-linecap': 'round', opacity: .9 }));   // eraser crumbs
-        g.append(mk('path', { d, stroke: '#8d8f95', 'stroke-width': .7, 'stroke-linecap': 'round', opacity: .5, transform: 'translate(.4 .5)' }));
       },
       ink() { return '#2a2b30'; },   // the colour is loose hatching on cream paper with a lifted patch behind the letter: dark ink reads on all of it
     },

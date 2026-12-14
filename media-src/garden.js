@@ -226,6 +226,14 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t) {     // the stone has been lifted: the pale bed it sat on, and what lived under it
+        // twelve hollows, each with its own story; a slot's neighbours never share one, and half are mirrored across
+        // the sun's line (which leaves the baked light and shadows true)
+        const v = (t.i * 5 + hs('gone', ID)) % 12, flip = hs('gonef', t.i, ID) % 2 === 1, M = (p) => (flip ? [MIR[0] * p[0] + MIR[1] * p[1], MIR[1] * p[0] - MIR[0] * p[1]] : p);
+        img(g, A('hollow-' + v), t.x, t.y, 96, 96, flip ? { transform: `matrix(${MIR[0]} ${MIR[1]} ${MIR[1]} ${-MIR[0]} ${(t.x - MIR[0] * t.x - MIR[1] * t.y).toFixed(2)} ${(t.y - MIR[1] * t.x + MIR[0] * t.y).toFixed(2)})` } : null);
+        mk('path', { d: pathAbs(HOLLOW[v].map(M), t.x, t.y, 1), fill: `url(#${P}dapp)` }, g);
+      },
       light: false,
       apply(el) {
         el.style.background = `linear-gradient(rgba(20,13,7,.62), rgba(20,13,7,.62)), url(${A('bed')}) center/cover no-repeat, #140d07`;
@@ -302,13 +310,6 @@ defMedium((() => {
         const foot = pathAbs(pts, t.x, t.y, 1.1);
         mk('path', { d: foot, fill: `url(#${P}dapp)` }, g);
         HOLES.set(t.i, foot); if (DCLIP) DCLIP.setAttribute('d', 'M-2000 -2000H2000V2000H-2000Z' + [...HOLES.values()].join(''));
-      },
-      gone(g, t) {     // the stone has been lifted: the pale bed it sat on, and what lived under it
-        // twelve hollows, each with its own story; a slot's neighbours never share one, and half are mirrored across
-        // the sun's line (which leaves the baked light and shadows true)
-        const v = (t.i * 5 + hs('gone', ID)) % 12, flip = hs('gonef', t.i, ID) % 2 === 1, M = (p) => (flip ? [MIR[0] * p[0] + MIR[1] * p[1], MIR[1] * p[0] - MIR[0] * p[1]] : p);
-        img(g, A('hollow-' + v), t.x, t.y, 96, 96, flip ? { transform: `matrix(${MIR[0]} ${MIR[1]} ${MIR[1]} ${-MIR[0]} ${(t.x - MIR[0] * t.x - MIR[1] * t.y).toFixed(2)} ${(t.y - MIR[1] * t.x + MIR[0] * t.y).toFixed(2)})` } : null);
-        mk('path', { d: pathAbs(HOLLOW[v].map(M), t.x, t.y, 1), fill: `url(#${P}dapp)` }, g);
       },
       ink(t) { if (!t.sel) return null; const f = mixHex(t.fill, '#0c1020', 0.26); return lumHex(f) > 0.3 ? '#2a1a10' : '#fff6e6'; },
     },

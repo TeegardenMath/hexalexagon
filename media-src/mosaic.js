@@ -841,6 +841,11 @@ defMedium((() => {
         ${goldDefs(P + 'gold')}`);
     },
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {   // used up and prised out: its pocket stays in the bed, combed setting bed at the bottom
+        if (!bedLive()) patch(g, t.x, t.y, H);
+        mk('image', { href: goneImage(VAR(t)), x: f2(t.x - 50), y: f2(t.y - 50), width: 100, height: 100 }, g);
+      },
       light: true,
       apply(el, H) {
         el.style.backgroundColor = '#8f8778';
@@ -884,10 +889,6 @@ defMedium((() => {
           mk('image', { href: tileImage(fill, v, false), x: f2(t.x - TSPAN), y: f2(t.y - TSPAN), width: 2 * TSPAN, height: 2 * TSPAN }, g);
         }
         warm(t, fill, v, H);
-      },
-      gone(g, t, H) {   // used up and prised out: its pocket stays in the bed, combed setting bed at the bottom
-        if (!bedLive()) patch(g, t.x, t.y, H);
-        mk('image', { href: goneImage(VAR(t)), x: f2(t.x - 50), y: f2(t.y - 50), width: 100, height: 100 }, g);
       },
       ink() { return null; },
     },

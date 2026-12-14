@@ -390,6 +390,14 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t) {
+        // a tile not yet glued: the pencil outline of the template on the bare board, and a dried smear of paste
+        const seed = 900 + t.i * 7, r = rng(seed), hex = hexPts0(t.x + (r() - 0.5) * 2, t.y + (r() - 0.5) * 2, 47 + 1);
+        el('path', { d: svgD(tear(densify(hexPts0(t.x + 3, t.y + 4, 47 - 10), 3), 5, seed)), fill: '#f2ead2', 'fill-opacity': 0.55, style: 'mix-blend-mode:multiply' }, g);
+        el('path', { d: svgD(hex), fill: 'none', stroke: '#8f8a80', 'stroke-opacity': 0.55, 'stroke-width': 0.8, 'stroke-linejoin': 'round', 'stroke-dasharray': '30 1.5 18 2 44 1' }, g);
+        el('path', { d: svgD(hexPts0(t.x - 0.8, t.y + 0.6, 47 + 0.6)), fill: 'none', stroke: '#8f8a80', 'stroke-opacity': 0.25, 'stroke-width': 0.6 }, g);
+      },
       light: true,
       apply(e) {
         e.style.backgroundColor = '#c9b48d';
@@ -421,13 +429,6 @@ defMedium((() => {
           if (p.style.isolation !== 'isolate') p.style.isolation = 'isolate';
           if (L.sel && p.lastChild !== g && g.classList.contains('sel')) p.append(g);
         });
-      },
-      gone(g, t) {
-        // a tile not yet glued: the pencil outline of the template on the bare board, and a dried smear of paste
-        const seed = 900 + t.i * 7, r = rng(seed), hex = hexPts0(t.x + (r() - 0.5) * 2, t.y + (r() - 0.5) * 2, 47 + 1);
-        el('path', { d: svgD(tear(densify(hexPts0(t.x + 3, t.y + 4, 47 - 10), 3), 5, seed)), fill: '#f2ead2', 'fill-opacity': 0.55, style: 'mix-blend-mode:multiply' }, g);
-        el('path', { d: svgD(hex), fill: 'none', stroke: '#8f8a80', 'stroke-opacity': 0.55, 'stroke-width': 0.8, 'stroke-linejoin': 'round', 'stroke-dasharray': '30 1.5 18 2 44 1' }, g);
-        el('path', { d: svgD(hexPts0(t.x - 0.8, t.y + 0.6, 47 + 0.6)), fill: 'none', stroke: '#8f8a80', 'stroke-opacity': 0.25, 'stroke-width': 0.6 }, g);
       },
       ink(t) {
         // classic letters on these tiles follow the preview: dark on orange, gold, olive and sage, white on the rest

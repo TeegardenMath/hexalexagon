@@ -411,6 +411,17 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t) {                   // the piece was pulled off: the nap stays pressed flat in its shape, a few snipped thread ends
+        const r = tileR(t, 'gone'), d = 'M' + hexXY(t.x, t.y, 44).map((p) => p.map((q) => (q + (r() - 0.5) * 1.5).toFixed(1)).join(' ')).join('L') + 'Z';
+        mk('path', { d, fill: '#dfe6f0', opacity: 0.07, filter: `url(#${P}soft)` }, g);
+        mk('path', { d, fill: 'none', stroke: '#0a0a14', 'stroke-opacity': 0.28, 'stroke-width': 2.2, filter: `url(#${P}nap)` }, g);
+        let s = ''; const Hx = hexXY(t.x, t.y, 42);
+        for (let k = 0; k < 6; k++) { const e = Hx[(k * 2) % 6], f = Hx[(k * 2 + 1) % 6], u = r(), x = e[0] + (f[0] - e[0]) * u, y = e[1] + (f[1] - e[1]) * u, a = r() * 6.28;
+          s += `M${x.toFixed(1)} ${y.toFixed(1)}q${(Math.cos(a) * 2).toFixed(1)} ${(Math.sin(a) * 2 + 1.2).toFixed(1)} ${(Math.cos(a + 0.7) * 4.5).toFixed(1)} ${(Math.sin(a + 0.7) * 4.5).toFixed(1)}`; }
+        mk('path', { d: s, fill: 'none', stroke: 'rgba(10,5,10,.4)', 'stroke-width': 1.3, 'stroke-linecap': 'round', transform: 'translate(.3 .8)' }, g);
+        mk('path', { d: s, fill: 'none', stroke: FLOSS, 'stroke-width': 1, 'stroke-linecap': 'round' }, g);
+      },
       light: false,
       apply(el) {                    // the flannel board: slate felt wrapped round a board, linty, with offcuts in the corners
         if (!TRAY) return;
@@ -443,16 +454,6 @@ defMedium((() => {
           const rr = tileR(t, 'ring'), pts = hexXY(t.x, t.y, 38).map(([a, b]) => [a + (rr() - 0.5) * 1.2, b + (rr() - 0.5) * 1.2]);
           runStitch(g, pts, true, '#fbf7ee', 2.7, rr, [5, 6.6], [2.8, 3.8]).setAttribute('class', P + 'ring');
         }
-      },
-      gone(g, t) {                   // the piece was pulled off: the nap stays pressed flat in its shape, a few snipped thread ends
-        const r = tileR(t, 'gone'), d = 'M' + hexXY(t.x, t.y, 44).map((p) => p.map((q) => (q + (r() - 0.5) * 1.5).toFixed(1)).join(' ')).join('L') + 'Z';
-        mk('path', { d, fill: '#dfe6f0', opacity: 0.07, filter: `url(#${P}soft)` }, g);
-        mk('path', { d, fill: 'none', stroke: '#0a0a14', 'stroke-opacity': 0.28, 'stroke-width': 2.2, filter: `url(#${P}nap)` }, g);
-        let s = ''; const Hx = hexXY(t.x, t.y, 42);
-        for (let k = 0; k < 6; k++) { const e = Hx[(k * 2) % 6], f = Hx[(k * 2 + 1) % 6], u = r(), x = e[0] + (f[0] - e[0]) * u, y = e[1] + (f[1] - e[1]) * u, a = r() * 6.28;
-          s += `M${x.toFixed(1)} ${y.toFixed(1)}q${(Math.cos(a) * 2).toFixed(1)} ${(Math.sin(a) * 2 + 1.2).toFixed(1)} ${(Math.cos(a + 0.7) * 4.5).toFixed(1)} ${(Math.sin(a + 0.7) * 4.5).toFixed(1)}`; }
-        mk('path', { d: s, fill: 'none', stroke: 'rgba(10,5,10,.4)', 'stroke-width': 1.3, 'stroke-linecap': 'round', transform: 'translate(.3 .8)' }, g);
-        mk('path', { d: s, fill: 'none', stroke: FLOSS, 'stroke-width': 1, 'stroke-linecap': 'round' }, g);
       },
       ink() { return null; },
     },

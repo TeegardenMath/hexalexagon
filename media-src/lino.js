@@ -339,6 +339,25 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {   // cleared right down to paper with a U-gouge; the roller kissed the tops of the ridges it left (chatter)
+        const r = H.rng(seedOf(H, t, 11)); let d = '';
+        const a = -0.45 + r() * 0.25, ca = Math.cos(a), sa = Math.sin(a);
+        for (let k = 0; k < 13; k++) {
+          const off = -33 + k * 5.4 + (r() - 0.5) * 1.6, half = Math.sqrt(Math.max(0, 40 * 40 - off * off)) * 0.92;
+          let c0 = -half + r() * 6;
+          while (c0 < half - 4) {
+            const len = 8 + r() * 22;
+            if (r() < 0.5) {
+              const c1 = Math.min(half, c0 + len), ax = t.x + ca * c0 - sa * off, ay = t.y + sa * c0 + ca * off, bx = t.x + ca * c1 - sa * off, by = t.y + sa * c1 + ca * off;
+              d += vcut(ax, ay, bx, by, 0.6 + r() * 1.1, (r() - 0.5) * 1.6);
+            }
+            c0 += len + 2 + r() * 9;
+          }
+        }
+        g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R), fill: PAPER, 'fill-opacity': 0.4 }));
+        g.append(H.mk('path', { d, fill: `url(#${P}key)`, opacity: 0.6, filter: `url(#${P}carve)` }));
+      },
       light: true,
       apply(el, H) {
         const T = TEX;
@@ -398,24 +417,6 @@ defMedium((() => {
           sg.append(H.mk('circle', { cx: kx, cy: ky, r: 24.5, fill: 'none', stroke: `url(#${P}key)`, 'stroke-width': 3.6 }));
           g.append(sg);
         }
-      },
-      gone(g, t, H) {   // cleared right down to paper with a U-gouge; the roller kissed the tops of the ridges it left (chatter)
-        const r = H.rng(seedOf(H, t, 11)); let d = '';
-        const a = -0.45 + r() * 0.25, ca = Math.cos(a), sa = Math.sin(a);
-        for (let k = 0; k < 13; k++) {
-          const off = -33 + k * 5.4 + (r() - 0.5) * 1.6, half = Math.sqrt(Math.max(0, 40 * 40 - off * off)) * 0.92;
-          let c0 = -half + r() * 6;
-          while (c0 < half - 4) {
-            const len = 8 + r() * 22;
-            if (r() < 0.5) {
-              const c1 = Math.min(half, c0 + len), ax = t.x + ca * c0 - sa * off, ay = t.y + sa * c0 + ca * off, bx = t.x + ca * c1 - sa * off, by = t.y + sa * c1 + ca * off;
-              d += vcut(ax, ay, bx, by, 0.6 + r() * 1.1, (r() - 0.5) * 1.6);
-            }
-            c0 += len + 2 + r() * 9;
-          }
-        }
-        g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R), fill: PAPER, 'fill-opacity': 0.4 }));
-        g.append(H.mk('path', { d, fill: `url(#${P}key)`, opacity: 0.6, filter: `url(#${P}carve)` }));
       },
       ink() { return null; },
     },

@@ -231,6 +231,14 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        // left uncoloured: only a light grey outline the kid never filled in
+        const rnd = rngOf(hashOf(ID, 'gone', t.i, f1(t.x), f1(t.y)));
+        const w = H.mk('g', { filter: WAX });
+        path(H, w, { d: wobblyHex(t.x, t.y, H.R - 3, rnd, 2, 2.2), fill: 'none', stroke: '#9a948a', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-opacity': 0.6 });
+        g.append(w);
+      },
       light: true,
       apply(el, H) {
         if (!TEX) TEX = makeTextures();
@@ -248,13 +256,6 @@ defMedium((() => {
       tile(g, t, H) {
         g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R - 0.6), fill: `url(#${P}paper)` }));
         const w = H.mk('g', { filter: WAX }); drawTileBody(H, w, t, H.R); g.append(w);
-      },
-      gone(g, t, H) {
-        // left uncoloured: only a light grey outline the kid never filled in
-        const rnd = rngOf(hashOf(ID, 'gone', t.i, f1(t.x), f1(t.y)));
-        const w = H.mk('g', { filter: WAX });
-        path(H, w, { d: wobblyHex(t.x, t.y, H.R - 3, rnd, 2, 2.2), fill: 'none', stroke: '#9a948a', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-opacity': 0.6 });
-        g.append(w);
       },
       ink(t) { return colsOf(t.fill).dark ? CHALK : INK; },
     },

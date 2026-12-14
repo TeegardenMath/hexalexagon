@@ -76,7 +76,7 @@ The item list is in `hexalexagon.html`: search for `const STYLE = [`.
 - `finish.tile` draws the whole tile for any fill colour, and its selected state.
 - Cache per fill colour (lazily).
 - `finish.ink` picks the letter colour when needed.
-- `finish.gone` draws the used-up slot.
+- `finish.gone` is no longer called: empty slots now belong to the tray (`tray.gone`), and the classic trays don't have their own yet, so they show the dashed outline. The finish slots stay in the pack for reference until the classic trays get theirs.
 
 **`font` and `counts` items:**
 - **Letters:**

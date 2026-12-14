@@ -299,6 +299,12 @@ defMedium((() => {
     defs() {},
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {   // a ghost of a wash lifted off, and the pencil lines left behind
+        const mk = H.mk, G = geo(t.i), at = { href: washURL('#e2d9c7', G.v), x: t.x - BOX, y: t.y - BOX, width: 2 * BOX, height: 2 * BOX, opacity: 0.32, preserveAspectRatio: 'none' };
+        if (S.paperF) g.append(mk('image', at));
+        g.append(mk('path', { d: G.pen, transform: `translate(${t.x} ${t.y})`, fill: 'none', stroke: GRAPHITE, 'stroke-width': 0.75, opacity: 0.6, 'stroke-linecap': 'round' }));
+      },
       light: true,
       apply(el) {
         const t = 'clamp(15px, 4.3%, 27px)';
@@ -327,11 +333,6 @@ defMedium((() => {
           gg.append(mk('path', { d: G.loop.sheen, fill: 'none', stroke: '#f6e9d2', 'stroke-width': 0.7, opacity: dk ? 0 : 0.45, 'stroke-linecap': 'round' }));
           g.append(gg);
         }
-      },
-      gone(g, t, H) {   // a ghost of a wash lifted off, and the pencil lines left behind
-        const mk = H.mk, G = geo(t.i), at = { href: washURL('#e2d9c7', G.v), x: t.x - BOX, y: t.y - BOX, width: 2 * BOX, height: 2 * BOX, opacity: 0.32, preserveAspectRatio: 'none' };
-        if (S.paperF) g.append(mk('image', at));
-        g.append(mk('path', { d: G.pen, transform: `translate(${t.x} ${t.y})`, fill: 'none', stroke: GRAPHITE, 'stroke-width': 0.75, opacity: 0.6, 'stroke-linecap': 'round' }));
       },
       ink() { return null; },
     },

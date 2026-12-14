@@ -1464,6 +1464,14 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t) {
+        // a tile not yet glued: the pencil outline of the template on the bare board, and a dried smear of paste
+        const seed = 900 + t.i * 7, r = rng(seed), hex = hexPts0(t.x + (r() - 0.5) * 2, t.y + (r() - 0.5) * 2, 47 + 1);
+        el('path', { d: svgD(tear(densify(hexPts0(t.x + 3, t.y + 4, 47 - 10), 3), 5, seed)), fill: '#f2ead2', 'fill-opacity': 0.55, style: 'mix-blend-mode:multiply' }, g);
+        el('path', { d: svgD(hex), fill: 'none', stroke: '#8f8a80', 'stroke-opacity': 0.55, 'stroke-width': 0.8, 'stroke-linejoin': 'round', 'stroke-dasharray': '30 1.5 18 2 44 1' }, g);
+        el('path', { d: svgD(hexPts0(t.x - 0.8, t.y + 0.6, 47 + 0.6)), fill: 'none', stroke: '#8f8a80', 'stroke-opacity': 0.25, 'stroke-width': 0.6 }, g);
+      },
       light: true,
       apply(e) {
         e.style.backgroundColor = '#c9b48d';
@@ -1495,13 +1503,6 @@ defMedium((() => {
           if (p.style.isolation !== 'isolate') p.style.isolation = 'isolate';
           if (L.sel && p.lastChild !== g && g.classList.contains('sel')) p.append(g);
         });
-      },
-      gone(g, t) {
-        // a tile not yet glued: the pencil outline of the template on the bare board, and a dried smear of paste
-        const seed = 900 + t.i * 7, r = rng(seed), hex = hexPts0(t.x + (r() - 0.5) * 2, t.y + (r() - 0.5) * 2, 47 + 1);
-        el('path', { d: svgD(tear(densify(hexPts0(t.x + 3, t.y + 4, 47 - 10), 3), 5, seed)), fill: '#f2ead2', 'fill-opacity': 0.55, style: 'mix-blend-mode:multiply' }, g);
-        el('path', { d: svgD(hex), fill: 'none', stroke: '#8f8a80', 'stroke-opacity': 0.55, 'stroke-width': 0.8, 'stroke-linejoin': 'round', 'stroke-dasharray': '30 1.5 18 2 44 1' }, g);
-        el('path', { d: svgD(hexPts0(t.x - 0.8, t.y + 0.6, 47 + 0.6)), fill: 'none', stroke: '#8f8a80', 'stroke-opacity': 0.25, 'stroke-width': 0.6 }, g);
       },
       ink(t) {
         // classic letters on these tiles follow the preview: dark on orange, gold, olive and sage, white on the rest
@@ -2094,6 +2095,12 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        // the slot is just the Blue keyline, drawn dashed, and a ghost of pink screen where the tile was
+        g.append(el('polygon', { points: wobHex(t.x, t.y, H.R - 6, seedOf(t, 3)), fill: tex('P', 18), opacity: 0.55, transform: regT('P') }));
+        g.append(el('polygon', { points: wobHex(t.x, t.y, H.R - 2, seedOf(t, 9)), fill: 'none', stroke: tex('B', 100), 'stroke-width': 2, 'stroke-dasharray': '4 5', 'stroke-linecap': 'round', transform: regT('B') }));
+      },
       light: true,
       apply(e, H) { applyTray(e); },
     },
@@ -2118,11 +2125,6 @@ defMedium((() => {
           g.append(el('polygon', { points: ring, fill: 'none', stroke: PAPERF, 'stroke-width': 5.6, 'stroke-linejoin': 'round' }));
           g.append(el('polygon', { points: ring, fill: 'none', stroke: tex('P', 100), 'stroke-width': 4.2, 'stroke-linejoin': 'round', transform: regT('P'), style: MUL }));
         }
-      },
-      gone(g, t, H) {
-        // the slot is just the Blue keyline, drawn dashed, and a ghost of pink screen where the tile was
-        g.append(el('polygon', { points: wobHex(t.x, t.y, H.R - 6, seedOf(t, 3)), fill: tex('P', 18), opacity: 0.55, transform: regT('P') }));
-        g.append(el('polygon', { points: wobHex(t.x, t.y, H.R - 2, seedOf(t, 9)), fill: 'none', stroke: tex('B', 100), 'stroke-width': 2, 'stroke-dasharray': '4 5', 'stroke-linecap': 'round', transform: regT('B') }));
       },
       ink(t, H) { return null; },
     },
@@ -2623,6 +2625,25 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {   // cleared right down to paper with a U-gouge; the roller kissed the tops of the ridges it left (chatter)
+        const r = H.rng(seedOf(H, t, 11)); let d = '';
+        const a = -0.45 + r() * 0.25, ca = Math.cos(a), sa = Math.sin(a);
+        for (let k = 0; k < 13; k++) {
+          const off = -33 + k * 5.4 + (r() - 0.5) * 1.6, half = Math.sqrt(Math.max(0, 40 * 40 - off * off)) * 0.92;
+          let c0 = -half + r() * 6;
+          while (c0 < half - 4) {
+            const len = 8 + r() * 22;
+            if (r() < 0.5) {
+              const c1 = Math.min(half, c0 + len), ax = t.x + ca * c0 - sa * off, ay = t.y + sa * c0 + ca * off, bx = t.x + ca * c1 - sa * off, by = t.y + sa * c1 + ca * off;
+              d += vcut(ax, ay, bx, by, 0.6 + r() * 1.1, (r() - 0.5) * 1.6);
+            }
+            c0 += len + 2 + r() * 9;
+          }
+        }
+        g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R), fill: PAPER, 'fill-opacity': 0.4 }));
+        g.append(H.mk('path', { d, fill: `url(#${P}key)`, opacity: 0.6, filter: `url(#${P}carve)` }));
+      },
       light: true,
       apply(el, H) {
         const T = TEX;
@@ -2682,24 +2703,6 @@ defMedium((() => {
           sg.append(H.mk('circle', { cx: kx, cy: ky, r: 24.5, fill: 'none', stroke: `url(#${P}key)`, 'stroke-width': 3.6 }));
           g.append(sg);
         }
-      },
-      gone(g, t, H) {   // cleared right down to paper with a U-gouge; the roller kissed the tops of the ridges it left (chatter)
-        const r = H.rng(seedOf(H, t, 11)); let d = '';
-        const a = -0.45 + r() * 0.25, ca = Math.cos(a), sa = Math.sin(a);
-        for (let k = 0; k < 13; k++) {
-          const off = -33 + k * 5.4 + (r() - 0.5) * 1.6, half = Math.sqrt(Math.max(0, 40 * 40 - off * off)) * 0.92;
-          let c0 = -half + r() * 6;
-          while (c0 < half - 4) {
-            const len = 8 + r() * 22;
-            if (r() < 0.5) {
-              const c1 = Math.min(half, c0 + len), ax = t.x + ca * c0 - sa * off, ay = t.y + sa * c0 + ca * off, bx = t.x + ca * c1 - sa * off, by = t.y + sa * c1 + ca * off;
-              d += vcut(ax, ay, bx, by, 0.6 + r() * 1.1, (r() - 0.5) * 1.6);
-            }
-            c0 += len + 2 + r() * 9;
-          }
-        }
-        g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R), fill: PAPER, 'fill-opacity': 0.4 }));
-        g.append(H.mk('path', { d, fill: `url(#${P}key)`, opacity: 0.6, filter: `url(#${P}carve)` }));
       },
       ink() { return null; },
     },
@@ -3129,6 +3132,21 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        // the stamp was lifted: a paler ghost where the leaf didn't tone, a torn hinge with a sliver of stamp, a pencilled note
+        const rnd = seedOf(t, 2), { x, y } = t;
+        mk('polygon', { points: hexS(x + 0.4, y + 0.5, 43.4), fill: '#fbf7ea', opacity: 0.42 }, g);
+        mk('polygon', { points: hexS(x + 0.4, y + 0.5, 43.4), fill: 'none', stroke: '#a89770', 'stroke-width': 0.5, opacity: 0.45, 'stroke-dasharray': '1.6 1.1' }, g);
+        const hg = mk('g', { transform: `translate(${f1(x)} ${f1(y - 22)}) rotate(${f1((rnd() - 0.5) * 10)})` }, g);
+        mk('rect', { x: -10, y: -5, width: 20, height: 9.5, fill: '#fffdf4', opacity: 0.62, stroke: '#cbbf9f', 'stroke-width': 0.35 }, hg);
+        mk('path', { d: 'M-10 -.3L10 -.3', stroke: '#b9ab86', 'stroke-width': 0.35 }, hg);
+        mk('path', { d: 'M-8.6 4.5L-7.8 2.7L-5.4 3.5L-3.3 2.4L-1 3.6L1.6 2.5L4.2 3.3L6.5 2.4L8.3 3.6L8.6 4.5Z', fill: PAPER, stroke: '#b9ab86', 'stroke-width': 0.25 }, hg);
+        let sl = RAMP[0]; try { sl = inkOf(H.fill(1)); } catch (e) {}
+        mk('path', { d: 'M-7.4 4.4L-6.2 3.6L7.4 3.5L8 4.4Z', fill: sl, opacity: 0.7 }, hg);
+        mk('text', { x: f1(x + 1), y: f1(y + 10), 'text-anchor': 'middle', 'font-family': 'Caveat,cursive', 'font-weight': 500, 'font-size': 11, fill: '#7c776c', opacity: 0.85, transform: `rotate(${f1((rnd() - 0.5) * 6 - 2)} ${f1(x)} ${f1(y)})` }, g).textContent = `No. ${t.i + 1}`;
+        mk('text', { x: f1(x), y: f1(y + 22), 'text-anchor': 'middle', 'font-family': 'Caveat,cursive', 'font-weight': 500, 'font-size': 8, fill: '#8a857a', opacity: 0.75 }, g).textContent = 'used up';
+      },
       light: true,
       apply(el, H) {
         const ready = fontsIn(), [top, bot] = bandsURL(ready);
@@ -3203,20 +3221,6 @@ defMedium((() => {
           const tx = mk('text', { 'font-family': "'Barlow Condensed',sans-serif", 'font-weight': 700, 'font-size': 5.3, fill: CANCEL, stroke: 'none', 'letter-spacing': 0.75, 'text-anchor': 'middle' }, cds);
           mk('textPath', { href: `#${P}cdsTop`, startOffset: '50%' }, tx).textContent = 'PORT SERIF · 6 DE 38';
         }
-      },
-      gone(g, t, H) {
-        // the stamp was lifted: a paler ghost where the leaf didn't tone, a torn hinge with a sliver of stamp, a pencilled note
-        const rnd = seedOf(t, 2), { x, y } = t;
-        mk('polygon', { points: hexS(x + 0.4, y + 0.5, 43.4), fill: '#fbf7ea', opacity: 0.42 }, g);
-        mk('polygon', { points: hexS(x + 0.4, y + 0.5, 43.4), fill: 'none', stroke: '#a89770', 'stroke-width': 0.5, opacity: 0.45, 'stroke-dasharray': '1.6 1.1' }, g);
-        const hg = mk('g', { transform: `translate(${f1(x)} ${f1(y - 22)}) rotate(${f1((rnd() - 0.5) * 10)})` }, g);
-        mk('rect', { x: -10, y: -5, width: 20, height: 9.5, fill: '#fffdf4', opacity: 0.62, stroke: '#cbbf9f', 'stroke-width': 0.35 }, hg);
-        mk('path', { d: 'M-10 -.3L10 -.3', stroke: '#b9ab86', 'stroke-width': 0.35 }, hg);
-        mk('path', { d: 'M-8.6 4.5L-7.8 2.7L-5.4 3.5L-3.3 2.4L-1 3.6L1.6 2.5L4.2 3.3L6.5 2.4L8.3 3.6L8.6 4.5Z', fill: PAPER, stroke: '#b9ab86', 'stroke-width': 0.25 }, hg);
-        let sl = RAMP[0]; try { sl = inkOf(H.fill(1)); } catch (e) {}
-        mk('path', { d: 'M-7.4 4.4L-6.2 3.6L7.4 3.5L8 4.4Z', fill: sl, opacity: 0.7 }, hg);
-        mk('text', { x: f1(x + 1), y: f1(y + 10), 'text-anchor': 'middle', 'font-family': 'Caveat,cursive', 'font-weight': 500, 'font-size': 11, fill: '#7c776c', opacity: 0.85, transform: `rotate(${f1((rnd() - 0.5) * 6 - 2)} ${f1(x)} ${f1(y)})` }, g).textContent = `No. ${t.i + 1}`;
-        mk('text', { x: f1(x), y: f1(y + 22), 'text-anchor': 'middle', 'font-family': 'Caveat,cursive', 'font-weight': 500, 'font-size': 8, fill: '#8a857a', opacity: 0.75 }, g).textContent = 'used up';
       },
       ink(t, H) { return BLACK; },   // classic letters sit on the paper vignette and counts on the paper tablet
     },
@@ -3811,6 +3815,19 @@ defMedium((() => {
 
     // ---------- Tray: the page of the sketchbook, the coil and the pencil at its gutter ----------
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        // rubbed out: coloured pencil never erases clean, so a pale stain and the ghost of the outline stay behind
+        const rnd = at(t.x, t.y, 'gone'), { x, y } = t, mk = H.mk, page = onPage(), ink = page || trayIsLight() ? '#6a6c72' : '#c9ccd2';
+        const stain = pen('#e0462f');
+        g.append(mk('path', { d: hatch(x + 2, y + 1, 44, -1.05, 3.2, rnd, { short: .4 }), fill: 'none', stroke: stain.n, 'stroke-width': 1.6, opacity: page ? .16 : .22 }));
+        g.append(mk('path', { d: construct(x, y, 47, rnd, [2, 7]), fill: 'none', stroke: ink, 'stroke-width': .8, opacity: page ? .32 : .45 }));
+        let e = ''; for (let i = 0; i < 6; i++) { const a = -.5 + (rnd() - .5) * .4, cy = y - 30 + i * 12 + (rnd() - .5) * 4, L = 26 + rnd() * 14; e += `M${PT([x - L * Math.cos(a), cy - L * Math.sin(a)])}L${PT([x + L * Math.cos(a), cy + L * Math.sin(a)])}`; }
+        g.append(mk('path', { d: e, fill: 'none', stroke: '#9a9ca2', 'stroke-width': 7, 'stroke-linecap': 'round', opacity: .07, filter: `url(#${P}rub)` }));   // grey drag from a dirty eraser
+        let d = ''; for (let i = 0; i < 7; i++) { const px = x + (rnd() - .5) * 64, py = y + (rnd() - .5) * 54, l = 1.5 + rnd() * 3.5, a = rnd() * 3; d += `M${PT([px, py])}l${f1(Math.cos(a) * l)} ${f1(Math.sin(a) * l)}`; }
+        g.append(mk('path', { d, stroke: '#cbb8b2', 'stroke-width': 2.4, 'stroke-linecap': 'round', opacity: .9 }));   // eraser crumbs
+        g.append(mk('path', { d, stroke: '#8d8f95', 'stroke-width': .7, 'stroke-linecap': 'round', opacity: .5, transform: 'translate(.4 .5)' }));
+      },
       light: true,
       apply(el) {
         const A = TEX.art, bw = A.bw, px = f1(COIL / 2 - (14 - bw / 2)), a = .27, L = .41;   // pencil: barrel from 27% to 68% of the height
@@ -3873,18 +3890,6 @@ defMedium((() => {
         drawGhost(body, G.ghost, H);
         if (t.sel) drawCircle(body, t.x, t.y, H);
         g.append(body);
-      },
-      gone(g, t, H) {
-        // rubbed out: coloured pencil never erases clean, so a pale stain and the ghost of the outline stay behind
-        const rnd = at(t.x, t.y, 'gone'), { x, y } = t, mk = H.mk, page = onPage(), ink = page || trayIsLight() ? '#6a6c72' : '#c9ccd2';
-        const stain = pen('#e0462f');
-        g.append(mk('path', { d: hatch(x + 2, y + 1, 44, -1.05, 3.2, rnd, { short: .4 }), fill: 'none', stroke: stain.n, 'stroke-width': 1.6, opacity: page ? .16 : .22 }));
-        g.append(mk('path', { d: construct(x, y, 47, rnd, [2, 7]), fill: 'none', stroke: ink, 'stroke-width': .8, opacity: page ? .32 : .45 }));
-        let e = ''; for (let i = 0; i < 6; i++) { const a = -.5 + (rnd() - .5) * .4, cy = y - 30 + i * 12 + (rnd() - .5) * 4, L = 26 + rnd() * 14; e += `M${PT([x - L * Math.cos(a), cy - L * Math.sin(a)])}L${PT([x + L * Math.cos(a), cy + L * Math.sin(a)])}`; }
-        g.append(mk('path', { d: e, fill: 'none', stroke: '#9a9ca2', 'stroke-width': 7, 'stroke-linecap': 'round', opacity: .07, filter: `url(#${P}rub)` }));   // grey drag from a dirty eraser
-        let d = ''; for (let i = 0; i < 7; i++) { const px = x + (rnd() - .5) * 64, py = y + (rnd() - .5) * 54, l = 1.5 + rnd() * 3.5, a = rnd() * 3; d += `M${PT([px, py])}l${f1(Math.cos(a) * l)} ${f1(Math.sin(a) * l)}`; }
-        g.append(mk('path', { d, stroke: '#cbb8b2', 'stroke-width': 2.4, 'stroke-linecap': 'round', opacity: .9 }));   // eraser crumbs
-        g.append(mk('path', { d, stroke: '#8d8f95', 'stroke-width': .7, 'stroke-linecap': 'round', opacity: .5, transform: 'translate(.4 .5)' }));
       },
       ink() { return '#2a2b30'; },   // the colour is loose hatching on cream paper with a lifted patch behind the letter: dark ink reads on all of it
     },
@@ -4453,6 +4458,17 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t) {                   // the piece was pulled off: the nap stays pressed flat in its shape, a few snipped thread ends
+        const r = tileR(t, 'gone'), d = 'M' + hexXY(t.x, t.y, 44).map((p) => p.map((q) => (q + (r() - 0.5) * 1.5).toFixed(1)).join(' ')).join('L') + 'Z';
+        mk('path', { d, fill: '#dfe6f0', opacity: 0.07, filter: `url(#${P}soft)` }, g);
+        mk('path', { d, fill: 'none', stroke: '#0a0a14', 'stroke-opacity': 0.28, 'stroke-width': 2.2, filter: `url(#${P}nap)` }, g);
+        let s = ''; const Hx = hexXY(t.x, t.y, 42);
+        for (let k = 0; k < 6; k++) { const e = Hx[(k * 2) % 6], f = Hx[(k * 2 + 1) % 6], u = r(), x = e[0] + (f[0] - e[0]) * u, y = e[1] + (f[1] - e[1]) * u, a = r() * 6.28;
+          s += `M${x.toFixed(1)} ${y.toFixed(1)}q${(Math.cos(a) * 2).toFixed(1)} ${(Math.sin(a) * 2 + 1.2).toFixed(1)} ${(Math.cos(a + 0.7) * 4.5).toFixed(1)} ${(Math.sin(a + 0.7) * 4.5).toFixed(1)}`; }
+        mk('path', { d: s, fill: 'none', stroke: 'rgba(10,5,10,.4)', 'stroke-width': 1.3, 'stroke-linecap': 'round', transform: 'translate(.3 .8)' }, g);
+        mk('path', { d: s, fill: 'none', stroke: FLOSS, 'stroke-width': 1, 'stroke-linecap': 'round' }, g);
+      },
       light: false,
       apply(el) {                    // the flannel board: slate felt wrapped round a board, linty, with offcuts in the corners
         if (!TRAY) return;
@@ -4485,16 +4501,6 @@ defMedium((() => {
           const rr = tileR(t, 'ring'), pts = hexXY(t.x, t.y, 38).map(([a, b]) => [a + (rr() - 0.5) * 1.2, b + (rr() - 0.5) * 1.2]);
           runStitch(g, pts, true, '#fbf7ee', 2.7, rr, [5, 6.6], [2.8, 3.8]).setAttribute('class', P + 'ring');
         }
-      },
-      gone(g, t) {                   // the piece was pulled off: the nap stays pressed flat in its shape, a few snipped thread ends
-        const r = tileR(t, 'gone'), d = 'M' + hexXY(t.x, t.y, 44).map((p) => p.map((q) => (q + (r() - 0.5) * 1.5).toFixed(1)).join(' ')).join('L') + 'Z';
-        mk('path', { d, fill: '#dfe6f0', opacity: 0.07, filter: `url(#${P}soft)` }, g);
-        mk('path', { d, fill: 'none', stroke: '#0a0a14', 'stroke-opacity': 0.28, 'stroke-width': 2.2, filter: `url(#${P}nap)` }, g);
-        let s = ''; const Hx = hexXY(t.x, t.y, 42);
-        for (let k = 0; k < 6; k++) { const e = Hx[(k * 2) % 6], f = Hx[(k * 2 + 1) % 6], u = r(), x = e[0] + (f[0] - e[0]) * u, y = e[1] + (f[1] - e[1]) * u, a = r() * 6.28;
-          s += `M${x.toFixed(1)} ${y.toFixed(1)}q${(Math.cos(a) * 2).toFixed(1)} ${(Math.sin(a) * 2 + 1.2).toFixed(1)} ${(Math.cos(a + 0.7) * 4.5).toFixed(1)} ${(Math.sin(a + 0.7) * 4.5).toFixed(1)}`; }
-        mk('path', { d: s, fill: 'none', stroke: 'rgba(10,5,10,.4)', 'stroke-width': 1.3, 'stroke-linecap': 'round', transform: 'translate(.3 .8)' }, g);
-        mk('path', { d: s, fill: 'none', stroke: FLOSS, 'stroke-width': 1, 'stroke-linecap': 'round' }, g);
       },
       ink() { return null; },
     },
@@ -5376,6 +5382,8 @@ defMedium((() => {
     },
     defs(defs, H) { defs.insertAdjacentHTML('beforeend', defsMarkup(TX.aidaURL)); },
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) { placeImage(g, goneImage(t, onDrum(), H.ramp()), t.x, t.y); },
       light: true,
       apply(e, H) {                                            // until the board is measured: plain cloth (tray.under then lays the whole photograph in)
         e.style.background = `#e6dfcc url(${TX.aidaURL}) 0 0/${f2(AP * CW * 1.1)}px ${f2(AP * CH * 1.1)}px`;
@@ -5401,7 +5409,6 @@ defMedium((() => {
         dimFor(placeImage(g, tileImage(t.fill, v, own), t.x, t.y, P + 't'), t.x, t.y);
         if (t.sel) placeImage(g, ringImage(), t.x, t.y);
       },
-      gone(g, t, H) { placeImage(g, goneImage(t, onDrum(), H.ramp()), t.x, t.y); },
       ink(t) { return darkInk(t.fill) ? '#2c1e18' : '#f7f3ea'; },
     },
     font: {
@@ -5712,6 +5719,14 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        // left uncoloured: only a light grey outline the kid never filled in
+        const rnd = rngOf(hashOf(ID, 'gone', t.i, f1(t.x), f1(t.y)));
+        const w = H.mk('g', { filter: WAX });
+        path(H, w, { d: wobblyHex(t.x, t.y, H.R - 3, rnd, 2, 2.2), fill: 'none', stroke: '#9a948a', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-opacity': 0.6 });
+        g.append(w);
+      },
       light: true,
       apply(el, H) {
         if (!TEX) TEX = makeTextures();
@@ -5729,13 +5744,6 @@ defMedium((() => {
       tile(g, t, H) {
         g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R - 0.6), fill: `url(#${P}paper)` }));
         const w = H.mk('g', { filter: WAX }); drawTileBody(H, w, t, H.R); g.append(w);
-      },
-      gone(g, t, H) {
-        // left uncoloured: only a light grey outline the kid never filled in
-        const rnd = rngOf(hashOf(ID, 'gone', t.i, f1(t.x), f1(t.y)));
-        const w = H.mk('g', { filter: WAX });
-        path(H, w, { d: wobblyHex(t.x, t.y, H.R - 3, rnd, 2, 2.2), fill: 'none', stroke: '#9a948a', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-opacity': 0.6 });
-        g.append(w);
       },
       ink(t) { return colsOf(t.fill).dark ? CHALK : INK; },
     },
@@ -6157,6 +6165,14 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        const pts = H.hexPts(t.x, t.y, H.R - 1);
+        g.append(
+          H.mk('polygon', { points: pts, fill: '#efe3c0', opacity: 0.3 }),
+          H.mk('polygon', { points: pts, fill: url('K14'), opacity: 0.7 }),
+          H.mk('polygon', { points: pts, fill: 'none', stroke: KEY, 'stroke-width': 2.4, 'stroke-dasharray': '7 5', 'stroke-linejoin': 'round' }));
+      },
       light: true,
       apply(el, H) {
         el.style.background = `radial-gradient(ellipse at 50% 48%, rgba(255,250,230,0) 55%, rgba(150,110,40,.22) 100%), ${trayBg} 0 0/100% 100% no-repeat, url(${newsURL}) 0 0/360px 360px`;
@@ -6207,13 +6223,6 @@ defMedium((() => {
         if (t.sel) {   // a comic impact flash behind the letter
           g.append(H.mk('polygon', { points: burstPts(H.rng(t.i * 31 + 7), t.x, t.y - 7, 31, 25, 11, 0.74), fill: CREAM, stroke: KEY, 'stroke-width': 2.6, 'stroke-linejoin': 'round' }));
         }
-      },
-      gone(g, t, H) {
-        const pts = H.hexPts(t.x, t.y, H.R - 1);
-        g.append(
-          H.mk('polygon', { points: pts, fill: '#efe3c0', opacity: 0.3 }),
-          H.mk('polygon', { points: pts, fill: url('K14'), opacity: 0.7 }),
-          H.mk('polygon', { points: pts, fill: 'none', stroke: KEY, 'stroke-width': 2.4, 'stroke-dasharray': '7 5', 'stroke-linejoin': 'round' }));
       },
       ink(t, H) {
         if (t.sel) return KEY;
@@ -6704,6 +6713,12 @@ defMedium((() => {
     defs() {},
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {   // a ghost of a wash lifted off, and the pencil lines left behind
+        const mk = H.mk, G = geo(t.i), at = { href: washURL('#e2d9c7', G.v), x: t.x - BOX, y: t.y - BOX, width: 2 * BOX, height: 2 * BOX, opacity: 0.32, preserveAspectRatio: 'none' };
+        if (S.paperF) g.append(mk('image', at));
+        g.append(mk('path', { d: G.pen, transform: `translate(${t.x} ${t.y})`, fill: 'none', stroke: GRAPHITE, 'stroke-width': 0.75, opacity: 0.6, 'stroke-linecap': 'round' }));
+      },
       light: true,
       apply(el) {
         const t = 'clamp(15px, 4.3%, 27px)';
@@ -6732,11 +6747,6 @@ defMedium((() => {
           gg.append(mk('path', { d: G.loop.sheen, fill: 'none', stroke: '#f6e9d2', 'stroke-width': 0.7, opacity: dk ? 0 : 0.45, 'stroke-linecap': 'round' }));
           g.append(gg);
         }
-      },
-      gone(g, t, H) {   // a ghost of a wash lifted off, and the pencil lines left behind
-        const mk = H.mk, G = geo(t.i), at = { href: washURL('#e2d9c7', G.v), x: t.x - BOX, y: t.y - BOX, width: 2 * BOX, height: 2 * BOX, opacity: 0.32, preserveAspectRatio: 'none' };
-        if (S.paperF) g.append(mk('image', at));
-        g.append(mk('path', { d: G.pen, transform: `translate(${t.x} ${t.y})`, fill: 'none', stroke: GRAPHITE, 'stroke-width': 0.75, opacity: 0.6, 'stroke-linecap': 'round' }));
       },
       ink() { return null; },
     },
@@ -7456,6 +7466,17 @@ defMedium((() => {
 
     // ---------- Tray: the frontispiece leaf ----------
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        // the specimen has been lifted: an unfoxed ghost where it sat, dried paste, and a torn scrap of its white core
+        const [q, rr] = cellOf(Object.assign({ rot: 0 }, t)), r = rng(hash3(q + 50, rr + 50, 9));
+        el('polygon', { points: hexS(t.x + .4, t.y + .3, 47.2), fill: '#b98d52', opacity: .3, filter: `url(#${P}soft)` }, g);
+        el('polygon', { points: hexS(t.x, t.y, 44.6), fill: '#f8f2e2', opacity: .62, filter: `url(#${P}soft)` }, g);
+        for (let k = 0; k < 4; k++) { const v = hexA(t.x, t.y, 38 + r() * 6)[Math.floor(r() * 6)]; el('ellipse', { cx: f1(v[0] + (r() - .5) * 14), cy: f1(v[1] + (r() - .5) * 14), rx: f1(2 + r() * 4), ry: f1(1.2 + r() * 2), fill: '#c29a5e', opacity: .3, transform: `rotate(${(r() * 180).toFixed(0)} ${f1(v[0])} ${f1(v[1])})` }, g); }
+        const an = Math.floor(r() * 6) * 60 - 30, c = hexA(t.x, t.y, 46.4)[Math.floor(r() * 6)], ang = an * Math.PI / 180;
+        const fr = [[0, 0], [11, 3], [7, 7], [9, 11], [3, 9], [1, 13]].map(([u, v]) => [c[0] + Math.cos(ang) * u - Math.sin(ang) * v * .2 - (c[0] - t.x) * u * .012, c[1] + Math.sin(ang) * u + (c[1] - t.y) * v * .02 - (c[1] - t.y) * u * .012]);
+        el('polygon', { points: ptsStr([c, ...fr.slice(1)].map((p, i) => [p[0] + (t.x - c[0]) * .1 * (i % 2), p[1] + (t.y - c[1]) * .1 * (i % 2)])), fill: '#f2ead6', stroke: '#c9b48c', 'stroke-width': .4 }, g);
+      },
       light: true,
       apply(box, H) {
         const L = [], B = [];
@@ -7545,16 +7566,6 @@ defMedium((() => {
           el('polygon', { points: ptsStr([A, [vx, vy], Bp]), fill: `url(#${P}lift)`, transform: `rotate(${(Math.atan2(uy, ux) * 180 / Math.PI).toFixed(0)} ${f1(vx)} ${f1(vy)})` }, sg);
           el('line', { x1: f1(A[0]), y1: f1(A[1]), x2: f1(Bp[0]), y2: f1(Bp[1]), stroke: '#3c2714', 'stroke-width': .35, opacity: .35 }, sg);
         }
-      },
-      gone(g, t, H) {
-        // the specimen has been lifted: an unfoxed ghost where it sat, dried paste, and a torn scrap of its white core
-        const [q, rr] = cellOf(Object.assign({ rot: 0 }, t)), r = rng(hash3(q + 50, rr + 50, 9));
-        el('polygon', { points: hexS(t.x + .4, t.y + .3, 47.2), fill: '#b98d52', opacity: .3, filter: `url(#${P}soft)` }, g);
-        el('polygon', { points: hexS(t.x, t.y, 44.6), fill: '#f8f2e2', opacity: .62, filter: `url(#${P}soft)` }, g);
-        for (let k = 0; k < 4; k++) { const v = hexA(t.x, t.y, 38 + r() * 6)[Math.floor(r() * 6)]; el('ellipse', { cx: f1(v[0] + (r() - .5) * 14), cy: f1(v[1] + (r() - .5) * 14), rx: f1(2 + r() * 4), ry: f1(1.2 + r() * 2), fill: '#c29a5e', opacity: .3, transform: `rotate(${(r() * 180).toFixed(0)} ${f1(v[0])} ${f1(v[1])})` }, g); }
-        const an = Math.floor(r() * 6) * 60 - 30, c = hexA(t.x, t.y, 46.4)[Math.floor(r() * 6)], ang = an * Math.PI / 180;
-        const fr = [[0, 0], [11, 3], [7, 7], [9, 11], [3, 9], [1, 13]].map(([u, v]) => [c[0] + Math.cos(ang) * u - Math.sin(ang) * v * .2 - (c[0] - t.x) * u * .012, c[1] + Math.sin(ang) * u + (c[1] - t.y) * v * .02 - (c[1] - t.y) * u * .012]);
-        el('polygon', { points: ptsStr([c, ...fr.slice(1)].map((p, i) => [p[0] + (t.x - c[0]) * .1 * (i % 2), p[1] + (t.y - c[1]) * .1 * (i % 2)])), fill: '#f2ead6', stroke: '#c9b48c', 'stroke-width': .4 }, g);
       },
     },
 
@@ -8562,6 +8573,11 @@ defMedium((() => {
         ${goldDefs(P + 'gold')}`);
     },
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {   // used up and prised out: its pocket stays in the bed, combed setting bed at the bottom
+        if (!bedLive()) patch(g, t.x, t.y, H);
+        mk('image', { href: goneImage(VAR(t)), x: f2(t.x - 50), y: f2(t.y - 50), width: 100, height: 100 }, g);
+      },
       light: true,
       apply(el, H) {
         el.style.backgroundColor = '#8f8778';
@@ -8605,10 +8621,6 @@ defMedium((() => {
           mk('image', { href: tileImage(fill, v, false), x: f2(t.x - TSPAN), y: f2(t.y - TSPAN), width: 2 * TSPAN, height: 2 * TSPAN }, g);
         }
         warm(t, fill, v, H);
-      },
-      gone(g, t, H) {   // used up and prised out: its pocket stays in the bed, combed setting bed at the bottom
-        if (!bedLive()) patch(g, t.x, t.y, H);
-        mk('image', { href: goneImage(VAR(t)), x: f2(t.x - 50), y: f2(t.y - 50), width: 100, height: 100 }, g);
       },
       ink() { return null; },
     },
@@ -8912,6 +8924,14 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t) {     // the stone has been lifted: the pale bed it sat on, and what lived under it
+        // twelve hollows, each with its own story; a slot's neighbours never share one, and half are mirrored across
+        // the sun's line (which leaves the baked light and shadows true)
+        const v = (t.i * 5 + hs('gone', ID)) % 12, flip = hs('gonef', t.i, ID) % 2 === 1, M = (p) => (flip ? [MIR[0] * p[0] + MIR[1] * p[1], MIR[1] * p[0] - MIR[0] * p[1]] : p);
+        img(g, A('hollow-' + v), t.x, t.y, 96, 96, flip ? { transform: `matrix(${MIR[0]} ${MIR[1]} ${MIR[1]} ${-MIR[0]} ${(t.x - MIR[0] * t.x - MIR[1] * t.y).toFixed(2)} ${(t.y - MIR[1] * t.x + MIR[0] * t.y).toFixed(2)})` } : null);
+        mk('path', { d: pathAbs(HOLLOW[v].map(M), t.x, t.y, 1), fill: `url(#${P}dapp)` }, g);
+      },
       light: false,
       apply(el) {
         el.style.background = `linear-gradient(rgba(20,13,7,.62), rgba(20,13,7,.62)), url(${A('bed')}) center/cover no-repeat, #140d07`;
@@ -8988,13 +9008,6 @@ defMedium((() => {
         const foot = pathAbs(pts, t.x, t.y, 1.1);
         mk('path', { d: foot, fill: `url(#${P}dapp)` }, g);
         HOLES.set(t.i, foot); if (DCLIP) DCLIP.setAttribute('d', 'M-2000 -2000H2000V2000H-2000Z' + [...HOLES.values()].join(''));
-      },
-      gone(g, t) {     // the stone has been lifted: the pale bed it sat on, and what lived under it
-        // twelve hollows, each with its own story; a slot's neighbours never share one, and half are mirrored across
-        // the sun's line (which leaves the baked light and shadows true)
-        const v = (t.i * 5 + hs('gone', ID)) % 12, flip = hs('gonef', t.i, ID) % 2 === 1, M = (p) => (flip ? [MIR[0] * p[0] + MIR[1] * p[1], MIR[1] * p[0] - MIR[0] * p[1]] : p);
-        img(g, A('hollow-' + v), t.x, t.y, 96, 96, flip ? { transform: `matrix(${MIR[0]} ${MIR[1]} ${MIR[1]} ${-MIR[0]} ${(t.x - MIR[0] * t.x - MIR[1] * t.y).toFixed(2)} ${(t.y - MIR[1] * t.x + MIR[0] * t.y).toFixed(2)})` } : null);
-        mk('path', { d: pathAbs(HOLLOW[v].map(M), t.x, t.y, 1), fill: `url(#${P}dapp)` }, g);
       },
       ink(t) { if (!t.sel) return null; const f = mixHex(t.fill, '#0c1020', 0.26); return lumHex(f) > 0.3 ? '#2a1a10' : '#fff6e6'; },
     },
@@ -9567,18 +9580,70 @@ defSkins((() => {
     },
   };
 
-  // a dent left in a pile cloth where a tile sat: the wall facing the light is in shade, the far wall catches it
-  function imprints(info, g, H, o) {
-    for (const c of info.cells) {
-      if (c.live) continue;
-      const P = H.hexXY(c.x, c.y, H.R + 0.5);
-      g.append(H.mk('polygon', { points: H.hexPts(c.x, c.y, H.R + 0.5), fill: o.fill, 'fill-opacity': o.fa }));
-      for (let i = 0; i < 6; i++) {
-        const a = P[i], b = P[(i + 1) % 6], mx = (a[0] + b[0]) / 2 - c.x, my = (a[1] + b[1]) / 2 - c.y, d = (mx * LX + my * LY) / Math.hypot(mx, my) / Math.hypot(LX, LY);
-        g.append(H.mk('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), stroke: d > 0 ? o.dark : o.lite, 'stroke-opacity': (Math.abs(d) * o.k).toFixed(2), 'stroke-width': o.w, 'stroke-linecap': 'round' }));
-      }
+  /* ---------- empty slots: what a used-up tile leaves in each tray (tray.gone, board units; the slot belongs to the
+     tray, so any tiles on it leave this). Kept quiet: they read as part of the surface, not as a new object. ---------- */
+  const f1 = (v) => v.toFixed(1);
+  const slotRng = (H, t, k = 0) => H.rng(H.hash('slot', k, t.i, Math.round(t.x), Math.round(t.y)));
+  const ptsOf = (P) => P.map((p) => f1(p[0]) + ',' + f1(p[1])).join(' ');
+  // a hexagon pressed into the surface: a tint over the hollow, the wall facing the light in shade, the far wall lit
+  function dent(g, H, t, o) {
+    const r = o.r || H.R + 0.5, P = H.hexXY(t.x, t.y, r);
+    g.append(H.mk('polygon', { points: ptsOf(P), fill: o.fill, 'fill-opacity': o.fa }));
+    for (let i = 0; i < 6; i++) {
+      const a = P[i], b = P[(i + 1) % 6], mx = (a[0] + b[0]) / 2 - t.x, my = (a[1] + b[1]) / 2 - t.y, d = (mx * LX + my * LY) / Math.hypot(mx, my) / Math.hypot(LX, LY);
+      g.append(H.mk('line', { x1: f1(a[0]), y1: f1(a[1]), x2: f1(b[0]), y2: f1(b[1]), stroke: d > 0 ? o.dark : o.lite, 'stroke-opacity': (Math.abs(d) * o.k).toFixed(2), 'stroke-width': o.w, 'stroke-linecap': 'round' }));
     }
   }
+  // a hexagon's outline with its corners nudged and extra points along each side, for hand-made or torn edges
+  function wobble(t, r, rnd, j, per = 3) {
+    const P = []; let H6 = []; for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); H6.push([t.x + r * Math.cos(a), t.y + r * Math.sin(a)]); }
+    for (let i = 0; i < 6; i++) { const a = H6[i], b = H6[(i + 1) % 6]; for (let k = 0; k < per; k++) { const u = k / per; P.push([a[0] + (b[0] - a[0]) * u + (rnd() - 0.5) * j, a[1] + (b[1] - a[1]) * u + (rnd() - 0.5) * j]); } }
+    return P;
+  }
+  const SLOT = {
+    felt: (g, H, t) => dent(g, H, t, { fill: '#001a0c', fa: 0.12, dark: '#001208', lite: '#9fd8b0', k: 0.4, w: 2 }),   // the baize nap pressed flat
+    velvet: (g, H, t) => dent(g, H, t, { fill: '#100006', fa: 0.3, dark: '#000', lite: '#ff8aa4', k: 0.5, w: 2.4 }),   // crushed pile
+    midnight: (g, H, t) => dent(g, H, t, { fill: '#00000c', fa: 0.16, dark: '#000006', lite: '#9fb2ea', k: 0.42, w: 1.8 }),   // pressed into the leather
+    gum: (g, H, t) => dent(g, H, t, { fill: '#7a1f48', fa: 0.14, dark: '#7a1f48', lite: '#fff3f8', k: 0.7, w: 2.4 }),   // the soft mat still holds the shape
+    aurora: (g, H, t) => dent(g, H, t, { fill: '#05030e', fa: 0.2, dark: '#05030e', lite: '#b4f0e6', k: 0.38, w: 1.8 }),   // a shallow crease in the silk
+    marble: (g, H, t) => dent(g, H, t, { fill: '#6d6c68', fa: 0.1, dark: '#5d5c58', lite: '#ffffff', k: 0.6, w: 1.6 }),   // a socket cut into the slab
+    cork: (g, H, t) => {   // pressed into the cork, and the three pins that held the tile have left their holes
+      dent(g, H, t, { fill: '#3a1e08', fa: 0.2, dark: '#2a1404', lite: '#fbe6c4', k: 0.65, w: 2 });
+      const rnd = slotRng(H, t), P = H.hexXY(t.x, t.y, H.R - 7);
+      for (const i of [5, 1, 3]) { const [x, y] = P[i], dx = (rnd() - 0.5) * 3, dy = (rnd() - 0.5) * 3;
+        g.append(H.mk('circle', { cx: f1(x + dx + 0.4), cy: f1(y + dy + 0.5), r: 2, fill: '#fbe6c4', 'fill-opacity': 0.45 }), H.mk('circle', { cx: f1(x + dx), cy: f1(y + dy), r: 1.5, fill: '#1c0e06', 'fill-opacity': 0.85 })); }
+    },
+    walnut: (g, H, t) => {   // the tile kept the light off: the oil underneath stayed darker than the faded board around it
+      for (const [r, a] of [[H.R + 1.5, 0.1], [H.R - 0.5, 0.12], [H.R - 2.5, 0.14]]) g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, r), fill: '#120600', 'fill-opacity': a, 'stroke-linejoin': 'round' }));
+      g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R + 0.5), fill: 'none', stroke: '#0c0400', 'stroke-opacity': 0.3, 'stroke-width': 1.2, 'stroke-linejoin': 'round' }));   // the oil's tide line
+    },
+    chalk: (g, H, t) => {   // someone traced round the tile in chalk before it went; half wiped since
+      // two passes of the chalk, a little apart, each catching the board's grain (tiny breaks, never a dashed line)
+      const rnd = slotRng(H, t);
+      g.append(H.mk('polygon', { points: ptsOf(wobble(t, H.R + 1, rnd, 1.4, 4)), fill: '#dfe8df', 'fill-opacity': 0.05, stroke: '#eef3ea', 'stroke-opacity': 0.34, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'stroke-dasharray': '38 0.7 24 1.1 31 0.5 45 0.9' }),
+        H.mk('polygon', { points: ptsOf(wobble(t, H.R + 1.6, rnd, 1.8, 3)), fill: 'none', stroke: '#f4f7f0', 'stroke-opacity': 0.22, 'stroke-width': 1.1, 'stroke-linejoin': 'round', 'stroke-dasharray': '27 0.6 41 1 19 0.8' }));
+    },
+    graph: (g, H, t) => {   // its outline, pencilled lightly, the corners overshooting as a quick hand does
+      const rnd = slotRng(H, t), P = H.hexXY(t.x, t.y, H.R); let d = '';
+      for (let i = 0; i < 6; i++) { const a = P[i], b = P[(i + 1) % 6], ux = (b[0] - a[0]) / H.R, uy = (b[1] - a[1]) / H.R, o0 = 1 + rnd() * 2, o1 = 1 + rnd() * 2.5, jy = (rnd() - 0.5) * 0.8;
+        d += `M${f1(a[0] - ux * o0)} ${f1(a[1] - uy * o0 + jy)}L${f1(b[0] + ux * o1)} ${f1(b[1] + uy * o1 - jy)}`; }
+      g.append(H.mk('path', { d, fill: 'none', stroke: '#5f6672', 'stroke-opacity': 0.42, 'stroke-width': 0.9, 'stroke-linecap': 'round' }));
+    },
+    denim: (g, H, t) => {   // worn pale round its edges, the way a phone fades a pocket
+      g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R - 1), fill: '#b4c8e2', 'fill-opacity': 0.05, stroke: '#b4c8e2', 'stroke-opacity': 0.1, 'stroke-width': 8, 'stroke-linejoin': 'round' }),
+        H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R - 1), fill: 'none', stroke: '#c8d8ec', 'stroke-opacity': 0.2, 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+    },
+    goldleaf: (g, H, t) => {   // the leaf lifted with the tile: the red bole underneath shows, with a ragged gold edge
+      const rnd = slotRng(H, t), P = ptsOf(wobble(t, H.R - 1, rnd, 2.2, 5));
+      g.append(H.mk('polygon', { points: P, fill: '#521a10', 'fill-opacity': 0.82, stroke: '#f0d57a', 'stroke-opacity': 0.55, 'stroke-width': 0.9, 'stroke-linejoin': 'round' }));
+    },
+    stars: (g, H, t) => {   // a darker patch of sky, six faint stars at its corners joined like a constellation
+      const rnd = slotRng(H, t), P = H.hexXY(t.x, t.y, H.R - 2).map(([x, y]) => [x + (rnd() - 0.5) * 3, y + (rnd() - 0.5) * 3]);
+      g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R - 2), fill: '#000004', 'fill-opacity': 0.3 }),
+        H.mk('polygon', { points: ptsOf(P), fill: 'none', stroke: '#a9b8ee', 'stroke-opacity': 0.26, 'stroke-width': 0.7, 'stroke-linejoin': 'round' }));
+      for (const [x, y] of P) g.append(H.mk('circle', { cx: f1(x), cy: f1(y), r: f1(0.9 + rnd() * 0.7), fill: '#e8eeff', 'fill-opacity': 0.85 }));
+    },
+  };
 
   // ---- Card Table: green wool baize, napped and brushed one way, in a French-polished mahogany rail
   T.felt = {
@@ -9608,7 +9673,6 @@ defSkins((() => {
       layers(el, [[lamp(0.12, 0.34)], [`url(${B.fib})`, '128px 128px', '0 0', 'repeat', 'overlay'], [`url(${B.url})`, 'cover', 'center']],
         Object.assign({ backgroundColor: '#22603f', borderRadius: '3px', color: '#e8f2ea', boxShadow: 'inset 3px 4px 6px rgba(0,10,4,.6), inset 0 0 14px rgba(0,10,4,.35), ' + shadowOut() }, frameCss(B.frame, B.b, B.S)));
     },
-    under(g, H, info) { imprints(info, g, H, { fill: '#001a0c', fa: 0.12, dark: '#001208', lite: '#9fd8b0', k: 0.4, w: 2 }); },
   };
 
   // ---- Midnight: a midnight-blue pebble-grain leather desk pad, saddle-stitched round the edge
@@ -9877,7 +9941,6 @@ defSkins((() => {
         { backgroundColor: '#4a0d1e', borderRadius: '22px', border: 'none', color: '#f6dde3',
           boxShadow: 'inset 5px 6px 9px -3px rgba(255,120,145,.34), inset 2px 2px 3px rgba(255,170,185,.2), inset -6px -7px 12px -2px rgba(10,0,4,.75), inset 0 0 24px rgba(20,0,6,.45), ' + shadowOut() });
     },
-    under(g, H, info) { imprints(info, g, H, { fill: '#100006', fa: 0.3, dark: '#000', lite: '#ff8aa4', k: 0.5, w: 2.4 }); },
   };
 
   // ---- Marble: a polished slab of Carrara: grey veins wandering through white calcite, blurred where they lie
@@ -10055,7 +10118,7 @@ defSkins((() => {
   const items = {};
   for (const id of Object.keys(T)) {
     const m = T[id];
-    items[id] = { tray: { light: !!m.light, apply: (el, H) => m.apply(el, H), under: m.under }, preview: () => pvHTML(id) };
+    items[id] = { tray: { light: !!m.light, apply: (el, H) => m.apply(el, H), under: m.under, gone: SLOT[id] ? (g, t, H) => SLOT[id](g, H, t) : undefined }, preview: () => pvHTML(id) };
   }
   return { k: 'tray', ms: MS, pvms: PV, build() { tables(); }, items };
 })());
@@ -16821,7 +16884,8 @@ function drawBoardNow() {
   if (TM && TM.tray.under) TM.tray.under(under, H, { cells: CEN.map(([x, y], i) => ({ i, x, y, live: rem[i] > 0 })) });
   CELLS.forEach((c, i) => {
     const [x, y] = CEN[i];
-    if (rem[i] <= 0) { if (FM && FM.finish.gone) FM.finish.gone(gone, { i, x, y }, H); else gone.append(mk('polygon', { points: hexPts(x, y, S - 3), class: 'gonehex' })); tileEls.push(null); return; }
+    // an empty slot belongs to the tray: garden tiles on velvet leave velvet, any tiles on the garden bed leave dirt
+    if (rem[i] <= 0) { if (TM && TM.tray && TM.tray.gone) TM.tray.gone(gone, { i, x, y }, H); else gone.append(mk('polygon', { points: hexPts(x, y, S - 3), class: 'gonehex' })); tileEls.push(null); return; }
     const g = mk('g', { class: 'tile' + (sel.includes(i) ? ' sel' : ''), 'data-i': i });
     drawTile(g, i);
     tiles.append(g); tileEls.push(g);

@@ -7,10 +7,12 @@ defMedium((() => {
     names: { palette: 'Stub Inks', tray: 'Stub Paper', finish: 'Stub Print', font: 'Stub Type', counts: 'Stub Numbers', walls: 'Stub Rule', trail: 'Stub Line', party: 'Stub Party' },
     build(H) { const c = H.canvas(64, 64), x = c.getContext('2d'); x.fillStyle = '#f4efe2'; x.fillRect(0, 0, 64, 64); x.fillStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i < 200; i++) x.fillRect(Math.random() * 64, Math.random() * 64, 1, 1); this.paper = c.toDataURL(); },
     defs(defs, H) { defs.insertAdjacentHTML('beforeend', `<pattern id="${P}grain" width="64" height="64" patternUnits="userSpaceOnUse"><image href="${this.paper}" width="64" height="64"/></pattern>`); },
-    tray: { light: true, apply(el) { el.style.background = `url(${this.paper})`; }, under(g, H, b) {} },
+    tray: {
+      light: true, apply(el) { el.style.background = `url(${this.paper})`; }, under(g, H, b) {},
+      gone(g, t, H) { g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R - 2), fill: 'none', stroke: 'rgba(0,0,0,.25)', 'stroke-dasharray': '4 5' })); },
+    },
     finish: {
       tile(g, t, H) { H.mk && g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R), fill: t.sel ? '#fff6dc' : t.fill, stroke: '#1d1c1a', 'stroke-width': 2 })); },
-      gone(g, t, H) { g.append(H.mk('polygon', { points: H.hexPts(t.x, t.y, H.R - 2), fill: 'none', stroke: 'rgba(0,0,0,.25)', 'stroke-dasharray': '4 5' })); },
       ink(t) { return t.sel ? '#1d1c1a' : null; },
     },
     font: { letter(g, t, H) { const e = H.mk('text', { x: t.x, y: t.y - 4, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': 'Fredoka', 'font-weight': 700, 'font-size': 34, fill: t.tc }); e.textContent = t.letter; g.append(e); } },

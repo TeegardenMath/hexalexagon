@@ -429,6 +429,12 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        // the slot is just the Blue keyline, drawn dashed, and a ghost of pink screen where the tile was
+        g.append(el('polygon', { points: wobHex(t.x, t.y, H.R - 6, seedOf(t, 3)), fill: tex('P', 18), opacity: 0.55, transform: regT('P') }));
+        g.append(el('polygon', { points: wobHex(t.x, t.y, H.R - 2, seedOf(t, 9)), fill: 'none', stroke: tex('B', 100), 'stroke-width': 2, 'stroke-dasharray': '4 5', 'stroke-linecap': 'round', transform: regT('B') }));
+      },
       light: true,
       apply(e, H) { applyTray(e); },
     },
@@ -453,11 +459,6 @@ defMedium((() => {
           g.append(el('polygon', { points: ring, fill: 'none', stroke: PAPERF, 'stroke-width': 5.6, 'stroke-linejoin': 'round' }));
           g.append(el('polygon', { points: ring, fill: 'none', stroke: tex('P', 100), 'stroke-width': 4.2, 'stroke-linejoin': 'round', transform: regT('P'), style: MUL }));
         }
-      },
-      gone(g, t, H) {
-        // the slot is just the Blue keyline, drawn dashed, and a ghost of pink screen where the tile was
-        g.append(el('polygon', { points: wobHex(t.x, t.y, H.R - 6, seedOf(t, 3)), fill: tex('P', 18), opacity: 0.55, transform: regT('P') }));
-        g.append(el('polygon', { points: wobHex(t.x, t.y, H.R - 2, seedOf(t, 9)), fill: 'none', stroke: tex('B', 100), 'stroke-width': 2, 'stroke-dasharray': '4 5', 'stroke-linecap': 'round', transform: regT('B') }));
       },
       ink(t, H) { return null; },
     },

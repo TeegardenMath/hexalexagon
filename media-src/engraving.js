@@ -298,6 +298,21 @@ defMedium((() => {
     },
 
     tray: {
+      // the empty slot a used-up tile leaves: it belongs to the tray, so any tiles on this tray leave this
+      gone(g, t, H) {
+        // the stamp was lifted: a paler ghost where the leaf didn't tone, a torn hinge with a sliver of stamp, a pencilled note
+        const rnd = seedOf(t, 2), { x, y } = t;
+        mk('polygon', { points: hexS(x + 0.4, y + 0.5, 43.4), fill: '#fbf7ea', opacity: 0.42 }, g);
+        mk('polygon', { points: hexS(x + 0.4, y + 0.5, 43.4), fill: 'none', stroke: '#a89770', 'stroke-width': 0.5, opacity: 0.45, 'stroke-dasharray': '1.6 1.1' }, g);
+        const hg = mk('g', { transform: `translate(${f1(x)} ${f1(y - 22)}) rotate(${f1((rnd() - 0.5) * 10)})` }, g);
+        mk('rect', { x: -10, y: -5, width: 20, height: 9.5, fill: '#fffdf4', opacity: 0.62, stroke: '#cbbf9f', 'stroke-width': 0.35 }, hg);
+        mk('path', { d: 'M-10 -.3L10 -.3', stroke: '#b9ab86', 'stroke-width': 0.35 }, hg);
+        mk('path', { d: 'M-8.6 4.5L-7.8 2.7L-5.4 3.5L-3.3 2.4L-1 3.6L1.6 2.5L4.2 3.3L6.5 2.4L8.3 3.6L8.6 4.5Z', fill: PAPER, stroke: '#b9ab86', 'stroke-width': 0.25 }, hg);
+        let sl = RAMP[0]; try { sl = inkOf(H.fill(1)); } catch (e) {}
+        mk('path', { d: 'M-7.4 4.4L-6.2 3.6L7.4 3.5L8 4.4Z', fill: sl, opacity: 0.7 }, hg);
+        mk('text', { x: f1(x + 1), y: f1(y + 10), 'text-anchor': 'middle', 'font-family': 'Caveat,cursive', 'font-weight': 500, 'font-size': 11, fill: '#7c776c', opacity: 0.85, transform: `rotate(${f1((rnd() - 0.5) * 6 - 2)} ${f1(x)} ${f1(y)})` }, g).textContent = `No. ${t.i + 1}`;
+        mk('text', { x: f1(x), y: f1(y + 22), 'text-anchor': 'middle', 'font-family': 'Caveat,cursive', 'font-weight': 500, 'font-size': 8, fill: '#8a857a', opacity: 0.75 }, g).textContent = 'used up';
+      },
       light: true,
       apply(el, H) {
         const ready = fontsIn(), [top, bot] = bandsURL(ready);
@@ -372,20 +387,6 @@ defMedium((() => {
           const tx = mk('text', { 'font-family': "'Barlow Condensed',sans-serif", 'font-weight': 700, 'font-size': 5.3, fill: CANCEL, stroke: 'none', 'letter-spacing': 0.75, 'text-anchor': 'middle' }, cds);
           mk('textPath', { href: `#${P}cdsTop`, startOffset: '50%' }, tx).textContent = 'PORT SERIF · 6 DE 38';
         }
-      },
-      gone(g, t, H) {
-        // the stamp was lifted: a paler ghost where the leaf didn't tone, a torn hinge with a sliver of stamp, a pencilled note
-        const rnd = seedOf(t, 2), { x, y } = t;
-        mk('polygon', { points: hexS(x + 0.4, y + 0.5, 43.4), fill: '#fbf7ea', opacity: 0.42 }, g);
-        mk('polygon', { points: hexS(x + 0.4, y + 0.5, 43.4), fill: 'none', stroke: '#a89770', 'stroke-width': 0.5, opacity: 0.45, 'stroke-dasharray': '1.6 1.1' }, g);
-        const hg = mk('g', { transform: `translate(${f1(x)} ${f1(y - 22)}) rotate(${f1((rnd() - 0.5) * 10)})` }, g);
-        mk('rect', { x: -10, y: -5, width: 20, height: 9.5, fill: '#fffdf4', opacity: 0.62, stroke: '#cbbf9f', 'stroke-width': 0.35 }, hg);
-        mk('path', { d: 'M-10 -.3L10 -.3', stroke: '#b9ab86', 'stroke-width': 0.35 }, hg);
-        mk('path', { d: 'M-8.6 4.5L-7.8 2.7L-5.4 3.5L-3.3 2.4L-1 3.6L1.6 2.5L4.2 3.3L6.5 2.4L8.3 3.6L8.6 4.5Z', fill: PAPER, stroke: '#b9ab86', 'stroke-width': 0.25 }, hg);
-        let sl = RAMP[0]; try { sl = inkOf(H.fill(1)); } catch (e) {}
-        mk('path', { d: 'M-7.4 4.4L-6.2 3.6L7.4 3.5L8 4.4Z', fill: sl, opacity: 0.7 }, hg);
-        mk('text', { x: f1(x + 1), y: f1(y + 10), 'text-anchor': 'middle', 'font-family': 'Caveat,cursive', 'font-weight': 500, 'font-size': 11, fill: '#7c776c', opacity: 0.85, transform: `rotate(${f1((rnd() - 0.5) * 6 - 2)} ${f1(x)} ${f1(y)})` }, g).textContent = `No. ${t.i + 1}`;
-        mk('text', { x: f1(x), y: f1(y + 22), 'text-anchor': 'middle', 'font-family': 'Caveat,cursive', 'font-weight': 500, 'font-size': 8, fill: '#8a857a', opacity: 0.75 }, g).textContent = 'used up';
       },
       ink(t, H) { return BLACK; },   // classic letters sit on the paper vignette and counts on the paper tablet
     },
