@@ -20,34 +20,30 @@ npx wrangler d1 execute hexalexagon --local --file schema.sql
 npx wrangler dev
 ```
 
-Tested that way on 2026-12-25 with wrangler 4.177.0. Not yet tried: the real Google, real email, and the site over https.
+Tested that way on 2026-12-25 with wrangler 4.177.0.
 
-## Going live
+## Where it lives
 
-Charlie, in this order:
+Live at https://hexalexagon.com since 2026-12-25, with Google sign-in only. Real Google sign-in and saving have been tried there; emailed links haven't.
 
-1. Sign up to Cloudflare in Chrome ("Google" on its sign-up page is quickest) and buy the domain.
-2. Run `npx wrangler login` from `site/` and click Allow.
-3. In Google Cloud, press "Download JSON" on the client Claude has made, then run `node site/secrets.js`. It passes on the Google secret, makes up `PEPPER` (which keys the scrambled email addresses) and keeps a copy in this Mac's Keychain as `hexalexagon-pepper`. **Never change or lose it**: players who use emailed links would lose their way back to their accounts.
-
-Claude does the rest, asking first where it matters (agreeing to terms, putting the site or the Google app live, setting up mail forwarding, changing the Claude page):
-
-- `npx wrangler d1 create hexalexagon`, then the id and domain in `wrangler.jsonc`, the schema, and the deploy.
-- Google Cloud: a project, the consent screen (home page `https://DOMAIN/`, privacy page `https://DOMAIN/privacy`), and a "Web application" client with the redirect address `https://DOMAIN/auth/google/back`, asking only for `openid` and `email`. Then the Search Console record that proves the domain is ours, and the name check.
-- `privacy.html`: the date, and a contact address at the domain that Cloudflare forwards, so no personal address is published.
-- Later, for emailed links: Resend, with the domain verified. Charlie makes the account and enters `RESEND_KEY` with `npx wrangler secret put RESEND_KEY`; `MAIL_FROM` goes in `wrangler.jsonc`, and the site is built with `--email`.
+- Cloudflare (Charlie's account): the domain, the Worker, the D1 database, and `hello@hexalexagon.com`, which forwards to Charlie. The `google-site-verification` DNS record must stay, or Google stops trusting the domain.
+- Google Cloud (Charlie's account): project `hexalexagon`, client "Hexalexagon website", asking only for `openid` and `email`. The support address is the group `hexalexagon-help@googlegroups.com`. Changing the app's name, home page or privacy link means redoing the name check under Branding.
+- Secrets: `GOOGLE_CLIENT_SECRET` and `PEPPER`, put there by Charlie with `node site/secrets.js`. `PEPPER` keys the scrambled email addresses; a copy is in Charlie's Mac Keychain as `hexalexagon-pepper`. **Never change or lose it**: players who use emailed links would lose their way back to their accounts.
+- Not done: emailed links. They need a Resend account with the domain verified, `RESEND_KEY` entered by Charlie with `npx wrangler secret put RESEND_KEY`, `MAIL_FROM` in `wrangler.jsonc`, and a build with `--email`.
 
 ## Deploying (from `site/`)
-
-```bash
-npx wrangler d1 execute hexalexagon --remote --file schema.sql
-```
 
 ```bash
 node build.js && npx wrangler deploy
 ```
 
-After that, set `NEW_SITE` near the top of the script in `hexalexagon.html` and republish the Claude page, so it offers to carry progress over.
+If `schema.sql` changed, run this first:
+
+```bash
+npx wrangler d1 execute hexalexagon --remote --file schema.sql
+```
+
+Not done yet: set `NEW_SITE` near the top of the script in `hexalexagon.html` and republish the Claude page, so it offers to carry progress over.
 
 ## Running it
 

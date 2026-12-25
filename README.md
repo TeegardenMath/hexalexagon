@@ -11,7 +11,7 @@ Play it: https://claude.ai/artifact/VFsUwseb6b4j6jCZW7m8xW
 - `media-src/`: the twelve "media" style packs (collage, riso, lino, …), plus `build.js`, which inlines them and `skins-src/` into `hexalexagon.html`, and `shot.js`, a headless screenshot tool. `CONTRACT.md` describes the hooks a medium implements.
 - `skins-src/`: the per-category skin packs (tray, finish, font, counts, walls, trail, party). See `SKINS.md`.
 - `tools/`: checks that test the real game: puzzle codes never change, the achievement simulator, token economy. See `tools/README.md`.
-- `site/`: everything needed to run the game on its own site with sign-in and synced progress. Not live yet; see `site/README.md`.
+- `site/`: everything needed to run the game on its own site with sign-in and synced progress. Live at https://hexalexagon.com; see `site/README.md`.
 - `review/`: a page for reviewing word-list decisions.
 - `mockups/`: early style mockups.
 
