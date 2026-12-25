@@ -780,7 +780,7 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } cat
 /* ---------- dictionary + worker ---------- */
 // share link: the published artifact URL (the page itself runs in a sandboxed frame whose own URL isn't shareable)
 const SITE = window.HEX_SITE || null;   // set by site/build.js when the game runs on its own site
-const NEW_SITE = '';   // once the site is live, its address (https://…, no slash at the end): the Claude page then offers to carry progress there
+const NEW_SITE = 'https://hexalexagon.com';   // the game's own site (no slash at the end): the Claude page offers to carry progress there; '' hides the offer
 // arriving with progress from the Claude page (#bring=<progress code>), or back from signing in: put the address right before the game reads a puzzle code from it
 let bring = null;
 function takeBring() { const m = SITE && /^#bring=(HXL[01]\.[\w-]+)$/.exec(location.hash); if (!m) return false; bring = m[1]; history.replaceState(null, '', location.pathname); return true; }
