@@ -128,7 +128,7 @@ body.specimen .speclabel{display:block}body.specimen #board{pointer-events:none}
 .td{font-size:14px;color:var(--mute);line-height:1.35}
 .tr{margin-top:6px;font-size:13px;font-weight:600}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(10,12,18,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(3vh,12px) 16px;overflow-y:auto;overscroll-behavior:contain}
-.xfer{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}.xfer h3{font:600 20px Fredoka,system-ui,sans-serif;margin:0 0 4px}.xnote{color:var(--mute);font-size:14px;margin:0 0 10px}.xrow{display:flex;flex-wrap:wrap;gap:8px}#xAsk{margin-bottom:14px}.xfer button{font:600 14px Inter,system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}#xPaste{margin-top:10px;display:grid;gap:8px}#xPaste[hidden]{display:none}#xText{width:100%;font:16px/1.3 ui-monospace,Menlo,monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);resize:vertical}#xPaste button{justify-self:start}.xmsg{min-height:20px;font-size:14px;margin:8px 0 0}
+.xfer{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}.xfer h3{font:600 20px Fredoka,system-ui,sans-serif;margin:0 0 4px}.xnote{color:var(--mute);font-size:14px;margin:0 0 10px}.xrow{display:flex;flex-wrap:wrap;gap:8px}#xAsk{margin-bottom:14px}.xfer button{font:600 14px Inter,system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}#xPaste{margin-top:10px;display:grid;gap:8px}#xPaste[hidden]{display:none}#xText{width:100%;font:16px/1.3 ui-monospace,Menlo,monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);resize:vertical}#xPaste button{justify-self:start}.xsite{margin-bottom:14px}#xGoogle{display:inline-flex;align-items:center;gap:8px}#xMail{margin-top:8px}#xAddr{font:16px Inter,system-ui,sans-serif;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);flex:0 1 240px}.xmsg{min-height:20px;font-size:14px;margin:8px 0 0}
 .mbox{background:var(--bg);border:1px solid var(--line);border-radius:22px;width:min(900px,100%);padding:22px 20px 28px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .mhead{display:flex;align-items:flex-start;gap:12px}
 .mhead h2{font:700 32px/1.05 Fredoka,system-ui,sans-serif;margin:0}
@@ -358,6 +358,7 @@ body.gsp-open{overflow:hidden}
         </ul>
       </details>
       <div class="foot">Every puzzle is generated on the spot. Share this puzzle: <a id="shareLink" target="_blank" rel="noopener"></a> <button type="button" class="copybtn" id="copyLink">Copy</button></div>
+      <div class="foot" id="siteFoot" hidden>Hexalexagon is a free word puzzle: trace words through a board of hexagonal tiles. <button type="button" class="copybtn" id="siteIn">Keep my progress on all my devices</button> <a href="/privacy">Privacy</a></div>
     </div>
   </div>
 </div>
@@ -372,6 +373,11 @@ body.gsp-open{overflow:hidden}
       <h3>Your progress</h3>
       <p class="xnote" id="xNote">This device keeps its own progress. To carry it to another device, copy a code here and paste it there.</p>
       <div class="xrow" id="xAsk" hidden><button type="button" id="xJoin">Combine with this account</button><button type="button" id="xSwitch">Use this account’s own progress</button></div>
+      <div class="xsite" id="xBring" hidden><p class="xnote" id="xBringT"></p><div class="xrow"><button type="button" id="xBringYes">Bring it in</button><button type="button" id="xBringNo">No thanks</button></div></div>
+      <div class="xsite" id="xIn" hidden><div class="xrow"><button type="button" id="xGoogle"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Sign in with Google</button></div>
+        <form class="xrow" id="xMail" hidden><input type="email" id="xAddr" autocomplete="email" required placeholder="Email address" aria-label="Email address"><button type="submit">Email me a sign-in link</button></form></div>
+      <div class="xrow xsite" id="xOut" hidden><button type="button" id="xSignOut">Sign out</button><button type="button" id="xDelete">Delete my account</button></div>
+      <p class="xnote" id="xMove" hidden>The game has a new home, where progress can follow you between devices. <a id="xMoveA" target="_blank" rel="noopener">Take my progress there</a>. If the link does nothing, copy a progress code here and paste it there.</p>
       <div class="xrow"><button type="button" id="xCopy">Copy progress code</button><button type="button" id="xPasteBtn">Paste a code from another device</button><button type="button" id="xSug" hidden>Copy my word notes</button></div>
       <div id="xPaste" hidden><textarea id="xText" rows="3" spellcheck="false" placeholder="Paste a progress code here"></textarea><button type="button" id="xMerge">Combine with this device</button></div>
       <p class="xmsg" id="xMsg" aria-live="polite"></p>
@@ -773,8 +779,14 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } cat
 
 /* ---------- dictionary + worker ---------- */
 // share link: the published artifact URL (the page itself runs in a sandboxed frame whose own URL isn't shareable)
+const SITE = window.HEX_SITE || null;   // set by site/build.js when the game runs on its own site
+const NEW_SITE = '';   // once the site is live, its address (https://…, no slash at the end): the Claude page then offers to carry progress there
+// arriving with progress from the Claude page (#bring=<progress code>), or back from signing in: put the address right before the game reads a puzzle code from it
+let bring = null;
+function takeBring() { const m = SITE && /^#bring=(HXL[01]\.[\w-]+)$/.exec(location.hash); if (!m) return false; bring = m[1]; history.replaceState(null, '', location.pathname); return true; }
+if (!takeBring() && SITE) try { const h = sessionStorage.getItem('hexlex:back'); sessionStorage.removeItem('hexlex:back'); if (h && !location.hash) history.replaceState(null, '', h); } catch (e) { /* no storage */ }
 const SHARE_BASE = 'https://claude.ai/artifact/VFsUwseb6b4j6jCZW7m8xW';
-function shareUrl(seed) { const local = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); return (local ? location.href.split('#')[0] : SHARE_BASE) + '#' + seed.toUpperCase(); }
+function shareUrl(seed) { const local = SITE || location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); return (local ? location.href.split(/[?#]/)[0] : SHARE_BASE) + '#' + seed.toUpperCase(); }
 function setShare(seed) { const a = $('shareLink'); if (!a) return; a.href = shareUrl(seed); a.textContent = a.href.replace(/^https?:\/\//, ''); }
 async function copyShare() {
   const url = $('shareLink').href, b = $('copyLink'); let ok = false;
@@ -806,26 +818,65 @@ function applyValid(fix) { if (!fix || !VALID) return; for (const w of fixList(f
 let claudeP = null, syncState = '';
 function claudeReady() { return claudeP || (claudeP = new Promise((res) => { let n = 0; const t = setInterval(() => { if (window.claude && window.claude.use) { clearInterval(t); res(window.claude); } else if (++n > 60) { clearInterval(t); res(null); } }, 100); })); }
 async function cuse(name) { const c = window.claude && window.claude.use ? window.claude : await claudeReady(); if (!c) return null; try { return await c.use(name); } catch (e) { return null; } }
-// live corrections the owner keeps in the artifact's database (doc dict/words): add/block bonus words without a republish.
+/* ---------- where progress and word notes are kept (tools/synctest.js runs both of these) ----------
+   One game file, two homes. On its own site (site/build.js sets HEX_SITE) a small server keeps them; as a Claude page, the page's database does.
+     who()            the signed-in player's id, or null. Throws if it can't tell
+     save(id)         that player's saved progress: get() gives the copy or null; set(copy, leaving) replaces the copy last got
+     liveWords()      word fixes made since the last release, or null
+     note(field, w)   pass on a suggested word ('words') or a target that shouldn't count ('report'): 'ok', 'full', or null if it couldn't be sent
+   Errors carry a code, as the Claude database's do. 'conflict': someone saved since the last get(), so get and merge again. 'signed_out': say so and stop. */
+const claudeStore = {
+  site: false, gap: 0, db: null,
+  async who() { const [db, user] = await Promise.all([cuse('db'), cuse('user')]); this.db = db; return db && user ? user.id() : null; },
+  save(id) { const ref = this.db.doc('data/users/' + id + '/hexalexagon'); return { async get() { const s = await ref.get(); return s.exists ? s.data() : null; }, set: (v) => ref.set(v) }; },
+  async liveWords() { const db = await cuse('db'); if (!db) return null; const s = await db.doc('dict/words').get(); return s.exists ? s.data() : null; },
+  async note(field, w) {   // one doc per person (suggest/<id>), reviewed by the owner
+    const [db, user] = await Promise.all([cuse('db'), cuse('user')]); if (!db || !user) return null;
+    const ref = db.doc('suggest/' + (await user.id())), snap = await ref.get(), data = Object.assign({}, (snap.exists && snap.data()) || {}), m = Object.assign({}, data[field] || {});
+    if (Object.keys(m).length >= 300) return 'full';
+    m[w] = Date.now(); data[field] = m; await ref.set(data); return 'ok';
+  },
+};
+const siteStore = {
+  site: true, gap: 30e3,   // saves are at least this far apart, apart from the one on leaving
+  async call(method, path, body, more) {
+    const r = await fetch(path, Object.assign({ method, body, cache: 'no-store', credentials: 'same-origin' }, more));
+    if (r.ok) return r;
+    throw { code: { 401: 'signed_out', 409: 'conflict', 413: 'invalid_argument' }[r.status] || 'unavailable', status: r.status };
+  },
+  // the hxin cookie says it's worth asking, so signed-out players never trouble the server
+  async who() { if (!/(^|; )hxin=1/.test(document.cookie)) return null; try { return (await (await this.call('GET', '/api/me')).json()).id; } catch (e) { if (e && e.code === 'signed_out') return null; throw e; } },
+  save(id) {
+    const path = '/api/save/' + id, ver = (r) => r.headers.get('x-save-version'); let v = '0';
+    return {
+      get: async () => { const r = await this.call('GET', path), d = r.status === 204 ? null : await r.json(); v = ver(r); return d; },
+      set: async (data, leaving) => {
+        const body = JSON.stringify(data);   // keepalive lets a save outlive the page, but browsers refuse it above 64 KiB
+        v = ver(await this.call('PUT', path, body, { headers: { 'content-type': 'application/json', 'x-save-version': v }, keepalive: !!leaving && new Blob([body]).size < 60000 }));
+      },
+    };
+  },
+  async liveWords() { return (await this.call('GET', 'live-words.json')).json(); },
+  async note(field, w) { const r = await (await this.call('POST', '/api/note', JSON.stringify({ field, w }), { headers: { 'content-type': 'application/json' } })).json(); return r.full ? 'full' : 'ok'; },
+};
+const STORE = SITE ? siteStore : claudeStore;
+/* ---------- end of where progress is kept ---------- */
+// live corrections the owner keeps outside this file (the Claude page's doc dict/words, or the site's live-words.json): add/block bonus words without a new release.
 // They never touch board generation, so puzzle codes stay stable; target changes go in WORD_FIX (which reshuffles codes).
 async function loadLiveDict() {
-  try { const db = await cuse('db'); if (db) { const snap = await db.doc('dict/words').get(); if (snap.exists) { const f = snap.data() || {}; applyValid({ add: f.add, block: f.block }); } } } catch (e) { /* baked list only */ }
+  try { const f = await STORE.liveWords(); if (f) applyValid({ add: f.add, block: f.block }); } catch (e) { /* baked list only */ }
   fire({ type: 'dictload' });
 }
-// suggest a missing word, or report a target that shouldn't count: one doc per person (suggest/<id>), reviewed by the owner
+// suggest a missing word, or report a target that shouldn't count
 const suggested = new Set(), reported = new Set(); let sugChain = Promise.resolve();
 function suggestWord(w) { suggested.add(w); sugChain = sugChain.then(() => sendWord('words', w)); }
 function reportWord(w) { reported.add(w); sugChain = sugChain.then(() => sendWord('report', w)); }
 async function sendWord(field, w) {
   const ev = field === 'words' ? 'suggest' : 'report', W = w.toUpperCase();
-  const [db, user] = await Promise.all([cuse('db'), cuse('user')]);
   const local = () => { fire({ type: ev, w }); say('Noted! Send it in from Achievements → Copy my word notes', 'bonus'); };
-  if (!db || !user) { local(); return; }
   try {
-    const uid = await user.id(); const ref = db.doc('suggest/' + uid);
-    const snap = await ref.get(), data = Object.assign({}, (snap.exists && snap.data()) || {}), m = Object.assign({}, data[field] || {});
-    if (Object.keys(m).length >= 300) { say('That’s a lot of notes. Thank you!', 'bonus'); return; }
-    m[w] = Date.now(); data[field] = m; await ref.set(data);
+    const r = await STORE.note(field, w); if (!r) { local(); return; }
+    if (r === 'full') { say('That’s a lot of notes. Thank you!', 'bonus'); return; }
     say(field === 'words' ? 'Thanks! ' + W + ' is on the list for review' : 'Thanks! ' + W + ' will be looked at', 'bonus'); fire({ type: ev, w });
   } catch (e) { local(); }
 }
@@ -17177,7 +17228,7 @@ $('clearBtn').onclick = () => {
 $('submitBtn').onclick = () => { fire({ type: 'enter', n: sel.length }); submit(); };
 $('newBtn').onclick = newPuzzle; $('nextBtn').onclick = newPuzzle;
 document.querySelector('#win h3').addEventListener('click', () => { if (solved) celebrate('replay'); });
-window.addEventListener('hashchange', () => { const h = location.hash.slice(1).toLowerCase(); if (worker && P && h && h !== P.seed && /^[a-z0-9-]{1,24}$/.test(h)) { linkSeed = h; $('loading').hidden = false; request(h, 'main'); } });
+window.addEventListener('hashchange', () => { if (takeBring()) { if (P) history.replaceState(null, '', '#' + P.seed); AE.offerBring(); return; } const h = location.hash.slice(1).toLowerCase(); if (worker && P && h && h !== P.seed && /^[a-z0-9-]{1,24}$/.test(h)) { linkSeed = h; $('loading').hidden = false; request(h, 'main'); } });
 $('title').addEventListener('click', () => fire({ type: 'poke', n: ++pokes }));
 $('howSum').addEventListener('click', () => fire({ type: 'manual' }));
 $('clock').addEventListener('click', () => fire({ type: 'clock' }));
@@ -18796,9 +18847,10 @@ const AE = (() => {
   const TOKBY = {}; for (const [b, ids] of Object.entries(TOKB)) for (const id of ids.split(' ')) TOKBY[id] = +b;
   const tokOf = (d) => (d.vis === 'secret' ? 2 : 1) + Math.min(4, Math.max(TOKBY[d.id] || 0, d.sec === 'md' ? 2 : 0, d.lad && d.tier ? d.tier - 1 : 0));
   function tokens() { let e = 0, flat = 0; for (const d of D) if (A.un[d.id]) { e += tokOf(d); flat += d.vis === 'secret' ? 2 : 1; } return { earned: e, flat, bal: e + cnt('tok:back') - cnt('tok:spent'), pulls: cnt('tok:pulls'), dry: A.x.dry || 0 }; }
-  /* ----- saving, and syncing with the player's Claude account (tools/synctest.js plays several devices against this) -----
+  /* ----- saving, and syncing with the player's account (tools/synctest.js plays several devices against this) -----
      Everything is saved in this browser at once. If the page can reach the account, sync() then reads the account's copy,
-     merges, and writes back what is new. It never writes a copy it hasn't merged, except when the page is being hidden. */
+     merges, and writes back what is new. It never writes a copy it hasn't merged, except when the page is being hidden.
+     STORE (above) is the account: a Claude account on the Claude page, a player's sign-in on the game's own site. */
   const UIDK = 'hexlex:syncId', WAS = 'hexlex:ach:was', DAYMS = 864e5, LIMIT = 256 * 1024;
   const plain = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -18850,6 +18902,7 @@ const AE = (() => {
 
   const SYNCNOTE = { connecting: 'checking your Claude account…', cloud: 'synced to your Claude account', retry: 'saved in this browser; can’t reach your Claude account, trying again', local: 'saved in this browser only', denied: 'saved in this browser only', big: 'saved in this browser; too big to sync to your account', bad: 'saved in this browser; your account’s copy can’t be read', ask: 'saved in this browser; a different Claude account is signed in (see Your progress, below)' };
   const HAND = 'To carry your progress to another device, copy a code here and paste it there. Both devices end up with everything either one had.';
+  const own = (t) => (STORE.site ? t.replace(/Claude account/g, 'account') : t);
   const SYNCHELP = {
     connecting: 'Checking whether your progress can sync to your Claude account…',
     cloud: 'Synced to your Claude account automatically. A progress code still works as a backup or to share with a device that isn’t signed in.',
@@ -18861,18 +18914,21 @@ const AE = (() => {
     ask: 'This browser’s progress was synced to a different Claude account. Nothing syncs until you choose. Combining adds what’s here to the account that’s signed in now. Using that account’s own progress sets this one aside, and it comes back if you switch back to the first account.',
   };
   let diskOk = true;
-  const syncNote = () => ' · ' + (!diskOk && syncState !== 'cloud' ? 'this browser is blocking storage, so progress won’t be kept' : SYNCNOTE[syncState] || SYNCNOTE.connecting);
-  function setSync(s) { if (syncState === s) return; syncState = s; if (!modal.hidden) { renderSum(); renderXfer(); } }
+  const syncNote = () => ' · ' + (!diskOk && syncState !== 'cloud' ? 'this browser is blocking storage, so progress won’t be kept' : own(SYNCNOTE[syncState] || SYNCNOTE.connecting));
+  function setSync(s) { if (syncState === s) return; syncState = s; if (STORE.site) document.getElementById('siteIn').hidden = s !== 'local'; if (!modal.hidden) { renderSum(); renderXfer(); } }
 
+  const LOCALHELP = 'This browser keeps its own progress. Sign in to keep it on all your devices: what’s here comes with you. ' + HAND.replace('To carry', 'Or, to carry');
   let dbRef = null, ask = null, stopped = false, syncing = false, edits = 0, saved = 0, hidRev = -1, fails = 0, notBefore = 0, lastSync = 0, sTimer = 0;
   const WAITS = [5e3, 15e3, 60e3, 300e3];
   const later = (ms) => { clearTimeout(sTimer); sTimer = setTimeout(() => sync(), Math.max(ms, notBefore - Date.now())); };
   const retry = () => { const w = WAITS[Math.min(fails++, WAITS.length - 1)]; notBefore = Date.now() + w; later(w); };
   const inTime = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: 'unavailable' }), 20e3))]);
   function keep() { diskOk = store.set(LS, A) !== false; }
-  function persist() { keep(); edits++; if (dbRef) later(2500); }
+  const soon = () => later(Math.max(2500, STORE.gap - (Date.now() - lastSync)));
+  function persist() { keep(); edits++; if (dbRef) soon(); }
   function syncFailed(e) {
     const code = (e && e.code) || '';
+    if (code === 'signed_out') { dbRef = null; setSync('local'); return; }   // looked at again when the player comes back to the page
     // these can't succeed by trying again. invalid_argument is both "too big" and "you may not write here", which is what a view-only visitor gets
     if (/^(invalid_argument|transform_error|quota_exceeded|revoked|not_granted|capability_\w+)$/.test(code)) {
       dbRef = null; stopped = true; setSync(code === 'invalid_argument' && new Blob([JSON.stringify(A)]).size > LIMIT * 0.95 ? 'big' : 'denied');
@@ -18890,29 +18946,33 @@ const AE = (() => {
     syncing = true;
     try {
       if (!dbRef && !(await connect())) return;
-      const ref = dbRef, snap = await inTime(ref.get()), got = snap.exists ? snap.data() : null;
-      if (got && !readable(got)) { dbRef = null; stopped = true; setSync('bad'); return; }
-      if (got) absorb(got, back);
-      const r = edits;
-      if (!got || canon(A) !== canon(got)) await inTime(ref.set(copy(A)));
+      const ref = dbRef; let r;
+      for (let tries = 0; ; tries++) {
+        const got = await inTime(ref.get());
+        if (got && !readable(got)) { dbRef = null; stopped = true; setSync('bad'); return; }
+        if (got) absorb(got, back);
+        r = edits;
+        try { if (!got || canon(A) !== canon(got)) await inTime(ref.set(copy(A))); break; } catch (e) { if (!e || e.code !== 'conflict' || tries > 3) throw e; }   // another device got in first: take its copy in and try again
+      }
       saved = r; fails = 0; notBefore = 0; lastSync = Date.now(); setSync('cloud');
-      if (edits !== saved) later(2500);
+      if (edits !== saved) soon();
     } catch (e) { syncFailed(e); } finally { syncing = false; }
   }
   async function connect() {
-    const [db, user] = await Promise.all([cuse('db'), cuse('user')]), uid = user ? await user.id() : null, last = store.get(UIDK);
+    const uid = await inTime(STORE.who()), last = store.get(UIDK);
+    if (!uid && STORE.site) { setSync('local'); return false; }   // here, no player means signed out
     // no account: signed out, a visitor the page can't know, or a slow start. They look alike, so only a browser that has synced before says it's a hitch
-    if (!db || !uid) { setSync(last ? 'retry' : 'local'); retry(); return false; }
+    if (!uid) { setSync(last ? 'retry' : 'local'); retry(); return false; }
     if (last && last !== uid && nUn() > 0) {
-      ask = { db, uid, last }; setSync('ask');
-      notify('A different Claude account', 'This browser’s progress belongs to another account, so nothing is syncing yet. Tap to choose what to do.', () => { open(); const x = document.getElementById('xAsk'); if (x.scrollIntoView) x.scrollIntoView({ block: 'center' }); });
+      ask = { uid, last }; setSync('ask');
+      notify(own('A different Claude account'), 'This browser’s progress belongs to another account, so nothing is syncing yet. Tap to choose what to do.', () => { open(); const x = document.getElementById('xAsk'); if (x.scrollIntoView) x.scrollIntoView({ block: 'center' }); });
       return false;
     }
-    attach(db, uid); return true;
+    attach(uid); return true;
   }
-  function attach(db, uid) { dbRef = db.doc('data/users/' + uid + '/hexalexagon'); store.set(UIDK, uid); }
+  function attach(uid) { dbRef = STORE.save(uid); store.set(UIDK, uid); }
   document.getElementById('xJoin').addEventListener('click', () => {
-    if (!ask) return; const { db, uid, last } = ask; store.set(WAS, { uid: last, A }); ask = null; attach(db, uid); setSync('connecting'); sync(true);
+    if (!ask) return; const { uid, last } = ask; store.set(WAS, { uid: last, A }); ask = null; attach(uid); setSync('connecting'); sync(true);
   });
   document.getElementById('xSwitch').addEventListener('click', () => {
     if (!ask) return; const { uid, last } = ask, was = store.get(WAS);
@@ -18922,7 +18982,7 @@ const AE = (() => {
     ask = null; setSync('connecting'); later(3000); location.reload();   // (if the frame won't reload, syncing carries on from here)
   });
   // leaving: there may be no time to read first, so this one write goes straight out. It has merged everything up to the last sync
-  function onHide() { if (!dbRef || !lastSync || edits === saved || edits === hidRev) return; const r = hidRev = edits; dbRef.set(copy(A)).then(() => { saved = Math.max(saved, r); }, () => { hidRev = -1; }); }
+  function onHide() { if (!dbRef || !lastSync || edits === saved || edits === hidRev) return; const r = hidRev = edits; dbRef.set(copy(A), true).then(() => { saved = Math.max(saved, r); }, () => { hidRev = -1; }); }
   function onShow() { if (dbRef && edits === saved && !fails && Date.now() - lastSync < 15e3) return; fails = 0; notBefore = 0; sync(true); }
   document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? onHide() : onShow()));
   window.addEventListener('pagehide', onHide);
@@ -18955,9 +19015,11 @@ const AE = (() => {
   function pendingRep() { const sent = new Set((A.x && A.x.repSent) || []); return (A.s.rep || []).filter((w) => !sent.has(w)); }
   function renderXfer() {
     const n = document.getElementById('xNote'); if (!n) return;
-    n.textContent = SYNCHELP[syncState] || SYNCHELP.local;
+    n.textContent = STORE.site && syncState === 'local' ? LOCALHELP : own(SYNCHELP[syncState] || SYNCHELP.local);
     document.getElementById('xAsk').hidden = syncState !== 'ask';
     const n2 = pendingSug().length + pendingRep().length, b = document.getElementById('xSug'); b.hidden = !n2; b.textContent = `Copy my word notes (${n2})`;
+    if (STORE.site) { const out = syncState === 'local'; document.getElementById('xIn').hidden = !out; document.getElementById('xOut').hidden = out || syncState === 'connecting'; document.getElementById('siteIn').hidden = !out; }
+    else if (NEW_SITE) packA().then((code) => { document.getElementById('xMoveA').href = NEW_SITE + '/#bring=' + code; document.getElementById('xMove').hidden = false; });
   }
   document.getElementById('xCopy').addEventListener('click', async () => {
     const code = await packA();
@@ -18966,15 +19028,53 @@ const AE = (() => {
     ev({ type: 'xcopy' });
   });
   document.getElementById('xPasteBtn').addEventListener('click', () => { const p = document.getElementById('xPaste'); p.hidden = !p.hidden; if (!p.hidden) { document.getElementById('xText').value = ''; document.getElementById('xText').focus(); } });
+  function combine(data) { const before = nUn(); A = merge(A, data); persist(); renderBadge(); render(); try { syncLook(); checkStyleUnlocks(); } catch (e) {} return nUn() - before; }
+  const cameOver = (n) => `Combined. ${n} achievement${n === 1 ? '' : 's'} came across.`;
   document.getElementById('xMerge').addEventListener('click', async () => {
     const t = document.getElementById('xText'); let data;
     if (typeof saysRoot === 'function' && saysRoot(t.value) && attestRoot('box')) { t.value = ''; document.getElementById('xPaste').hidden = true; xMsg('Attested. Welcome home, root.'); return; }
     try { data = await unpackA(t.value); if (!readable(data) || !data.un) throw 0; } catch (e) { xMsg('That doesn’t look like a Hexalexagon progress code.', true); return; }
-    const before = nUn(); A = merge(A, data); persist(); renderBadge(); render(); try { syncLook(); checkStyleUnlocks(); } catch (e) {}
+    const n = combine(data);
     t.value = ''; document.getElementById('xPaste').hidden = true;
-    xMsg(`Combined. ${nUn() - before} achievement${nUn() - before === 1 ? '' : 's'} came across.`);
+    xMsg(cameOver(n));
     ev({ type: 'ximport' });
   });
+  // progress carried here by a link from the Claude page. The player says yes first, since a link could come from anyone
+  let bringing = null;
+  async function offerBring() {
+    const code = bring; bring = null; let data = null; try { data = await unpackA(code); } catch (e) { /* cut short on the way */ }
+    open(); const box = document.getElementById('xBring');
+    if (!data || !readable(data) || !data.un) { xMsg('The progress in that link didn’t arrive whole. On the old page, copy a progress code, then paste it here.', true); return; }
+    const n = Object.keys(data.un).filter((k) => BY[k]).length; bringing = data;
+    document.getElementById('xBringT').textContent = `This link carries progress from the game’s old page: ${n} achievement${n === 1 ? '' : 's'}. Bring it in only if it’s yours. It’s added to what’s here, and nothing is lost.`;
+    box.hidden = false; for (const ms of [0, 500]) setTimeout(() => { if (!box.hidden && box.scrollIntoView) box.scrollIntoView({ block: 'center' }); }, ms);   // again once the list above has settled
+  }
+  document.getElementById('xBringYes').addEventListener('click', () => { if (!bringing) return; const n = combine(bringing); bringing = null; document.getElementById('xBring').hidden = true; xMsg(cameOver(n)); ev({ type: 'ximport' }); });
+  document.getElementById('xBringNo').addEventListener('click', () => { bringing = null; document.getElementById('xBring').hidden = true; });
+  if (STORE.site) {
+    const el = (id) => document.getElementById(id); el('siteFoot').hidden = false; el('xMail').hidden = !SITE.email;
+    el('siteIn').addEventListener('click', () => { open(); el('xNote').scrollIntoView({ block: 'center' }); });
+    el('xGoogle').addEventListener('click', () => { try { sessionStorage.setItem('hexlex:back', location.hash); } catch (e) {} location.href = '/auth/google'; });
+    el('xMail').addEventListener('submit', async (e) => {
+      e.preventDefault(); xMsg('Sending…');
+      try { await STORE.call('POST', '/auth/email', JSON.stringify({ email: el('xAddr').value }), { headers: { 'content-type': 'application/json' } }); xMsg('Sent. Open the link in the email on this device, in this browser. It works for 15 minutes.'); }
+      catch (err) { xMsg(err && err.status === 429 ? 'Too many links have been sent just now. Try again later, or sign in with Google.' : err && err.status === 400 ? 'That doesn’t look like an email address.' : 'The email couldn’t be sent. Try again in a minute, or sign in with Google.', true); }
+    });
+    el('xSignOut').addEventListener('click', async () => {
+      try { if (dbRef && edits !== saved) await dbRef.set(copy(A)); } catch (e) { /* it stays in this browser, and syncs at the next sign-in */ }
+      try { await STORE.call('POST', '/auth/out'); } catch (e) { xMsg('Couldn’t reach the server, so you’re still signed in.', true); return; }
+      dbRef = null; ask = null; stopped = false; setSync('local'); xMsg('Signed out. This browser still has your progress.');
+    });
+    let sure = 0;
+    el('xDelete').addEventListener('click', async () => {
+      const b = el('xDelete');
+      if (Date.now() - sure > 10e3) { sure = Date.now(); b.textContent = 'Really delete it?'; xMsg('This deletes your account, its saved progress and your word notes from the server, for good. This browser keeps its copy. Press again to delete.', true); setTimeout(() => { b.textContent = 'Delete my account'; }, 10e3); return; }
+      sure = 0; b.textContent = 'Delete my account'; const ref = dbRef; dbRef = null;   // nothing may save from here on
+      try { const id = await STORE.who(); if (id) await STORE.call('DELETE', '/api/account/' + id); } catch (e) { dbRef = ref; xMsg('Couldn’t reach the server, so nothing was deleted. Try again in a minute.', true); return; }
+      ask = null; stopped = false; store.del(UIDK); store.del(WAS); setSync('local'); xMsg('Your account is deleted. This browser still has your progress.');
+    });
+    if (bring) setTimeout(offerBring, 800);
+  }
   document.getElementById('xSug').addEventListener('click', async () => {
     const ps = pendingSug(), pr = pendingRep(), t = 'Hexalexagon word notes. ' + (ps.length ? 'Add: ' + ps.join(', ') + '. ' : '') + (pr.length ? 'Shouldn’t count: ' + pr.join(', ') + '.' : '');
     if (await copyText(t.trim())) { xMsg('Copied. Send it to whoever runs the game.'); A.x.repSent = [...new Set([...(A.x.repSent || []), ...pr])]; persist(); renderXfer(); }
@@ -18986,7 +19086,7 @@ const AE = (() => {
 
   renderBadge();
   const notify = (title, text, onClick) => { queue.push({ custom: { title, text, onClick } }); pump(); };
-  return { ev, keys, name: (id) => BY[id] && BY[id].name, open, isOpen: () => !modal.hidden, count: () => nUn(), has: (id) => !!A.un[id], tokens, owns: (k) => (A.s['st:own'] || []).includes(k), nOwn: () => size('st:own'), getx: (k) => A.x[k], setx: (k, v) => { X(k, v); persist(); }, notify, _A: () => A, _defs: D, _errs: errs };
+  return { ev, keys, name: (id) => BY[id] && BY[id].name, open, isOpen: () => !modal.hidden, count: () => nUn(), has: (id) => !!A.un[id], tokens, owns: (k) => (A.s['st:own'] || []).includes(k), nOwn: () => size('st:own'), offerBring, getx: (k) => A.x[k], setx: (k, v) => { X(k, v); persist(); }, notify, _A: () => A, _defs: D, _errs: errs };
 })();
 
 { // a pull interrupted by a reload or closed tab still counts

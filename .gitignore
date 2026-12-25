@@ -6,3 +6,9 @@ mockups/backup/
 
 # tool output
 tools/.cache/
+
+# the built site, and its local test database
+site/public/
+site/.dev.db*
+site/.wrangler/
+site/node_modules/
