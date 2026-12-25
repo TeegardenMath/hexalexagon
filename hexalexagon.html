@@ -389,6 +389,7 @@ body.gsp-open{overflow:hidden}
       <div class="xsite" id="xIn" hidden><div class="xrow"><button type="button" id="xGoogle"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Sign in with Google</button></div>
         <form class="xrow" id="xMail" hidden><input type="email" id="xAddr" autocomplete="email" required placeholder="Email address" aria-label="Email address"><button type="submit">Email me a sign-in link</button></form></div>
       <div class="xrow xsite" id="xOut" hidden><button type="button" id="xSignOut">Sign out</button><button type="button" id="xDelete">Delete my account</button></div>
+      <p class="xnote" id="xAgain" hidden>Is something from the Claude page missing? <a id="xAgainA">Get my progress again</a>. It’s added to what’s here, and nothing is lost.</p>
       <p class="xnote" id="xMove" hidden>The game has a new home, where progress can follow you between devices. <a id="xMoveA" target="_blank" rel="noopener">Take my progress there</a>. If the link does nothing, copy a progress code here and paste it there.</p>
       <div class="xrow"><button type="button" id="xCopy">Copy progress code</button><button type="button" id="xPasteBtn">Paste a code from another device</button><button type="button" id="xSug" hidden>Copy my word notes</button></div>
       <div id="xPaste" hidden><textarea id="xText" rows="3" spellcheck="false" placeholder="Paste a progress code here"></textarea><button type="button" id="xMerge">Combine with this device</button></div>
@@ -18952,10 +18953,16 @@ const AE = (() => {
   }
   /* Getting progress from the Claude page to the site. Neither can read the other, so it travels in a link: the site's bar leads to the
      Claude page (#take-my-progress), whose bar leads back with the progress in the address (#bring=<code>). */
-  let mTimer = 0, late = false, bringing = null, fromOld = false, bringCode = '';
-  const mEl = (id) => document.getElementById(id), nAch = (d) => { const n = Object.keys(d.un).filter((k) => BY[k]).length; return `${n} achievement${n === 1 ? '' : 's'}`; };
-  // the link has to be ready before it's clicked, or browsers block it as a pop-up; so it's made again whenever progress changes
-  function freshMove() { return packA().then((code) => { const to = NEW_SITE + '/#bring=' + code; if (syncState !== 'connecting' || late) mEl('moveA').href = to; mEl('xMoveA').href = to; mEl('xMove').hidden = false; return to; }); }
+  let mTimer = 0, mSeq = 0, late = false, settled = false, bringing = null, fromOld = false, bringCode = '';
+  const mEl = (id) => document.getElementById(id), count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const nAch = (d) => { const s = ((d.s || {})['st:own'] || []).length; return count(Object.keys(d.un).filter((k) => BY[k]).length, 'achievement') + (s ? ` and ${count(s, 'capsule skin')}` : ''); };
+  // The link holds a copy of A, so it waits until A is whole: looks from before the machine granted, and the account's copy read (or 6 seconds gone, and then the bar says what's missing)
+  const notYet = () => !settled || (syncState === 'connecting' && !late);
+  // it has to be ready before it's clicked, or browsers block it as a pop-up; so it's made again whenever progress changes
+  function freshMove() {
+    if (notYet()) { mSeq++; mEl('moveA').removeAttribute('href'); mEl('xMove').hidden = true; return; }
+    const v = ++mSeq; packA().then((code) => { if (v !== mSeq) return; mEl('moveA').href = mEl('xMoveA').href = NEW_SITE + '/#bring=' + code; mEl('xMove').hidden = false; });
+  }
   function showMove() {
     const show = (on) => { if (mEl('moveBar').hidden === !on) return; mEl('moveBar').hidden = !on; if (typeof placeToasts === 'function') placeToasts(); };
     if (STORE.site) {
@@ -18963,11 +18970,14 @@ const AE = (() => {
       mEl('moveT').textContent = offer ? `This link brings ${nAch(bringing)} from ${fromOld ? 'the game’s old address' : 'the Claude page'}. Bring them in only if they’re yours. They’re added to what’s here, and nothing is lost.` : 'Played before, on the Claude page? Your progress is still there. Bring it here in two taps.';
       mEl('moveA').textContent = 'Get my progress'; show(offer || !(bring || A.x.brought || store.get('hexlex:moveNo')));
     } else if (NEW_SITE) {
-      const wait = syncState === 'connecting' && !late, none = TAKE && !wait && !Object.keys(A.wm).length;
-      mEl('moveT').textContent = none ? 'There’s no progress in this browser yet. If you played on another device or browser, open this page there. If you were signed in to Claude, sign in first.' : TAKE ? 'Found your progress. One more tap takes it to hexcessive.com.' : 'Hexalexagon is now Hexcessive! Its new home syncs your progress between devices.';
-      if (wait && TAKE) mEl('moveT').textContent = 'Finding your progress…';
-      mEl('moveA').textContent = 'Take my progress there'; mEl('moveA').target = '_blank'; mEl('moveA').rel = 'noopener'; mEl('moveA').hidden = none; mEl('moveCopy').hidden = none || !TAKE;
-      show(TAKE || !store.get('hexlex:moveNo')); if (!wait) freshMove();
+      const wait = notYet(), none = !wait && !Object.keys(A.wm).length, have = `Ready to take: ${nAch(A)}.`;
+      const part = syncState === 'ask' ? ' Your Claude account has other progress that isn’t in this. To take both, first choose “Combine” under Achievements, Your progress.'
+        : syncState === 'connecting' || syncState === 'retry' ? ' That’s only what’s in this browser: your Claude account isn’t answering yet. Wait a moment if you expected more.'
+          : syncState === 'local' || syncState === 'denied' ? ' That’s only what’s in this browser. Expected more? Open this page where you usually play, signed in to Claude if you were then.' : '';
+      mEl('moveT').textContent = TAKE ? (wait ? 'Finding your progress…' : none ? 'There’s no progress in this browser yet. If you played on another device or browser, open this page there. If you were signed in to Claude, sign in first.' : have + part)
+        : 'Hexalexagon is now Hexcessive! Its new home syncs your progress between devices.' + (wait || none ? '' : ' ' + have + part);
+      mEl('moveA').textContent = 'Take my progress there'; mEl('moveA').target = '_blank'; mEl('moveA').rel = 'noopener'; mEl('moveA').hidden = TAKE && none; mEl('moveCopy').hidden = none || wait || !TAKE;
+      show(TAKE || !store.get('hexlex:moveNo')); freshMove();
     }
   }
   // open the progress panel at one of its parts, and go there again once the list above has settled
@@ -18981,7 +18991,7 @@ const AE = (() => {
   const inTime = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: 'unavailable' }), 20e3))]);
   function keep() { diskOk = store.set(LS, A) !== false; }
   const soon = () => later(Math.max(2500, STORE.gap - (Date.now() - lastSync)));
-  function persist() { keep(); edits++; if (dbRef) soon(); if (NEW_SITE && !STORE.site) { clearTimeout(mTimer); mTimer = setTimeout(freshMove, 800); } }
+  function persist() { keep(); edits++; if (dbRef) soon(); if (NEW_SITE && !STORE.site) { clearTimeout(mTimer); mTimer = setTimeout(showMove, 300); } }
   function syncFailed(e) {
     const code = (e && e.code) || '';
     if (code === 'signed_out') { dbRef = null; setSync('local'); return; }   // looked at again when the player comes back to the page
@@ -18994,7 +19004,7 @@ const AE = (() => {
   // device may go on now; in the middle of play it waits
   function absorb(data, back) {
     const m = merge(A, data), news = canon(m) !== canon(A); A = m;
-    if (news) { keep(); renderBadge(); if (!modal.hidden) render(); }
+    if (news) { keep(); renderBadge(); if (!modal.hidden) render(); if (NEW_SITE && !STORE.site) showMove(); }
     try { if (back) syncLook(); if (news) checkStyleUnlocks(); } catch (e) { /* the look can wait */ }
   }
   async function sync(back) {
@@ -19111,11 +19121,12 @@ const AE = (() => {
   mEl('moveYes').addEventListener('click', takeIn);
   mEl('moveNo').addEventListener('click', () => { if (bringing) { if (fromOld) store.set('hexlex:movedIn', 1); bringing = null; bringCode = ''; } else store.set('hexlex:moveNo', 1); mEl('moveBar').hidden = true; if (typeof placeToasts === 'function') placeToasts(); });
   mEl('moveCopy').addEventListener('click', async () => { mEl('moveCopy').textContent = (await copyText(mEl('moveA').href)) ? 'Copied: paste it in the address bar' : 'Copying is blocked here'; });
-  if (NEW_SITE && !STORE.site) setTimeout(() => { late = true; showMove(); }, 6000);   // an account that is slow to answer shouldn't hold the link back
+  if (NEW_SITE && !STORE.site) { setTimeout(() => { settled = true; showMove(); }, 2600); setTimeout(() => { late = true; showMove(); }, 6000); }   // an account that is slow to answer shouldn't hold the link back
   if (STORE.site) {
     const el = (id) => document.getElementById(id); el('siteFoot').hidden = false; el('xMail').hidden = !SITE.email;
     document.body.classList.add('ownsite'); showAcct(); showMove();
-    el('moveA').href = SHARE_BASE + '#take-my-progress'; el('moveA').addEventListener('click', () => store.set('hexlex:asked', Date.now()));
+    for (const id of ['moveA', 'xAgainA']) { el(id).href = SHARE_BASE + '#take-my-progress'; el(id).addEventListener('click', () => store.set('hexlex:asked', Date.now())); }
+    el('xAgain').hidden = false;
     // come back to the same puzzle, or to progress from a link that is still waiting for a yes
     const google = () => { try { sessionStorage.setItem('hexlex:back', bringCode ? '#bring=' + bringCode : location.hash); sessionStorage.setItem('hexlex:in', '1'); } catch (e) { /* no storage */ } location.href = '/auth/google'; };
     const signIn = () => (SITE.email ? openAt('xIn') : google());   // with emailed links on offer there's a choice to make first
