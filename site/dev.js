@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // The whole site on this computer, with a pretend Google and a pretend mailbox. Nothing leaves the machine.
-//   node site/dev.js [port] [--keep]     --keep: keep the database between runs (site/.dev.db)
+//   node site/dev.js [port] [--keep] [--email]     --keep: keep the database between runs (site/.dev.db); --email: also offer emailed links
 // Two devices: open http://localhost:8787 and http://127.0.0.1:8787, which browsers treat as strangers to each other.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { build, HEADERS } = require('./build'), { database, worker } = require('./local');
 const PORT = +(process.argv.slice(2).find((a) => /^\d+$/.test(a)) || 8787), TYPES = { html: 'text/html; charset=utf-8', json: 'application/json', webp: 'image/webp' };
 (async () => {
-  const OUT = build({ email: true }), DB = database(process.argv.includes('--keep') ? path.join(__dirname, '.dev.db') : ':memory:'); await DB.ready;
+  const OUT = build({ email: process.argv.includes('--email') }), DB = database(process.argv.includes('--keep') ? path.join(__dirname, '.dev.db') : ':memory:'); await DB.ready;
   const W = await worker(), codes = new Map(), at = `http://127.0.0.1:${PORT}`;
   const env = { DB, PEPPER: 'local-testing-only', GOOGLE_CLIENT_ID: 'local-client', GOOGLE_CLIENT_SECRET: 'local-secret', GOOGLE_AUTH_URL: at + '/dev/google', GOOGLE_TOKEN_URL: at + '/dev/token',
     SEND_MAIL: async (to, text) => { console.log(`\n--- email to ${to} ---\n${text}\n---`); } };

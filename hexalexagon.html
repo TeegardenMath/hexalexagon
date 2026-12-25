@@ -221,6 +221,11 @@ body.specimen .speclabel{display:block}body.specimen #board{pointer-events:none}
 #board.out .tile{opacity:.45}
 .fogq{font:700 30px Fredoka,system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;opacity:.35;pointer-events:none}
 @media(max-width:480px){header .stylebtn,header .achbtn{padding:10px 12px}#newBtn{padding:10px 14px}}
+/* the account button, on the game's own site only: last in the header, and beside the title on a phone */
+.ownsite header{position:relative}#acctBtn{display:inline-flex;align-items:center;gap:7px;position:relative;white-space:nowrap}#acctBtn svg{width:19px;height:19px;flex:none}#acctBtn.in{padding:10px 12px}#acctBtn.in #acctLbl{display:none}
+#acctBtn.ask::after{content:'';position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#e0533f;box-shadow:0 0 0 2px var(--bg)}
+#acctMenu{position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:min(290px,100%);display:grid;gap:8px;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--panel);box-shadow:0 12px 32px rgba(0,0,0,.28)}#acctMenu p{margin:0 0 4px;font-size:14px;color:var(--mute)}
+@media(max-width:560px){.ownsite header{row-gap:8px}.ownsite .code{flex-basis:100%;margin-top:-6px}#acctBtn{position:absolute;top:0;right:0}#acctMenu{top:52px}}
 .gmach{cursor:pointer}
 .gsplash{position:fixed;inset:0;z-index:55;background:#fbf8f0;animation:gspIn .4s ease-out;color:#1d1c1a;font-family:Inter,system-ui,sans-serif;color-scheme:light}
 @keyframes gspIn{from{opacity:0;transform:scale(1.03)}}
@@ -313,7 +318,9 @@ body.gsp-open{overflow:hidden}
       <button id="styleBtn" class="stylebtn" aria-label="Style"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-.6-.3-1-.6-1.4-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.2-4-7.5-9-7.5z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="14.5" cy="7" r="1.2" fill="currentColor"/></svg><span class="achlbl">Style</span></button>
       <button id="achBtn" class="achbtn" aria-label="Achievements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 16.5V21M7 3.5h10V9a5 5 0 0 1-10 0z"/><path d="M17 5.5h3V7a3.5 3.5 0 0 1-3.2 3.5M7 5.5H4V7a3.5 3.5 0 0 0 3.2 3.5"/></svg><span class="achlbl">Achievements</span><span id="achCount">0</span></button>
       <button id="newBtn" class="primary">New puzzle</button>
+      <button id="acctBtn" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/></svg><span id="acctLbl">Sign in</span></button>
     </div>
+    <div id="acctMenu" role="group" aria-label="Your account" hidden><p id="acctT" role="status"></p><button type="button" id="acctMore">Progress and account settings</button><button type="button" id="acctOut">Sign out</button></div>
   </header>
 
   <div class="game">
@@ -358,7 +365,7 @@ body.gsp-open{overflow:hidden}
         </ul>
       </details>
       <div class="foot">Every puzzle is generated on the spot. Share this puzzle: <a id="shareLink" target="_blank" rel="noopener"></a> <button type="button" class="copybtn" id="copyLink">Copy</button></div>
-      <div class="foot" id="siteFoot" hidden>Hexalexagon is a free word puzzle: trace words through a board of hexagonal tiles. <button type="button" class="copybtn" id="siteIn">Keep my progress on all my devices</button> <a href="/privacy">Privacy</a></div>
+      <div class="foot" id="siteFoot" hidden>Hexalexagon is a free word puzzle: trace words through a board of hexagonal tiles. <button type="button" class="copybtn" id="siteIn">Sign in to keep my progress on all my devices</button> <a href="/privacy">Privacy</a></div>
     </div>
   </div>
 </div>
@@ -784,7 +791,7 @@ const NEW_SITE = 'https://hexalexagon.com';   // the game's own site (no slash a
 // arriving with progress from the Claude page (#bring=<progress code>), or back from signing in: put the address right before the game reads a puzzle code from it
 let bring = null;
 function takeBring() { const m = SITE && /^#bring=(HXL[01]\.[\w-]+)$/.exec(location.hash); if (!m) return false; bring = m[1]; history.replaceState(null, '', location.pathname); return true; }
-if (!takeBring() && SITE) try { const h = sessionStorage.getItem('hexlex:back'); sessionStorage.removeItem('hexlex:back'); if (h && !location.hash) history.replaceState(null, '', h); } catch (e) { /* no storage */ }
+if (!takeBring() && SITE) try { const h = sessionStorage.getItem('hexlex:back'); sessionStorage.removeItem('hexlex:back'); if (h && !location.hash) { history.replaceState(null, '', h); takeBring(); } } catch (e) { /* no storage */ }
 const SHARE_BASE = 'https://claude.ai/artifact/VFsUwseb6b4j6jCZW7m8xW';
 function shareUrl(seed) { const local = SITE || location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); return (local ? location.href.split(/[?#]/)[0] : SHARE_BASE) + '#' + seed.toUpperCase(); }
 function setShare(seed) { const a = $('shareLink'); if (!a) return; a.href = shareUrl(seed); a.textContent = a.href.replace(/^https?:\/\//, ''); }
@@ -18665,10 +18672,10 @@ const AE = (() => {
       return;
     }
     if (queue[0].custom) {
-      const { title, text, onClick } = queue.shift().custom, el = document.createElement('div'); el.className = 'toast' + (small ? ' sm' : ''); el.style.setProperty('--c', '#c4568a');
-      el.append(badge({ name: 'S' }, true));
+      const { title, text, onClick, kind = 'Style' } = queue.shift().custom, el = document.createElement('div'); el.className = 'toast' + (small ? ' sm' : ''); el.style.setProperty('--c', kind === 'Style' ? '#c4568a' : '#4b8fc7');
+      el.append(badge({ name: kind }, true));
       const tx = document.createElement('div'); tx.className = 'tt';
-      const k = document.createElement('div'); k.className = 'tk'; k.textContent = 'Style';
+      const k = document.createElement('div'); k.className = 'tk'; k.textContent = kind;
       const n = document.createElement('div'); n.className = 'tn'; n.textContent = title;
       const ds = document.createElement('div'); ds.className = 'td'; ds.textContent = text;
       tx.append(k, n, ds); el.append(tx); tbox.append(el); requestAnimationFrame(() => el.classList.add('in'));
@@ -18915,7 +18922,21 @@ const AE = (() => {
   };
   let diskOk = true;
   const syncNote = () => ' · ' + (!diskOk && syncState !== 'cloud' ? 'this browser is blocking storage, so progress won’t be kept' : own(SYNCNOTE[syncState] || SYNCNOTE.connecting));
-  function setSync(s) { if (syncState === s) return; syncState = s; if (STORE.site) document.getElementById('siteIn').hidden = s !== 'local'; if (!modal.hidden) { renderSum(); renderXfer(); } }
+  function setSync(s) { if (syncState === s) return; syncState = s; if (STORE.site) showAcct(); if (!modal.hidden) { renderSum(); renderXfer(); } }
+
+  // the site's account button: "Sign in" goes straight to Google; signed in, it opens a small menu
+  const ACCTNOTE = { connecting: 'Checking your account…', cloud: 'Signed in. Your progress is saved to your account.', retry: 'Signed in, but the server can’t be reached right now. Your progress is safe in this browser and will be saved when it’s back.' };
+  function showAcct() {
+    const el = (id) => document.getElementById(id), out = syncState === 'local' || (syncState === 'connecting' && !/(^|; )hxin=1/.test(document.cookie)), b = el('acctBtn');
+    b.hidden = false; b.classList.toggle('in', !out); b.classList.toggle('ask', syncState === 'ask'); el('acctLbl').textContent = out ? 'Sign in' : 'Account'; b.title = out ? 'Keep your progress on all your devices' : 'Your account';
+    if (out) { b.removeAttribute('aria-expanded'); el('acctMenu').hidden = true; } else b.setAttribute('aria-expanded', String(!el('acctMenu').hidden));
+    el('siteIn').hidden = !out; el('acctT').textContent = ACCTNOTE[syncState] || own(SYNCHELP[syncState] || ''); el('acctMore').textContent = syncState === 'ask' ? 'Choose what to do' : 'Progress and account settings';
+    if (syncState === 'connecting') return;
+    let back = false; try { back = !!sessionStorage.getItem('hexlex:in'); sessionStorage.removeItem('hexlex:in'); } catch (e) { /* no storage */ }
+    if (back && syncState === 'cloud') tellAcct('Signed in', 'Your progress is saved to your account. Sign in on your other devices to pick it up there.');
+  }
+  // open the progress panel at one of its parts, and go there again once the list above has settled
+  function openAt(id) { open(); for (const ms of [0, 500]) setTimeout(() => { const x = document.getElementById(id); if (!x.hidden && x.scrollIntoView) x.scrollIntoView({ block: 'center' }); }, ms); }
 
   const LOCALHELP = 'This browser keeps its own progress. Sign in to keep it on all your devices: what’s here comes with you. ' + HAND.replace('To carry', 'Or, to carry');
   let dbRef = null, ask = null, stopped = false, syncing = false, edits = 0, saved = 0, hidRev = -1, fails = 0, notBefore = 0, lastSync = 0, sTimer = 0;
@@ -18965,7 +18986,7 @@ const AE = (() => {
     if (!uid) { setSync(last ? 'retry' : 'local'); retry(); return false; }
     if (last && last !== uid && nUn() > 0) {
       ask = { uid, last }; setSync('ask');
-      notify(own('A different Claude account'), 'This browser’s progress belongs to another account, so nothing is syncing yet. Tap to choose what to do.', () => { open(); const x = document.getElementById('xAsk'); if (x.scrollIntoView) x.scrollIntoView({ block: 'center' }); });
+      (STORE.site ? tellAcct : notify)(own('A different Claude account'), 'This browser’s progress belongs to another account, so nothing is syncing yet. Tap to choose what to do.', () => openAt('xAsk'));
       return false;
     }
     attach(uid); return true;
@@ -19040,31 +19061,41 @@ const AE = (() => {
     ev({ type: 'ximport' });
   });
   // progress carried here by a link from the Claude page. The player says yes first, since a link could come from anyone
-  let bringing = null;
+  let bringing = null, bringCode = '';
   async function offerBring() {
-    const code = bring; bring = null; let data = null; try { data = await unpackA(code); } catch (e) { /* cut short on the way */ }
-    open(); const box = document.getElementById('xBring');
-    if (!data || !readable(data) || !data.un) { xMsg('The progress in that link didn’t arrive whole. On the old page, copy a progress code, then paste it here.', true); return; }
+    const code = bringCode = bring; bring = null; let data = null; try { data = await unpackA(code); } catch (e) { /* cut short on the way */ }
+    const box = document.getElementById('xBring');
+    if (!data || !readable(data) || !data.un) { bringCode = ''; openAt('xMsg'); xMsg('The progress in that link didn’t arrive whole. On the old page, copy a progress code, then paste it here.', true); return; }
     const n = Object.keys(data.un).filter((k) => BY[k]).length; bringing = data;
     document.getElementById('xBringT').textContent = `This link carries progress from the game’s old page: ${n} achievement${n === 1 ? '' : 's'}. Bring it in only if it’s yours. It’s added to what’s here, and nothing is lost.`;
-    box.hidden = false; for (const ms of [0, 500]) setTimeout(() => { if (!box.hidden && box.scrollIntoView) box.scrollIntoView({ block: 'center' }); }, ms);   // again once the list above has settled
+    box.hidden = false; openAt('xBring');
   }
-  document.getElementById('xBringYes').addEventListener('click', () => { if (!bringing) return; const n = combine(bringing); bringing = null; document.getElementById('xBring').hidden = true; xMsg(cameOver(n)); ev({ type: 'ximport' }); });
-  document.getElementById('xBringNo').addEventListener('click', () => { bringing = null; document.getElementById('xBring').hidden = true; });
+  document.getElementById('xBringYes').addEventListener('click', () => { if (!bringing) return; const n = combine(bringing); bringing = null; bringCode = ''; document.getElementById('xBring').hidden = true; xMsg(cameOver(n)); ev({ type: 'ximport' }); });
+  document.getElementById('xBringNo').addEventListener('click', () => { bringing = null; bringCode = ''; document.getElementById('xBring').hidden = true; });
   if (STORE.site) {
     const el = (id) => document.getElementById(id); el('siteFoot').hidden = false; el('xMail').hidden = !SITE.email;
-    el('siteIn').addEventListener('click', () => { open(); el('xNote').scrollIntoView({ block: 'center' }); });
-    el('xGoogle').addEventListener('click', () => { try { sessionStorage.setItem('hexlex:back', location.hash); } catch (e) {} location.href = '/auth/google'; });
+    document.body.classList.add('ownsite'); showAcct();
+    // come back to the same puzzle, or to progress from a link that is still waiting for a yes
+    const google = () => { try { sessionStorage.setItem('hexlex:back', bringCode ? '#bring=' + bringCode : location.hash); sessionStorage.setItem('hexlex:in', '1'); } catch (e) { /* no storage */ } location.href = '/auth/google'; };
+    const signIn = () => (SITE.email ? openAt('xIn') : google());   // with emailed links on offer there's a choice to make first
+    const menu = (on) => { el('acctMenu').hidden = !on; showAcct(); };
+    el('acctBtn').addEventListener('click', () => (el('acctBtn').classList.contains('in') ? menu(el('acctMenu').hidden) : signIn()));
+    el('acctMore').addEventListener('click', () => { menu(false); openAt(syncState === 'ask' ? 'xAsk' : 'xNote'); });
+    document.addEventListener('pointerdown', (e) => { if (!el('acctMenu').hidden && !e.target.closest('#acctMenu, #acctBtn')) menu(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !el('acctMenu').hidden) { menu(false); el('acctBtn').focus(); } });
+    el('siteIn').addEventListener('click', signIn); el('xGoogle').addEventListener('click', google);
     el('xMail').addEventListener('submit', async (e) => {
       e.preventDefault(); xMsg('Sending…');
       try { await STORE.call('POST', '/auth/email', JSON.stringify({ email: el('xAddr').value }), { headers: { 'content-type': 'application/json' } }); xMsg('Sent. Open the link in the email on this device, in this browser. It works for 15 minutes.'); }
       catch (err) { xMsg(err && err.status === 429 ? 'Too many links have been sent just now. Try again later, or sign in with Google.' : err && err.status === 400 ? 'That doesn’t look like an email address.' : 'The email couldn’t be sent. Try again in a minute, or sign in with Google.', true); }
     });
-    el('xSignOut').addEventListener('click', async () => {
+    const signOut = async (tell) => {
       try { if (dbRef && edits !== saved) await dbRef.set(copy(A)); } catch (e) { /* it stays in this browser, and syncs at the next sign-in */ }
-      try { await STORE.call('POST', '/auth/out'); } catch (e) { xMsg('Couldn’t reach the server, so you’re still signed in.', true); return; }
-      dbRef = null; ask = null; stopped = false; setSync('local'); xMsg('Signed out. This browser still has your progress.');
-    });
+      try { await STORE.call('POST', '/auth/out'); } catch (e) { tell('Couldn’t reach the server, so you’re still signed in.', true); return; }
+      dbRef = null; ask = null; stopped = false; setSync('local'); tell('Signed out. This browser still has your progress.');
+    };
+    el('xSignOut').addEventListener('click', () => signOut(xMsg));
+    el('acctOut').addEventListener('click', () => signOut((t, bad) => { if (bad) el('acctT').textContent = t; else tellAcct('Signed out', 'This browser still has your progress.'); }));
     let sure = 0;
     el('xDelete').addEventListener('click', async () => {
       const b = el('xDelete');
@@ -19086,6 +19117,7 @@ const AE = (() => {
 
   renderBadge();
   const notify = (title, text, onClick) => { queue.push({ custom: { title, text, onClick } }); pump(); };
+  const tellAcct = (title, text, onClick) => { queue.unshift({ custom: { title, text, onClick, kind: 'Account' } }); pump(); };   // ahead of any waiting achievements
   return { ev, keys, name: (id) => BY[id] && BY[id].name, open, isOpen: () => !modal.hidden, count: () => nUn(), has: (id) => !!A.un[id], tokens, owns: (k) => (A.s['st:own'] || []).includes(k), nOwn: () => size('st:own'), offerBring, getx: (k) => A.x[k], setx: (k, v) => { X(k, v); persist(); }, notify, _A: () => A, _defs: D, _errs: errs };
 })();
 

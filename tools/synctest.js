@@ -48,7 +48,7 @@ return { AE, STORE, get state(){return syncState;}, get look(){return look;}, we
   for(const t of p.targets){ elapsed+=o.pace||9; found.add(t.w); order.push(t.w); solved=found.size===p.targets.length; pz.tt.push(Date.now()); AE.ev({type:'word',w:t.w,tgt:true,path:t.path,cleared:0,gap:9,m:'tap'}); if(solved) AE.ev({type:'solve'}); } } };`;
 function device(o = {}) {   // o: { cloud, uid, disk, skew, use(name) }, or { site, jar } for the game's own site
   const disk = o.disk || {}, els = {}, on = {}, skew = o.skew || 0;
-  const el = () => ({ style: { setProperty() {}, removeProperty() {} }, dataset: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, append() {}, prepend() {}, replaceChildren() {}, setAttribute() {}, getAttribute: () => null, addEventListener(t, f) { (this.h = this.h || {})[t] = f; }, focus() {}, remove() {}, getBoundingClientRect: () => ({ top: 0, left: 0, width: 0, height: 0 }), scrollIntoView() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, hidden: true, textContent: '', innerHTML: '', value: '' });
+  const el = () => ({ style: { setProperty() {}, removeProperty() {} }, dataset: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, append() {}, prepend() {}, replaceChildren() {}, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, addEventListener(t, f) { (this.h = this.h || {})[t] = f; }, focus() {}, remove() {}, getBoundingClientRect: () => ({ top: 0, left: 0, width: 0, height: 0 }), scrollIntoView() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, hidden: true, textContent: '', innerHTML: '', value: '' });
   const listen = (t, f) => { (on[t] = on[t] || []).push(f); };
   const document = { get cookie() { return Object.entries(o.jar || {}).map(([k, v]) => k + '=' + v).join('; '); }, visibilityState: 'visible', hidden: false, getElementById: (id) => els[id] || (els[id] = el()), createElement: el, createElementNS: el, addEventListener: listen, querySelector: () => null, querySelectorAll: () => [], body: el(), documentElement: el() };
   let dead = false;
@@ -179,6 +179,11 @@ test('saves from before this version still load, runs included', async () => {
 
 /* ----- the game's own site ----- */
 const siteTest = (name, f) => test('site: ' + name, async () => { const s = await new Site().open(); try { await f(s); } finally { s.DB.close(); } });
+siteTest('the header button says Sign in, then Account, then Sign in again', async (s) => {
+  const says = (d) => d.els.acctLbl.textContent, out = device({ site: s, jar: {} }); is('from the first moment', says(out), 'Sign in'); await wait(MIN); is('signed out', [says(out), out.els.acctBtn.hidden], ['Sign in', false]);
+  const a = device({ site: s, jar: await s.jar('g1') }); is('no flash of Sign in', says(a), 'Account'); await wait(MIN); is('signed in', says(a), 'Account'); ok(a.els.acctT.textContent, /saved to your account/.test(a.els.acctT.textContent));
+  a.play(PUZ[0]); await a.click('acctOut'); is('signed out again', [says(a), a.state], ['Sign in', 'local']); ok('saved on the way out', await (async () => { const c = await s.save(); return PUZ[0].targets.every((t) => t.w in c.wm); })()); is('errors', a.errs(), []);
+});
 siteTest('two devices signed in at once keep both sets of progress', async (s) => {
   const a = device({ site: s, jar: await s.jar('g1') }), b = device({ site: s, jar: await s.jar('g1') }); await wait(5e3);
   a.play(PUZ[0]); b.play(PUZ[1]); await wait(2 * MIN); for (const d of [a, b]) { d.hide(); await wait(MIN); d.show(); await wait(MIN); }
