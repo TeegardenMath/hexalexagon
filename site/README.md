@@ -22,14 +22,20 @@ npx wrangler dev
 
 Tested that way on 2026-12-25 with wrangler 4.177.0. Not yet tried: the real Google, real email, and the site over https.
 
-## Going live: steps only Charlie can do
+## Going live
 
-1. Make a Cloudflare account, and buy the domain there (Registrar).
-2. In Google Cloud, make a project and an OAuth client of type "Web application", with the redirect address `https://DOMAIN/auth/google/back`. Ask only for `openid` and `email`. Fill in Branding (home page `https://DOMAIN/`, privacy page `https://DOMAIN/privacy`), prove you own the domain in Search Console, publish the app and submit it for the name check.
-3. Approve `privacy.html`: fill in `[DATE]` and `[CONTACT ADDRESS]`.
-4. Sign in to Cloudflare's tool and create the database. From `site/`: `npm install`, `npx wrangler login`, `npx wrangler d1 create hexalexagon`. Put the id it prints in `wrangler.jsonc`, along with the Google client ID and the domain.
-5. Enter the secrets yourself (from `site/`): `npx wrangler secret put GOOGLE_CLIENT_SECRET` and `npx wrangler secret put PEPPER`. PEPPER is any long random password. **Keep a copy in your password manager**: without it, players who use emailed links lose their way back to their accounts.
-6. Later, for emailed links: a Resend account with the domain verified, `npx wrangler secret put RESEND_KEY`, and `MAIL_FROM` in `wrangler.jsonc`. Then build with `--email`.
+Charlie, in this order:
+
+1. Sign up to Cloudflare in Chrome ("Google" on its sign-up page is quickest) and buy the domain.
+2. Run `npx wrangler login` from `site/` and click Allow.
+3. In Google Cloud, press "Download JSON" on the client Claude has made, then run `node site/secrets.js`. It passes on the Google secret, makes up `PEPPER` (which keys the scrambled email addresses) and keeps a copy in this Mac's Keychain as `hexalexagon-pepper`. **Never change or lose it**: players who use emailed links would lose their way back to their accounts.
+
+Claude does the rest, asking first where it matters (agreeing to terms, putting the site or the Google app live, setting up mail forwarding, changing the Claude page):
+
+- `npx wrangler d1 create hexalexagon`, then the id and domain in `wrangler.jsonc`, the schema, and the deploy.
+- Google Cloud: a project, the consent screen (home page `https://DOMAIN/`, privacy page `https://DOMAIN/privacy`), and a "Web application" client with the redirect address `https://DOMAIN/auth/google/back`, asking only for `openid` and `email`. Then the Search Console record that proves the domain is ours, and the name check.
+- `privacy.html`: the date, and a contact address at the domain that Cloudflare forwards, so no personal address is published.
+- Later, for emailed links: Resend, with the domain verified. Charlie makes the account and enters `RESEND_KEY` with `npx wrangler secret put RESEND_KEY`; `MAIL_FROM` goes in `wrangler.jsonc`, and the site is built with `--email`.
 
 ## Deploying (from `site/`)
 
