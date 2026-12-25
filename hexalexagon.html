@@ -128,7 +128,7 @@ body.specimen .speclabel{display:block}body.specimen #board{pointer-events:none}
 .td{font-size:14px;color:var(--mute);line-height:1.35}
 .tr{margin-top:6px;font-size:13px;font-weight:600}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(10,12,18,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(3vh,12px) 16px;overflow-y:auto;overscroll-behavior:contain}
-.xfer{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}.xfer h3{font:600 20px Fredoka,system-ui,sans-serif;margin:0 0 4px}.xnote{color:var(--mute);font-size:14px;margin:0 0 10px}.xrow{display:flex;flex-wrap:wrap;gap:8px}.xfer button{font:600 14px Inter,system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}#xPaste{margin-top:10px;display:grid;gap:8px}#xPaste[hidden]{display:none}#xText{width:100%;font:16px/1.3 ui-monospace,Menlo,monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);resize:vertical}#xPaste button{justify-self:start}.xmsg{min-height:20px;font-size:14px;margin:8px 0 0}
+.xfer{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}.xfer h3{font:600 20px Fredoka,system-ui,sans-serif;margin:0 0 4px}.xnote{color:var(--mute);font-size:14px;margin:0 0 10px}.xrow{display:flex;flex-wrap:wrap;gap:8px}#xAsk{margin-bottom:14px}.xfer button{font:600 14px Inter,system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}#xPaste{margin-top:10px;display:grid;gap:8px}#xPaste[hidden]{display:none}#xText{width:100%;font:16px/1.3 ui-monospace,Menlo,monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);resize:vertical}#xPaste button{justify-self:start}.xmsg{min-height:20px;font-size:14px;margin:8px 0 0}
 .mbox{background:var(--bg);border:1px solid var(--line);border-radius:22px;width:min(900px,100%);padding:22px 20px 28px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .mhead{display:flex;align-items:flex-start;gap:12px}
 .mhead h2{font:700 32px/1.05 Fredoka,system-ui,sans-serif;margin:0}
@@ -371,6 +371,7 @@ body.gsp-open{overflow:hidden}
     <div class="xfer">
       <h3>Your progress</h3>
       <p class="xnote" id="xNote">This device keeps its own progress. To carry it to another device, copy a code here and paste it there.</p>
+      <div class="xrow" id="xAsk" hidden><button type="button" id="xJoin">Combine with this account</button><button type="button" id="xSwitch">Use this account’s own progress</button></div>
       <div class="xrow"><button type="button" id="xCopy">Copy progress code</button><button type="button" id="xPasteBtn">Paste a code from another device</button><button type="button" id="xSug" hidden>Copy my word notes</button></div>
       <div id="xPaste" hidden><textarea id="xText" rows="3" spellcheck="false" placeholder="Paste a progress code here"></textarea><button type="button" id="xMerge">Combine with this device</button></div>
       <p class="xmsg" id="xMsg" aria-live="polite"></p>
@@ -765,10 +766,10 @@ let found = new Set(), order = [], bonusFound = [], hints = 0, hintWord = null, 
 let rem = new Array(NC).fill(0), sel = [], typed = '', shownWalls = new Set(), justFound = null, msgTimer = null;
 let pz = null, loadedAt = 0, via = 'tap', idleSec = 0, admireSec = 0, bumpAt = -1, pokes = 0, snaked = false, sBack = 0, sMax = 0;
 const fire = (e) => { const ids = AE.ev(e); if (ids.length && pz) { pz.earned.push(...ids); save(); } if (ids.length) setTimeout(() => { checkStyleUnlocks(); checkModeUnlocks(); }, 60); return ids; };
-const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { const s = JSON.stringify(v); try { localStorage.setItem(k, s); } catch (e) {
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { const s = JSON.stringify(v); try { localStorage.setItem(k, s); return true; } catch (e) {
   // storage full: make room by dropping the resume saves of other puzzles (only the current one is ever read back), then try once more
-  if (!/quota/i.test((e && e.name) || '')) return;
-  try { for (const x of Object.keys(localStorage)) if (x.startsWith('hexlex:v2:p:') && x !== k) localStorage.removeItem(x); localStorage.setItem(k, s); } catch (e2) {} } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+  if (!/quota/i.test((e && e.name) || '')) return false;
+  try { for (const x of Object.keys(localStorage)) if (x.startsWith('hexlex:v2:p:') && x !== k) localStorage.removeItem(x); localStorage.setItem(k, s); return true; } catch (e2) { return false; } } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
 
 /* ---------- dictionary + worker ---------- */
 // share link: the published artifact URL (the page itself runs in a sandboxed frame whose own URL isn't shareable)
@@ -804,7 +805,7 @@ function applyValid(fix) { if (!fix || !VALID) return; for (const w of fixList(f
 // claude.ai runtime: window.claude may arrive a moment after this script runs
 let claudeP = null, syncState = '';
 function claudeReady() { return claudeP || (claudeP = new Promise((res) => { let n = 0; const t = setInterval(() => { if (window.claude && window.claude.use) { clearInterval(t); res(window.claude); } else if (++n > 60) { clearInterval(t); res(null); } }, 100); })); }
-async function cuse(name) { const c = await claudeReady(); if (!c) return null; try { return await c.use(name); } catch (e) { return null; } }
+async function cuse(name) { const c = window.claude && window.claude.use ? window.claude : await claudeReady(); if (!c) return null; try { return await c.use(name); } catch (e) { return null; } }
 // live corrections the owner keeps in the artifact's database (doc dict/words): add/block bonus words without a republish.
 // They never touch board generation, so puzzle codes stay stable; target changes go in WORD_FIX (which reshuffles codes).
 async function loadLiveDict() {
@@ -17251,13 +17252,17 @@ const AE = (() => {
   if (!A.wm) A.wm = {};
   if (!A.x) A.x = { t: 0 };
   const day = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const cnt = (k) => A.c[k] || 0;
-  const add = (k, n = 1) => (A.c[k] = cnt(k) + n);
+  // runs ("in a row" counts) go back to 0, so they can't live with the counts in A.c, where syncing keeps the larger number:
+  // they are extras, 'r:' + name, where the newer value wins. A save from before that still has its run in A.c.
+  const RUNS = new Set(['cleanRun', 'noskipRun', 'rerollRun', 'dry', 'st:same']);
+  const cnt = (k) => (RUNS.has(k) && A.x['r:' + k] !== undefined ? A.x['r:' + k] : A.c[k]) || 0;
+  const setRun = (k, n) => X('r:' + k, n);
+  const add = (k, n = 1) => (RUNS.has(k) ? setRun(k, cnt(k) + n) : (A.c[k] = cnt(k) + n));
   const maxc = (k, v) => { if (v > cnt(k)) A.c[k] = v; };
   const set = (k) => A.s[k] || (A.s[k] = []);
   const size = (k) => (A.s[k] || []).length;
   const put = (k, v, cap) => { const s = set(k); if (!s.includes(v) && (!cap || s.length < cap)) s.push(v); };
-  const X = (k, v) => { A.x[k] = v; A.x.t = Date.now(); return v; };
+  const X = (k, v) => { A.x[k] = v; A.x.t = Date.now(); (A.x.kt || (A.x.kt = {}))[k] = A.x.t; return v; };   // extras: each key has its own time in x.kt (x.t is for older copies of the game)
   const U = (id) => !!A.un[id];
   const sx = { t0: Date.now(), solves: 0, skips: 0, taps: [], schemes: [], hides: 0, quick: 0, clr: 0, keys: '', arrows: [] };
 
@@ -18473,7 +18478,7 @@ const AE = (() => {
     else if (e.type === 'mode' && e.kind === 'rule') { sx.rf = sx.rf || {}; sx.rf[e.id] = (sx.rf[e.id] || 0) + 1; }
     else if (pz && e.type === 'word' && e.tgt) { if (found.size > 1 && !pz.rotSince) pz.lazyNo = 1; pz.rotSince = 0; }
     if (e.type === 'word' && DEER.has(e.w)) put('deer', e.w);
-    if (e.type === 'style') { add('st:changes'); A.c['st:same'] = 0; sx.stT = (sx.stT || []).concat(Date.now()).slice(-12); if (e.how === 'random') sx.rand = (sx.rand || []).concat(Date.now()).slice(-12); for (const [id, , , o] of SETS) if (Object.entries(o).every(([k, v]) => look[k] === v)) put('st:sets', id); }
+    if (e.type === 'style') { add('st:changes'); setRun('st:same', 0); sx.stT = (sx.stT || []).concat(Date.now()).slice(-12); if (e.how === 'random') sx.rand = (sx.rand || []).concat(Date.now()).slice(-12); for (const [id, , , o] of SETS) if (Object.entries(o).every(([k, v]) => look[k] === v)) put('st:sets', id); }
     else if (e.type === 'styleLocked' && !e.secret) put('st:peek', e.k + ':' + e.id, 120);
     else if (e.type === 'pull') { add('tok:spent', e.cost); add('tok:pulls', e.res.length); let back = 0; for (const r of e.res) { if (r.isNew) put('st:own', r.k + ':' + r.id); else { back += r.back; sx.dupRun = (sx.dupRun || 0) + 1; } if (r.isNew) sx.dupRun = 0; put('cap:rar', r.rar); } if (back) add('tok:back', back); X('dry', e.dry); }
     else if (e.type === 'grant') { for (const k of e.keys) put('st:own', k); }
@@ -18485,7 +18490,7 @@ const AE = (() => {
       add('tiles', w.length);
       if (e.tgt) {
         add('words'); add('len' + w.length); if (w.length === 9) add('nine');
-        touchDay(); A.c.rerollRun = 0; pz.angles = pz.angles || []; if (!pz.angles.includes(pz.rot || 0)) pz.angles.push(pz.rot || 0); if (w.length >= 6 && w.endsWith('ing')) put('ing', w, 400);
+        touchDay(); setRun('rerollRun', 0); pz.angles = pz.angles || []; if (!pz.angles.includes(pz.rot || 0)) pz.angles.push(pz.rot || 0); if (w.length >= 6 && w.endsWith('ing')) put('ing', w, 400);
         if (!(w in A.wm)) { add('distinct'); if (cnt('distinct') <= 6000) A.wm[w] = 0; }
         if (w in A.wm) { A.wm[w]++; maxc('wmMax', A.wm[w]); }
         if (e.cleared > 0) { const c = CL(), r = remOf(); for (const x of e.path) if (!c[x] && r[x] === 0) c[x] = found.size; if (!solved) pz.ct = (pz.ct || []).concat(new Array(e.cleared).fill(Date.now())).slice(-12); pz.crun = (pz.crun || 0) + 1; } else pz.crun = 0;
@@ -18524,7 +18529,7 @@ const AE = (() => {
       X('recent', (A.x.recent || []).concat(elapsed).slice(-10));
       const sm = A.x.solveMin || {}; (sm[day()] = sm[day()] || []).push(hm()); X('solveMin', trim(sm, 3));
       const sh = A.x.solveHr || {}; (sh[day()] = sh[day()] || []).includes(d.getHours()) || sh[day()].push(d.getHours()); X('solveHr', trim(sh, 6));
-      if (hints === 0) { add('clean'); add('cleanRun'); maxc('cleanBest', cnt('cleanRun')); } else A.c.cleanRun = 0;
+      if (hints === 0) { add('clean'); add('cleanRun'); maxc('cleanBest', cnt('cleanRun')); } else setRun('cleanRun', 0);
       if (fresh() && pz.miss === 0 && bonusFound.length === 0) add('sharp');
       if (order[0] && order[0].length === maxLen()) add('opener');
       pz.solvedAt = Date.now(); X('solveTs', (A.x.solveTs || []).concat(Date.now()).slice(-5));
@@ -18542,7 +18547,7 @@ const AE = (() => {
     } else if (e.type === 'wall') add('walls');
     else if (e.type === 'reroll') {
       if (e.fresh) add('rerollRun');
-      if (!e.solved) { A.c.noskipRun = 0; add('skips'); sx.skips++; put('skipped', P.seed, 300); add('secs', e.el || 0); }
+      if (!e.solved) { setRun('noskipRun', 0); add('skips'); sx.skips++; put('skipped', P.seed, 300); add('secs', e.el || 0); }
     } else if (e.type === 'clear') { if (e.n > 0) add('clears'); sx.clr++; }
     else if (e.type === 'panel') add('panel');
     else if (e.type === 'manual') add('manual');
@@ -18575,7 +18580,7 @@ const AE = (() => {
       }
       if (!any && pass > 0) break;
     }
-    if (e.type === 'solve') { if (got.length || (pz && pz.earned && pz.earned.length)) A.c.dry = 0; else add('dry'); X('lastHints', hints); }
+    if (e.type === 'solve') { if (got.length || (pz && pz.earned && pz.earned.length)) setRun('dry', 0); else add('dry'); X('lastHints', hints); }
     if (e.type === 'load') { const t0 = A.x.t; X('lastDay', day()); X('lastT', Date.now()); X('tz', now().getTimezoneOffset()); A.x.t = t0; }   // opening the game isn't a change of settings: a device with stale extras mustn't win the sync merge just by loading
     const firstCol = (d) => d.id.startsWith('col:') && d.id.endsWith(':0') && COLS.filter(([k]) => U(`col:${k}:0`)).length === 1;
     for (const [d, note] of got) queue.push({ d, note, reveals: D.filter((x) => x.after === d.id || (x.after === 'col:any' && firstCol(d))) });
@@ -18673,10 +18678,9 @@ const AE = (() => {
   }
   function close() { pin = null; modal.hidden = true; document.body.style.overflow = ''; A.seenT = Date.now(); persist(); ev({ type: 'pclose', dt: Date.now() - openedAt }); }   // what unlocked while it was open was on show
   const total = () => D.filter(shown).length;
+  function renderSum() { document.getElementById('achSum').textContent = `${nUn()} of ${total()} unlocked · ${nSecret()} secrets found` + syncNote(); }
   function render() {
-    const n = nUn();
-    renderXfer();
-    document.getElementById('achSum').textContent = `${n} of ${total()} unlocked · ${nSecret()} secrets found` + ({ cloud: ' · synced to your Claude account', local: ' · saved in this browser (sign in to Claude to sync devices)', off: ' · saved in this browser (cloud sync unavailable)' }[syncState] || '');
+    renderXfer(); renderSum();
     body.innerHTML = ''; const toc = [];
     if (pin && pin.ids.length) {
       const sec = document.createElement('section'); sec.className = 'asec apin'; sec.id = 'apin';
@@ -18780,7 +18784,6 @@ const AE = (() => {
   }
 
   /* persistence: browser storage for speed, the artifact's private per-person store for keeps */
-  let dbRef = null, writing = false, dirty = false, wTimer = null;
   /* tokens: one per achievement, two per secret, plus up to four more for the hard ones. TOKB is how long a simulated
      year of play took to unlock each (+1 within a week, +2 a month, +3 four months, +4 rarer or never); a ladder's later
      rungs pay at least their tier less one, and a mode or layout solve +2. New achievements default to no bonus. */
@@ -18793,45 +18796,142 @@ const AE = (() => {
   const TOKBY = {}; for (const [b, ids] of Object.entries(TOKB)) for (const id of ids.split(' ')) TOKBY[id] = +b;
   const tokOf = (d) => (d.vis === 'secret' ? 2 : 1) + Math.min(4, Math.max(TOKBY[d.id] || 0, d.sec === 'md' ? 2 : 0, d.lad && d.tier ? d.tier - 1 : 0));
   function tokens() { let e = 0, flat = 0; for (const d of D) if (A.un[d.id]) { e += tokOf(d); flat += d.vis === 'secret' ? 2 : 1; } return { earned: e, flat, bal: e + cnt('tok:back') - cnt('tok:spent'), pulls: cnt('tok:pulls'), dry: A.x.dry || 0 }; }
-  function persist() { store.set(LS, A); if (dbRef) { dirty = true; clearTimeout(wTimer); wTimer = setTimeout(flush, 2500); } }
-  async function flush() {
-    if (!dbRef || writing || !dirty) return;
-    writing = true; dirty = false;
-    try { await dbRef.set(JSON.parse(JSON.stringify(A))); } catch (e) { if (e && e.code === 'unavailable') dirty = true; else { syncState = 'off'; dbRef = null; } }
-    writing = false; if (dirty) wTimer = setTimeout(flush, 2500);
-  }
+  /* ----- saving, and syncing with the player's Claude account (tools/synctest.js plays several devices against this) -----
+     Everything is saved in this browser at once. If the page can reach the account, sync() then reads the account's copy,
+     merges, and writes back what is new. It never writes a copy it hasn't merged, except when the page is being hidden. */
+  const UIDK = 'hexlex:syncId', WAS = 'hexlex:ach:was', DAYMS = 864e5, LIMIT = 256 * 1024;
+  const plain = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+  const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  const readable = (d) => plain(d) && ['un', 'c', 's', 'wm', 'x'].every((k) => d[k] === undefined || plain(d[k]));
+  const entries = (o, good) => Object.entries(o || {}).filter(([k, v]) => k !== '__proto__' && good(v));
+  // what each extra must look like to be believed, and the ones that combine by meaning (all others: the newer value wins)
+  const XTYPE = { recent: 'a', solveTs: 'a', rl: 'a', mylooks: 'a', repSent: 'a', look: 'o', mylook: 'o', break: 'o', pd: 'o', solveMin: 'o', solveHr: 'o', op: 'o', cl: 'o', iv: 'o', best: 'n', prevBest: 'n', lastT: 'n', lastHints: 'n', dry: 'n', tz: 'n', lastDay: 's' };
+  const xGood = (k, v) => { const t = k.startsWith('r:') ? 'n' : XTYPE[k]; return v !== undefined && (!t || (t === 'a' ? Array.isArray(v) : t === 'o' ? plain(v) : t === 'n' ? num(v) : typeof v === 'string')); };
+  const byDay = (keep) => (a, b) => { const m = {}; for (const o of [a, b]) for (const [d, l] of entries(o, Array.isArray)) m[d] = [...new Set((m[d] || []).concat(l.filter(num)))].sort((x, y) => x - y); return trim(m, keep); };
+  const tally = (a, b) => { const m = {}; for (const o of [a, b]) for (const [k, n] of entries(o, num)) m[k] = Math.max(m[k] || 0, n); return m; };
+  const latest = (max) => (a, b) => { const top = max(); return a > top ? b : b > top ? a : a > b ? a : b; };   // a time from a clock set ahead doesn't count
+  const XMERGE = {
+    best: (a, b) => (a > 0 && b > 0 ? Math.min(a, b) : a > 0 ? a : b),
+    pd: (a, b) => (a.d === b.d ? (a.n >= b.n ? a : b) : a.d > b.d ? a : b),
+    solveMin: byDay(3), solveHr: byDay(6), op: tally, cl: tally, iv: tally,
+    solveTs: (a, b) => [...new Set(a.concat(b).filter((t) => num(t) && t <= Date.now() + DAYMS))].sort((x, y) => x - y).slice(-5),
+    repSent: (a, b) => [...new Set(a.concat(b))].sort(),
+    lastT: latest(() => Date.now() + DAYMS), lastDay: latest(() => day(new Date(Date.now() + DAYMS))),
+  };
+  // everything either side has: earliest unlock times, larger counts, all set members, extras key by key. The order of the
+  // two sides doesn't matter, merging twice changes nothing, malformed entries are skipped, and the result shares nothing with a or b
   function merge(a, b) {
-    const m = blank();
+    const m = blank(), future = Date.now() + DAYMS; m.x.kt = {};
     for (const src of [a, b]) {
       if (!src) continue;
-      for (const [k, v] of Object.entries(src.un || {})) m.un[k] = m.un[k] ? Math.min(m.un[k], v) : v;
-      for (const [k, v] of Object.entries(src.c || {})) m.c[k] = Math.max(m.c[k] || 0, v);
-      for (const [k, v] of Object.entries(src.s || {})) { const s = m.s[k] || (m.s[k] = []); const seen = new Set(s); for (const x of v) if (!seen.has(x)) { s.push(x); seen.add(x); } }
-      for (const [k, v] of Object.entries(src.wm || {})) m.wm[k] = Math.max(m.wm[k] || 0, v);
-      // extras (look, saved looks, …) merge key by key: the newer side wins where both have a key, and a key only one
-      // side has is always kept (it used to be the whole object, so a device that had never saved a look could wipe one)
-      if (src.x) { const newer = (src.x.t || 0) >= (m.x.t || 0); for (const [k, v] of Object.entries(src.x)) if (k !== 't' && (newer || !(k in m.x))) m.x[k] = v; if (newer) m.x.t = src.x.t || 0; }
-      if (src.first && (!m.first || src.first < m.first)) m.first = src.first;
-      m.seenN = Math.max(m.seenN, src.seenN || 0);
-      if (src.seenT) m.seenT = Math.max(m.seenT || 0, src.seenT);
+      for (const [k, v] of entries(src.un, (v) => num(v) && v > 0)) m.un[k] = m.un[k] ? Math.min(m.un[k], v) : v;
+      for (const [k, v] of entries(src.c, num)) m.c[k] = Math.max(m.c[k] || 0, v);
+      for (const [k, v] of entries(src.wm, num)) m.wm[k] = Math.max(m.wm[k] || 0, v);
+      for (const [k, v] of entries(src.s, Array.isArray)) m.s[k] = [...new Set((m.s[k] || []).concat(v.filter((x) => typeof x === 'string' || num(x))))];
+      const sx = src.x || {}, kt = plain(sx.kt) ? sx.kt : null, at = (k) => { const t = kt ? kt[k] : sx.t; return num(t) && t <= future ? t : 0; };
+      for (const [k, v0] of entries(sx, () => true)) {
+        if (k === 't' || k === 'kt' || !xGood(k, v0)) continue;
+        const v = copy(v0), t = at(k), had = k in m.x, t0 = m.x.kt[k] || 0;
+        if (!had) m.x[k] = v;
+        else if (XMERGE[k]) m.x[k] = XMERGE[k](m.x[k], v);
+        else if (t > t0 || (t === t0 && JSON.stringify(v) > JSON.stringify(m.x[k]))) m.x[k] = v;
+        m.x.kt[k] = Math.max(t, t0);
+      }
+      if (num(sx.t) && sx.t <= future) m.x.t = Math.max(m.x.t, sx.t);
+      if (typeof src.first === 'string' && (!m.first || src.first < m.first)) m.first = src.first;
+      if (num(src.seenN)) m.seenN = Math.max(m.seenN, src.seenN);
+      if (num(src.seenT)) m.seenT = Math.max(m.seenT || 0, src.seenT);
     }
     return m;
   }
-  (async () => {
+  // the same progress always gives the same text, whatever order it was collected in
+  const canon = (o, sets) => (Array.isArray(o) ? JSON.stringify(sets ? o.slice().sort() : o) : plain(o) ? '{' + Object.keys(o).sort().map((k) => k + ':' + canon(o[k], sets || k === 's')).join() + '}' : JSON.stringify(o));
+
+  const SYNCNOTE = { connecting: 'checking your Claude account…', cloud: 'synced to your Claude account', retry: 'saved in this browser; can’t reach your Claude account, trying again', local: 'saved in this browser only', denied: 'saved in this browser only', big: 'saved in this browser; too big to sync to your account', bad: 'saved in this browser; your account’s copy can’t be read', ask: 'saved in this browser; a different Claude account is signed in (see Your progress, below)' };
+  const HAND = 'To carry your progress to another device, copy a code here and paste it there. Both devices end up with everything either one had.';
+  const SYNCHELP = {
+    connecting: 'Checking whether your progress can sync to your Claude account…',
+    cloud: 'Synced to your Claude account automatically. A progress code still works as a backup or to share with a device that isn’t signed in.',
+    retry: 'Your Claude account can’t be reached right now. Everything is saved in this browser and will sync when it’s back; reloading the page can help.',
+    local: 'This browser keeps its own progress, because Claude hasn’t given the page an account to save to. That happens when you’re signed out, and for most visitors on a shared link. ' + HAND,
+    denied: 'This browser keeps its own progress, because this link doesn’t let the game save to your account. ' + HAND,
+    big: 'Your progress has outgrown what one account save can hold, so it stays in this browser. ' + HAND,
+    bad: 'The copy in your Claude account is damaged, so the game left it alone and keeps your progress in this browser. ' + HAND,
+    ask: 'This browser’s progress was synced to a different Claude account. Nothing syncs until you choose. Combining adds what’s here to the account that’s signed in now. Using that account’s own progress sets this one aside, and it comes back if you switch back to the first account.',
+  };
+  let diskOk = true;
+  const syncNote = () => ' · ' + (!diskOk && syncState !== 'cloud' ? 'this browser is blocking storage, so progress won’t be kept' : SYNCNOTE[syncState] || SYNCNOTE.connecting);
+  function setSync(s) { if (syncState === s) return; syncState = s; if (!modal.hidden) { renderSum(); renderXfer(); } }
+
+  let dbRef = null, ask = null, stopped = false, syncing = false, edits = 0, saved = 0, hidRev = -1, fails = 0, notBefore = 0, lastSync = 0, sTimer = 0;
+  const WAITS = [5e3, 15e3, 60e3, 300e3];
+  const later = (ms) => { clearTimeout(sTimer); sTimer = setTimeout(() => sync(), Math.max(ms, notBefore - Date.now())); };
+  const retry = () => { const w = WAITS[Math.min(fails++, WAITS.length - 1)]; notBefore = Date.now() + w; later(w); };
+  const inTime = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: 'unavailable' }), 20e3))]);
+  function keep() { diskOk = store.set(LS, A) !== false; }
+  function persist() { keep(); edits++; if (dbRef) later(2500); }
+  function syncFailed(e) {
+    const code = (e && e.code) || '';
+    // these can't succeed by trying again. invalid_argument is both "too big" and "you may not write here", which is what a view-only visitor gets
+    if (/^(invalid_argument|transform_error|quota_exceeded|revoked|not_granted|capability_\w+)$/.test(code)) {
+      dbRef = null; stopped = true; setSync(code === 'invalid_argument' && new Blob([JSON.stringify(A)]).size > LIMIT * 0.95 ? 'big' : 'denied');
+    } else { setSync('retry'); retry(); }
+  }
+  // take in another copy of the progress. 'back': the player has just arrived or come back, so a look chosen on another
+  // device may go on now; in the middle of play it waits
+  function absorb(data, back) {
+    const m = merge(A, data), news = canon(m) !== canon(A); A = m;
+    if (news) { keep(); renderBadge(); if (!modal.hidden) render(); }
+    try { if (back) syncLook(); if (news) checkStyleUnlocks(); } catch (e) { /* the look can wait */ }
+  }
+  async function sync(back) {
+    if (syncing || stopped || ask) return;
+    syncing = true;
     try {
-      const [db, user] = await Promise.all([cuse('db'), cuse('user')]);
-      if (!db || !user) { syncState = 'local'; return; }
-      const uid = await user.id();
-      if (!uid) { syncState = 'local'; return; }
-      const ref = db.doc('data/users/' + uid + '/hexalexagon');
-      const snap = await ref.get();
-      const before = JSON.stringify(A);
-      if (snap.exists) A = merge(A, snap.data());
-      dbRef = ref; syncState = 'cloud'; store.set(LS, A); renderBadge(); if (!modal.hidden) render(); try { syncLook(); checkStyleUnlocks(); } catch (e) {}
-      if (!snap.exists || JSON.stringify(A) !== before || JSON.stringify(snap.data()) !== JSON.stringify(A)) { dirty = true; flush(); }
-    } catch (e) { syncState = 'off'; if (!modal.hidden) render(); /* stay on browser storage */ }
-  })();
-  window.addEventListener('pagehide', () => { if (dirty) flush(); });
+      if (!dbRef && !(await connect())) return;
+      const ref = dbRef, snap = await inTime(ref.get()), got = snap.exists ? snap.data() : null;
+      if (got && !readable(got)) { dbRef = null; stopped = true; setSync('bad'); return; }
+      if (got) absorb(got, back);
+      const r = edits;
+      if (!got || canon(A) !== canon(got)) await inTime(ref.set(copy(A)));
+      saved = r; fails = 0; notBefore = 0; lastSync = Date.now(); setSync('cloud');
+      if (edits !== saved) later(2500);
+    } catch (e) { syncFailed(e); } finally { syncing = false; }
+  }
+  async function connect() {
+    const [db, user] = await Promise.all([cuse('db'), cuse('user')]), uid = user ? await user.id() : null, last = store.get(UIDK);
+    // no account: signed out, a visitor the page can't know, or a slow start. They look alike, so only a browser that has synced before says it's a hitch
+    if (!db || !uid) { setSync(last ? 'retry' : 'local'); retry(); return false; }
+    if (last && last !== uid && nUn() > 0) {
+      ask = { db, uid, last }; setSync('ask');
+      notify('A different Claude account', 'This browser’s progress belongs to another account, so nothing is syncing yet. Tap to choose what to do.', () => { open(); const x = document.getElementById('xAsk'); if (x.scrollIntoView) x.scrollIntoView({ block: 'center' }); });
+      return false;
+    }
+    attach(db, uid); return true;
+  }
+  function attach(db, uid) { dbRef = db.doc('data/users/' + uid + '/hexalexagon'); store.set(UIDK, uid); }
+  document.getElementById('xJoin').addEventListener('click', () => {
+    if (!ask) return; const { db, uid, last } = ask; store.set(WAS, { uid: last, A }); ask = null; attach(db, uid); setSync('connecting'); sync(true);
+  });
+  document.getElementById('xSwitch').addEventListener('click', () => {
+    if (!ask) return; const { uid, last } = ask, was = store.get(WAS);
+    if (store.set(WAS, { uid: last, A }) === false) { xMsg('This browser has no room to set the current progress aside, so nothing was changed.', true); return; }
+    A = merge(blank(), was && was.uid === uid && readable(was.A) ? was.A : null); store.set(UIDK, uid); keep();
+    for (const k of ['look', 'lookShuffle', 'myLooks', 'myLook', 'break', 'styleSeen', 'medDone']) store.del('hexlex:' + k);   // the other player's
+    ask = null; setSync('connecting'); later(3000); location.reload();   // (if the frame won't reload, syncing carries on from here)
+  });
+  // leaving: there may be no time to read first, so this one write goes straight out. It has merged everything up to the last sync
+  function onHide() { if (!dbRef || !lastSync || edits === saved || edits === hidRev) return; const r = hidRev = edits; dbRef.set(copy(A)).then(() => { saved = Math.max(saved, r); }, () => { hidRev = -1; }); }
+  function onShow() { if (dbRef && edits === saved && !fails && Date.now() - lastSync < 15e3) return; fails = 0; notBefore = 0; sync(true); }
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? onHide() : onShow()));
+  window.addEventListener('pagehide', onHide);
+  // another tab saved: take its progress in, so this tab's next save doesn't drop it. If it changed accounts, start over
+  window.addEventListener('storage', (e) => {
+    if (e.key === UIDK && e.oldValue && e.newValue !== e.oldValue) { location.reload(); return; }
+    if (e.key === LS && e.newValue) try { const d = JSON.parse(e.newValue); if (readable(d)) absorb(d); } catch (err) { /* not ours */ }
+  });
+  setSync('connecting'); setTimeout(() => sync(true), 0);   // once the rest of the page is set up
 
   /* move progress between devices by hand: works for every viewer, signed in or not (link viewers can't use the database) */
   const b64u = (bin) => btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -18855,7 +18955,8 @@ const AE = (() => {
   function pendingRep() { const sent = new Set((A.x && A.x.repSent) || []); return (A.s.rep || []).filter((w) => !sent.has(w)); }
   function renderXfer() {
     const n = document.getElementById('xNote'); if (!n) return;
-    n.textContent = syncState === 'cloud' ? 'Synced to your Claude account automatically. A progress code still works as a backup or to share with a device that isn’t signed in.' : 'This device keeps its own progress. To carry it to another device, copy a code here and paste it there. Both devices end up with everything either one had.';
+    n.textContent = SYNCHELP[syncState] || SYNCHELP.local;
+    document.getElementById('xAsk').hidden = syncState !== 'ask';
     const n2 = pendingSug().length + pendingRep().length, b = document.getElementById('xSug'); b.hidden = !n2; b.textContent = `Copy my word notes (${n2})`;
   }
   document.getElementById('xCopy').addEventListener('click', async () => {
@@ -18868,7 +18969,7 @@ const AE = (() => {
   document.getElementById('xMerge').addEventListener('click', async () => {
     const t = document.getElementById('xText'); let data;
     if (typeof saysRoot === 'function' && saysRoot(t.value) && attestRoot('box')) { t.value = ''; document.getElementById('xPaste').hidden = true; xMsg('Attested. Welcome home, root.'); return; }
-    try { data = await unpackA(t.value); if (!data || typeof data !== 'object' || typeof data.un !== 'object') throw 0; } catch (e) { xMsg('That doesn’t look like a Hexalexagon progress code.', true); return; }
+    try { data = await unpackA(t.value); if (!readable(data) || !data.un) throw 0; } catch (e) { xMsg('That doesn’t look like a Hexalexagon progress code.', true); return; }
     const before = nUn(); A = merge(A, data); persist(); renderBadge(); render(); try { syncLook(); checkStyleUnlocks(); } catch (e) {}
     t.value = ''; document.getElementById('xPaste').hidden = true;
     xMsg(`Combined. ${nUn() - before} achievement${nUn() - before === 1 ? '' : 's'} came across.`);
