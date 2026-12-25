@@ -1,0 +1,8 @@
+{
+  "name": "hexalexagon-site",
+  "private": true,
+  "description": "Only for Cloudflare's command-line tool; the game and server need no packages.",
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

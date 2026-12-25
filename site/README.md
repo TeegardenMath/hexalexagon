@@ -10,15 +10,24 @@ node site/dev.js
 
 It has a pretend Google and prints emails to the terminal. `http://localhost:8787` and `http://127.0.0.1:8787` count as two devices. `node tools/synctest.js` plays devices against the real `worker.js`.
 
-Not yet tried: Cloudflare's own runtime, the real Google, and real email. Locally, SQLite stands in for D1.
+To run it on Cloudflare's own runtime instead (needs Node 22.19 or newer): `npm install` in `site/`, put the settings from the top of `worker.js` in `site/.dev.vars` (never committed; `GOOGLE_AUTH_URL` and `GOOGLE_TOKEN_URL` can point at the pretend Google that `dev.js` serves), then from `site/`:
+
+```bash
+npx wrangler d1 execute hexalexagon --local --file schema.sql
+```
+
+```bash
+npx wrangler dev
+```
+
+Tested that way on 2026-12-25 with wrangler 4.177.0. Not yet tried: the real Google, real email, and the site over https.
 
 ## Going live: steps only Charlie can do
 
 1. Make a Cloudflare account, and buy the domain there (Registrar).
 2. In Google Cloud, make a project and an OAuth client of type "Web application", with the redirect address `https://DOMAIN/auth/google/back`. Ask only for `openid` and `email`. Fill in Branding (home page `https://DOMAIN/`, privacy page `https://DOMAIN/privacy`), prove you own the domain in Search Console, publish the app and submit it for the name check.
 3. Approve `privacy.html`: fill in `[DATE]` and `[CONTACT ADDRESS]`.
-4. Say yes to installing Cloudflare's tool, sign it in, and create the database:
-   `npm install --prefix site wrangler`, then from `site/`: `npx wrangler login`, `npx wrangler d1 create hexalexagon`. Put the id it prints in `wrangler.jsonc`, along with the Google client ID and the domain.
+4. Sign in to Cloudflare's tool and create the database. From `site/`: `npm install`, `npx wrangler login`, `npx wrangler d1 create hexalexagon`. Put the id it prints in `wrangler.jsonc`, along with the Google client ID and the domain.
 5. Enter the secrets yourself (from `site/`): `npx wrangler secret put GOOGLE_CLIENT_SECRET` and `npx wrangler secret put PEPPER`. PEPPER is any long random password. **Keep a copy in your password manager**: without it, players who use emailed links lose their way back to their accounts.
 6. Later, for emailed links: a Resend account with the domain verified, `npx wrangler secret put RESEND_KEY`, and `MAIL_FROM` in `wrangler.jsonc`. Then build with `--email`.
 

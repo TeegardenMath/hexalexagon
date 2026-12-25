@@ -12,3 +12,4 @@ site/public/
 site/.dev.db*
 site/.wrangler/
 site/node_modules/
+site/.dev.vars
