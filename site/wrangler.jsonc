@@ -5,8 +5,9 @@
   "compatibility_date": "2026-12-01",
   // the game itself is served as static files, which are free; only sign-in, saves and word notes run the Worker
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/auth/*"] },
-  "d1_databases": [{ "binding": "DB", "database_name": "hexalexagon", "database_id": "FILL-IN-FROM-wrangler-d1-create" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "hexalexagon", "database_id": "94368040-04e2-497d-99e8-220ddc7929ec" }],
   "triggers": { "crons": ["17 4 * * *"] },
-  // once the domain is bought: "routes": [{ "pattern": "example.com", "custom_domain": true }], "workers_dev": false,
+  // only at our own address, not also on workers.dev, so players never end up with progress in two places
+  "routes": [{ "pattern": "hexalexagon.com", "custom_domain": true }], "workers_dev": false, "preview_urls": false,
   "vars": { "GOOGLE_CLIENT_ID": "", "MAIL_FROM": "" }
 }
