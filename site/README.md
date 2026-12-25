@@ -43,7 +43,7 @@ If `schema.sql` changed, run this first:
 npx wrangler d1 execute hexalexagon --remote --file schema.sql
 ```
 
-Not done yet: set `NEW_SITE` near the top of the script in `hexalexagon.html` and republish the Claude page, so it offers to carry progress over.
+The Claude page has offered to carry progress here since 2026-12-25 (`NEW_SITE` in `hexalexagon.html`; `''` hides the offer).
 
 ## Running it
 
