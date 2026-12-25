@@ -1,4 +1,4 @@
-# Hexalexagon's own site
+# Hexcessive's own site
 
 The same `hexalexagon.html`, served as static files, plus a small Cloudflare Worker (`worker.js`) and a D1 database (`schema.sql`) for sign-in, saved progress and word notes. The game picks its store by itself: `siteStore` here, `claudeStore` on the Claude page (search `where progress and word notes are kept` in `hexalexagon.html`).
 
@@ -24,9 +24,10 @@ Tested that way on 2026-12-25 with wrangler 4.177.0.
 
 ## Where it lives
 
-Live at https://hexalexagon.com since 2026-12-25, with Google sign-in only. Real Google sign-in and saving have been tried there; emailed links haven't.
+Live at https://hexcessive.com since 2026-12-25 (for its first few hours, at hexalexagon.com), with Google sign-in only. Emailed links haven't been tried with real mail.
 
-- Cloudflare (Charlie's account): the domain, the Worker, the D1 database, and `hello@hexalexagon.com`, which forwards to Charlie. The `google-site-verification` DNS record must stay, or Google stops trusting the domain.
+- Cloudflare (Charlie's account): both domains, the Worker, the D1 database, and `hello@hexcessive.com`, which forwards to Charlie. The `google-site-verification` DNS record must stay, or Google stops trusting the domain.
+- The old address, hexalexagon.com (paid until December 2027), is one letter from Michelle Fullwood's hexalexagons.com, so it forwards there. Browsers that played our game at the old address, and links to our puzzles, go to hexcessive.com instead, progress included. It is a separate one-page Worker: `moved/index.html`, deployed with `npx wrangler deploy -c moved.jsonc`.
 - Google Cloud (Charlie's account): project `hexalexagon`, client "Hexalexagon website", asking only for `openid` and `email`. The support address is the group `hexalexagon-help@googlegroups.com`. Changing the app's name, home page or privacy link means redoing the name check under Branding.
 - Secrets: `GOOGLE_CLIENT_SECRET` and `PEPPER`, put there by Charlie with `node site/secrets.js`. `PEPPER` keys the scrambled email addresses; a copy is in Charlie's Mac Keychain as `hexalexagon-pepper`. **Never change or lose it**: players who use emailed links would lose their way back to their accounts.
 - Not done: emailed links. They need a Resend account with the domain verified, `RESEND_KEY` entered by Charlie with `npx wrangler secret put RESEND_KEY`, `MAIL_FROM` in `wrangler.jsonc`, and a build with `--email`.

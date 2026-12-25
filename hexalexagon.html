@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Hexalexagon</title>
+<title>Hexcessive</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -315,7 +315,7 @@ body.gsp-open{overflow:hidden}
 
 <div class="wrap">
   <header>
-    <h1 id="title">Hexalexagon</h1>
+    <h1 id="title">Hexcessive</h1>
     <span class="code">Puzzle <b id="code">…</b> · <span id="clock">0:00</span> <span class="modetag" id="modeTag" hidden></span></span>
     <div class="hdr-actions">
       <button id="modeBtn" class="stylebtn" aria-label="Modes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"/><path d="M12 7.5l3.9 2.25v4.5L12 16.5l-3.9-2.25v-4.5z"/></svg></button>
@@ -370,7 +370,8 @@ body.gsp-open{overflow:hidden}
         </ul>
       </details>
       <div class="foot">Every puzzle is generated on the spot. Share this puzzle: <a id="shareLink" target="_blank" rel="noopener"></a> <button type="button" class="copybtn" id="copyLink">Copy</button></div>
-      <div class="foot" id="siteFoot" hidden>Hexalexagon is a free word puzzle: trace words through a board of hexagonal tiles. <button type="button" class="copybtn" id="siteIn">Sign in to keep my progress on all my devices</button> <a href="/privacy">Privacy</a></div>
+      <div class="foot">Inspired by <a href="https://hexalexagons.com/" target="_blank" rel="noopener">Hexalexagons</a>, a daily word game by Michelle Fullwood.</div>
+      <div class="foot" id="siteFoot" hidden>Hexcessive is a free word puzzle: trace words through a board of hexagonal tiles. <button type="button" class="copybtn" id="siteIn">Sign in to keep my progress on all my devices</button> <a href="/privacy">Privacy</a></div>
     </div>
   </div>
 </div>
@@ -791,13 +792,21 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } cat
 /* ---------- dictionary + worker ---------- */
 // share link: the published artifact URL (the page itself runs in a sandboxed frame whose own URL isn't shareable)
 const SITE = window.HEX_SITE || null;   // set by site/build.js when the game runs on its own site
-const NEW_SITE = 'https://hexalexagon.com';   // the game's own site (no slash at the end): the Claude page offers to carry progress there; '' hides the offer
+const NEW_SITE = 'https://hexcessive.com';   // the game's own site (no slash at the end): the Claude page offers to carry progress there; '' hides the offer
 // sent here by the new site to fetch progress: the Claude page's bar then leads with that
 const TAKE = !SITE && location.hash === '#take-my-progress'; if (TAKE) history.replaceState(null, '', location.pathname);
 // arriving with progress from the Claude page (#bring=<progress code>), or back from signing in: put the address right before the game reads a puzzle code from it
-let bring = null;
+let bring = null, bringOld = false, viaOld = false;
+// from the game's old address (site/moved/), which hands over what its browser storage held: #moved=<progress code>~<last puzzle>~<puzzle in the link>
+function takeMoved() {
+  const m = SITE && /^#moved=(HXL[01]\.[\w-]+)~([a-z0-9-]{0,24})~([a-z0-9-]{0,24})$/.exec(location.hash); if (!m) return false;
+  history.replaceState(null, '', location.pathname + (m[3] ? '#' + m[3] : ''));
+  if (store.get('hexlex:movedIn')) return true;   // only once per browser: after that, what's here is newer
+  bring = m[1]; bringOld = true; if (m[2] && !store.get('hexlex:last')) store.set('hexlex:last', m[2]); return true;
+}
 function takeBring() { const m = SITE && /^#bring=(HXL[01]\.[\w-]+)$/.exec(location.hash); if (!m) return false; bring = m[1]; history.replaceState(null, '', location.pathname); return true; }
-if (!takeBring() && SITE) try { const h = sessionStorage.getItem('hexlex:back'); sessionStorage.removeItem('hexlex:back'); if (h && !location.hash) { history.replaceState(null, '', h); takeBring(); } } catch (e) { /* no storage */ }
+if (takeMoved()) viaOld = !!SITE.old && document.referrer === SITE.old + '/';
+else if (!takeBring() && SITE) try { const h = sessionStorage.getItem('hexlex:back'); sessionStorage.removeItem('hexlex:back'); if (h && !location.hash) { history.replaceState(null, '', h); takeBring(); } } catch (e) { /* no storage */ }
 const SHARE_BASE = 'https://claude.ai/artifact/VFsUwseb6b4j6jCZW7m8xW';
 function shareUrl(seed) { const local = SITE || location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); return (local ? location.href.split(/[?#]/)[0] : SHARE_BASE) + '#' + seed.toUpperCase(); }
 function setShare(seed) { const a = $('shareLink'); if (!a) return; a.href = shareUrl(seed); a.textContent = a.href.replace(/^https?:\/\//, ''); }
@@ -1975,7 +1984,7 @@ defMedium((() => {
     // top left: crop mark, masthead overprinted on all three drums, register target, doodled sparkles
     const TL = block(300, 150, (c, drum) => {
       crop(c, drum, 7, 7, 1, 1);
-      for (const [k, dx, dy] of [['Y', 1, 0.9], ['P', 0.5, -0.3], ['B', 0, 0]]) drum(k, () => { c.font = '12px "Archivo Black", "Arial Black", sans-serif'; c.fillText('HEXALEXAGON', 11 + dx, 72 + dy); }, 0.8);
+      for (const [k, dx, dy] of [['Y', 1, 0.9], ['P', 0.5, -0.3], ['B', 0, 0]]) drum(k, () => { c.font = '12px "Archivo Black", "Arial Black", sans-serif'; c.fillText('HEXCESSIVE', 11 + dx, 72 + dy); }, 0.8);
       drum('B', () => { c.font = '700 6px "Space Mono", monospace'; c.letterSpacing = '1.1px'; c.fillText('ISSUE 06 · 3 DRUMS', 12, 82); });
       target(c, drum, 26, 112);
       spark(c, drum, 206, 17, 8, ['Y', 'P']); spark(c, drum, 222, 31, 4.5, ['P']);
@@ -2308,7 +2317,7 @@ defMedium((() => {
         let marks = '';
         for (const [col, dx, dy] of [[C.Y, -0.5, 0.5], [C.P, 0.5, -0.4], [C.B, 0, 0]]) marks += cm(-27, -20, 1, 1, col, dx, dy) + cm(27, -20, -1, 1, col, dx, dy) + cm(-27, 20, 1, -1, col, dx, dy) + cm(27, 20, -1, -1, col, dx, dy) + `<g transform="translate(${18 + dx} ${-1 + dy})" stroke="${col}" stroke-width=".5" fill="none" style="${MUL}"><circle r="2.4"/><path d="M-4.5 0h9M0 -4.5v9"/></g>`;
         const bar = [C.P, C.Y, C.B, '#f44b0d', '#5fae4a', '#5a3a95'].map((c, i) => `<rect x="${-21 + i * 3.6}" y="12" width="3.1" height="3" fill="${c}" style="${MUL}"/>`).join('');
-        const head = [[C.Y, 0.5, 0.5], [C.P, 0.25, -0.2], [C.B, 0, 0]].map(([c, dx, dy]) => `<text x="${-21 + dx}" y="${-8 + dy}" font-family="Archivo Black, Arial Black, sans-serif" font-size="5.6" fill="${c}" style="${MUL}">HEXALEXAGON</text>`).join('');
+        const head = [[C.Y, 0.5, 0.5], [C.P, 0.25, -0.2], [C.B, 0, 0]].map(([c, dx, dy]) => `<text x="${-21 + dx}" y="${-8 + dy}" font-family="Archivo Black, Arial Black, sans-serif" font-size="5.6" fill="${c}" style="${MUL}">HEXCESSIVE</text>`).join('');
         const stamp = `<g transform="translate(-9 4) rotate(-7)" opacity=".85"><rect x="-10" y="-4.5" width="20" height="9" rx="1" fill="none" stroke="#e0379a" stroke-width=".7"/><text x="0" y=".3" text-anchor="middle" dominant-baseline="central" font-family="Rubik Mono One, Arial Black, sans-serif" font-size="4" fill="#e0379a">№ 019</text></g>`;
         return svgW(`<rect x="-28" y="-21" width="56" height="42" fill="${C.paper}"/>${fl}${marks}${head}${stamp}${bar}<text x="22" y="17" text-anchor="end" font-family="Reenie Beanie, cursive" font-size="5.5" fill="#5e5a55" opacity=".8">19/200</text>`);
       },
@@ -17241,7 +17250,7 @@ $('clearBtn').onclick = () => {
 $('submitBtn').onclick = () => { fire({ type: 'enter', n: sel.length }); submit(); };
 $('newBtn').onclick = newPuzzle; $('nextBtn').onclick = newPuzzle;
 document.querySelector('#win h3').addEventListener('click', () => { if (solved) celebrate('replay'); });
-window.addEventListener('hashchange', () => { if (takeBring()) { if (P) history.replaceState(null, '', '#' + P.seed); AE.offerBring(); return; } const h = location.hash.slice(1).toLowerCase(); if (worker && P && h && h !== P.seed && /^[a-z0-9-]{1,24}$/.test(h)) { linkSeed = h; $('loading').hidden = false; request(h, 'main'); } });
+window.addEventListener('hashchange', () => { if (takeMoved() || takeBring()) { viaOld = false; if (P) history.replaceState(null, '', '#' + P.seed); if (bring) AE.offerBring(); return; } const h = location.hash.slice(1).toLowerCase(); if (worker && P && h && h !== P.seed && /^[a-z0-9-]{1,24}$/.test(h)) { linkSeed = h; $('loading').hidden = false; request(h, 'main'); } });
 $('title').addEventListener('click', () => fire({ type: 'poke', n: ++pokes }));
 $('howSum').addEventListener('click', () => fire({ type: 'manual' }));
 $('clock').addEventListener('click', () => fire({ type: 'clock' }));
@@ -18073,7 +18082,7 @@ const AE = (() => {
   on('cu', 'konami', 'Konami', '↑ ↑ ↓ ↓ ← → ← → B A', 'secret', 'keys', () => sx.arrows.join(' ').endsWith('ArrowUp ArrowUp ArrowDown ArrowDown ArrowLeft ArrowRight ArrowLeft ArrowRight b a'));
   on('cu', 'xyzzy', 'Nothing Happens', 'Type XYZZY', 'secret', 'keys', () => sx.keys.endsWith('xyzzy'));
   on('cu', 'please', 'Ask Nicely', 'Type PLEASE', 'secret', 'keys', () => sx.keys.endsWith('please'));
-  on('cu', 'selfaware', 'Self-Aware', 'Type HEXALEXAGON', 'secret', 'keys', () => sx.keys.endsWith('hexalexagon'));
+  on('cu', 'selfaware', 'Self-Aware', 'Type HEXCESSIVE', 'secret', 'keys', () => /(hexcessive|hexalexagon)$/.test(sx.keys));
   on('cu', 'codeword', 'Password', 'Type the puzzle’s code', 'secret', 'keys', () => P && P.seed.length >= 4 && sx.keys.endsWith(P.seed));
   on('cu', 'bottom', 'Bottom of the Page', 'Scroll to the very bottom of the page', 'secret', 'bottom', () => true);
   on('cu', 'hardcopy', 'Hard Copy', 'Print the page', 'secret', 'print', () => true);
@@ -18411,7 +18420,7 @@ const AE = (() => {
   word('wp', 'solfege', 'The Sound of Music', 'Find a word made of DO, RE, MI, FA, SO, LA and TI', (e) => e.w.length >= 4 && /^(do|re|mi|fa|so|la|ti)+$/.test(e.w) && e.w.match(/../g).join('·').toUpperCase());
   word('wp', 'coastcoast', 'Coast to Coast', 'Find a six-letter word made of US state abbreviations', (e) => e.w.length >= 6 && e.w.length % 2 === 0 && splits(e.w, STATES, 2) && e.w.match(/../g).join('·').toUpperCase());
   word('wp', 'deepthought', 'Deep Thought', 'Find a six-letter word whose letters add up to 42 (A=1 … Z=26)', (e) => e.w.length >= 6 && cents(e.w) === 42);
-  word('wp', 'homegrown', 'Homegrown', 'Find a five-letter word spelled only with the letters of HEXALEXAGON', (e) => e.w.length >= 5 && only(e.w, 'hexalgon'));
+  word('wp', 'homegrown', 'Homegrown', 'Find a five-letter word spelled only with the letters of HEXALEXAGON, this game’s old name', (e) => e.w.length >= 5 && only(e.w, 'hexalgon'));
   word('wp', 'rightway', 'Right This Way', 'Find a five-letter word whose keys never step left on the keyboard', (e) => e.w.length >= 5 && [...e.w].every((c, i) => !i || KX[c][0] >= KX[e.w[i - 1]][0]));
   word('wp', 'nextdoor', 'Next Door Neighbours', 'Find a word where every key is right next to the one before', (e) => e.w.length >= 4 && [...e.w].every((c, i) => !i || keyNext(e.w[i - 1], c)));
   word('wp', 'muchwow', 'Much Wow', 'Spell DOGE', (e) => e.w === 'doge' && 'Such word. Very find.');
@@ -18943,7 +18952,7 @@ const AE = (() => {
   }
   /* Getting progress from the Claude page to the site. Neither can read the other, so it travels in a link: the site's bar leads to the
      Claude page (#take-my-progress), whose bar leads back with the progress in the address (#bring=<code>). */
-  let mTimer = 0, late = false, bringing = null, bringCode = '';
+  let mTimer = 0, late = false, bringing = null, fromOld = false, bringCode = '';
   const mEl = (id) => document.getElementById(id), nAch = (d) => { const n = Object.keys(d.un).filter((k) => BY[k]).length; return `${n} achievement${n === 1 ? '' : 's'}`; };
   // the link has to be ready before it's clicked, or browsers block it as a pop-up; so it's made again whenever progress changes
   function freshMove() { return packA().then((code) => { const to = NEW_SITE + '/#bring=' + code; if (syncState !== 'connecting' || late) mEl('moveA').href = to; mEl('xMoveA').href = to; mEl('xMove').hidden = false; return to; }); }
@@ -18951,11 +18960,11 @@ const AE = (() => {
     const show = (on) => { if (mEl('moveBar').hidden === !on) return; mEl('moveBar').hidden = !on; if (typeof placeToasts === 'function') placeToasts(); };
     if (STORE.site) {
       const offer = !!bringing; mEl('moveYes').hidden = !offer; mEl('moveA').hidden = offer;
-      mEl('moveT').textContent = offer ? `This link brings ${nAch(bringing)} from the Claude page. Bring them in only if they’re yours. They’re added to what’s here, and nothing is lost.` : 'Played before, on the Claude page? Your progress is still there. Bring it here in two taps.';
+      mEl('moveT').textContent = offer ? `This link brings ${nAch(bringing)} from ${fromOld ? 'the game’s old address' : 'the Claude page'}. Bring them in only if they’re yours. They’re added to what’s here, and nothing is lost.` : 'Played before, on the Claude page? Your progress is still there. Bring it here in two taps.';
       mEl('moveA').textContent = 'Get my progress'; show(offer || !(bring || A.x.brought || store.get('hexlex:moveNo')));
     } else if (NEW_SITE) {
       const wait = syncState === 'connecting' && !late, none = TAKE && !wait && !Object.keys(A.wm).length;
-      mEl('moveT').textContent = none ? 'There’s no progress in this browser yet. If you played on another device or browser, open this page there. If you were signed in to Claude, sign in first.' : TAKE ? 'Found your progress. One more tap takes it to hexalexagon.com.' : 'Hexalexagon has a new home, where your progress syncs between devices.';
+      mEl('moveT').textContent = none ? 'There’s no progress in this browser yet. If you played on another device or browser, open this page there. If you were signed in to Claude, sign in first.' : TAKE ? 'Found your progress. One more tap takes it to hexcessive.com.' : 'Hexalexagon is now Hexcessive! Its new home syncs your progress between devices.';
       if (wait && TAKE) mEl('moveT').textContent = 'Finding your progress…';
       mEl('moveA').textContent = 'Take my progress there'; mEl('moveA').target = '_blank'; mEl('moveA').rel = 'noopener'; mEl('moveA').hidden = none; mEl('moveCopy').hidden = none || !TAKE;
       show(TAKE || !store.get('hexlex:moveNo')); if (!wait) freshMove();
@@ -19080,7 +19089,7 @@ const AE = (() => {
   document.getElementById('xMerge').addEventListener('click', async () => {
     const t = document.getElementById('xText'); let data;
     if (typeof saysRoot === 'function' && saysRoot(t.value) && attestRoot('box')) { t.value = ''; document.getElementById('xPaste').hidden = true; xMsg('Attested. Welcome home, root.'); return; }
-    try { data = await unpackA(t.value); if (!readable(data) || !data.un) throw 0; } catch (e) { xMsg('That doesn’t look like a Hexalexagon progress code.', true); return; }
+    try { data = await unpackA(t.value); if (!readable(data) || !data.un) throw 0; } catch (e) { xMsg('That doesn’t look like a Hexcessive progress code.', true); return; }
     const n = combine(data);
     t.value = ''; document.getElementById('xPaste').hidden = true;
     xMsg(cameOver(n));
@@ -19088,17 +19097,19 @@ const AE = (() => {
   });
   // Progress carried here by a link from the Claude page. A player who just went there from here has asked for it; anyone else says yes first, since a link could come from anyone
   async function offerBring() {
-    const code = bringCode = bring; bring = null; let data = null; try { data = await unpackA(code); } catch (e) { /* cut short on the way */ }
-    if (!data || !readable(data) || !data.un) { bringCode = ''; showMove(); openAt('xMsg'); xMsg('The progress in that link didn’t arrive whole. On the Claude page, copy a progress code, then paste it here.', true); return; }
-    const asked = store.get('hexlex:asked'); store.del('hexlex:asked'); bringing = data;
+    const code = bringCode = bring, own = bringOld; bring = null; bringOld = false; let data = null; try { data = await unpackA(code); } catch (e) { /* cut short on the way */ }
+    if (!data || !readable(data) || !data.un) { bringCode = ''; showMove(); openAt('xMsg'); xMsg('The progress in that link didn’t arrive whole. On the page you came from, copy a progress code, then paste it here.', true); return; }
+    const asked = store.get('hexlex:asked'); store.del('hexlex:asked'); bringing = data; fromOld = own;
+    // the old address only ever hands over its own storage, so nobody else can have written this. A signed-in player still says yes: it could be someone else's computer
+    if (own && viaOld && syncState !== 'cloud' && !/(^|; )hxin=1/.test(document.cookie)) return takeIn();
     if (num(asked) && Date.now() - asked < 30 * 60e3) takeIn(); else { showMove(); window.scrollTo(0, 0); }
   }
   function takeIn() {
-    if (!bringing) return; const got = nAch(bringing); X('brought', 1); combine(bringing); bringing = null; bringCode = ''; showMove(); ev({ type: 'ximport' });
-    const out = syncState === 'local'; tellAcct('Your progress is here', `${got} came with you. ` + (out ? 'Tap to sign in, so all your devices remember them.' : 'They’ll be saved to your account.'), out ? () => mEl('acctBtn').click() : undefined);
+    if (!bringing) return; const got = nAch(bringing), old = fromOld; if (old) store.set('hexlex:movedIn', 1); else X('brought', 1); combine(bringing); bringing = null; bringCode = ''; showMove(); if (!old) ev({ type: 'ximport' });
+    const out = syncState === 'local'; tellAcct(old ? 'Hexalexagon is now Hexcessive' : 'Your progress is here', `${got} came with you. ` + (out ? 'Tap to sign in, so all your devices remember them.' : 'They’ll be saved to your account.'), out ? () => mEl('acctBtn').click() : undefined);
   }
   mEl('moveYes').addEventListener('click', takeIn);
-  mEl('moveNo').addEventListener('click', () => { if (bringing) { bringing = null; bringCode = ''; } else store.set('hexlex:moveNo', 1); mEl('moveBar').hidden = true; if (typeof placeToasts === 'function') placeToasts(); });
+  mEl('moveNo').addEventListener('click', () => { if (bringing) { if (fromOld) store.set('hexlex:movedIn', 1); bringing = null; bringCode = ''; } else store.set('hexlex:moveNo', 1); mEl('moveBar').hidden = true; if (typeof placeToasts === 'function') placeToasts(); });
   mEl('moveCopy').addEventListener('click', async () => { mEl('moveCopy').textContent = (await copyText(mEl('moveA').href)) ? 'Copied: paste it in the address bar' : 'Copying is blocked here'; });
   if (NEW_SITE && !STORE.site) setTimeout(() => { late = true; showMove(); }, 6000);   // an account that is slow to answer shouldn't hold the link back
   if (STORE.site) {
@@ -19137,7 +19148,7 @@ const AE = (() => {
     if (bring) setTimeout(offerBring, 800);
   }
   document.getElementById('xSug').addEventListener('click', async () => {
-    const ps = pendingSug(), pr = pendingRep(), t = 'Hexalexagon word notes. ' + (ps.length ? 'Add: ' + ps.join(', ') + '. ' : '') + (pr.length ? 'Shouldn’t count: ' + pr.join(', ') + '.' : '');
+    const ps = pendingSug(), pr = pendingRep(), t = 'Hexcessive word notes. ' + (ps.length ? 'Add: ' + ps.join(', ') + '. ' : '') + (pr.length ? 'Shouldn’t count: ' + pr.join(', ') + '.' : '');
     if (await copyText(t.trim())) { xMsg('Copied. Send it to whoever runs the game.'); A.x.repSent = [...new Set([...(A.x.repSent || []), ...pr])]; persist(); renderXfer(); }
     else xMsg(t);
   });

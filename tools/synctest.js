@@ -34,7 +34,7 @@ class Cloud {
 const CODE = `const SITE = window.HEX_SITE || null;
 let found=new Set(), bonusFound=[], order=[], P=null, hints=0, elapsed=0, solved=false, pz=null, loadedAt=0;
 const CELLS=GC, CLASSIC_CELLS=GC, LAYOUT='classic', layoutOf=()=>'classic', NC=19, NBR=[], EDGES=[], EID=GC.map(()=>GC.map(()=>-1)), SQ3=Math.sqrt(3), $=(id)=>document.getElementById(id), fmt=(s)=>String(s), say=()=>{}, request=()=>{}, newPuzzle=()=>{}, closeStyle=()=>{}, stOpen=false, requestAnimationFrame=()=>{}, setInterval=()=>0, BroadcastChannel=undefined, matchMedia=undefined;
-let syncState='', bring=null; const NEW_SITE='', TAKE=false, SHARE_BASE='';
+let syncState='', bring=null, bringOld=false, viaOld=false; const NEW_SITE='', TAKE=false, SHARE_BASE='';
 ${html.slice(html.indexOf('/* ---------- where progress and word notes are kept'), html.indexOf('/* ---------- end of where progress is kept'))}
 for(let a=0;a<GC.length;a++)for(let b=a+1;b<GC.length;b++){const dq=GC[a][0]-GC[b][0],dr=GC[a][1]-GC[b][1];if(Math.max(Math.abs(dq),Math.abs(dr),Math.abs(dq+dr))===1){EID[a][b]=EID[b][a]=EDGES.length;EDGES.push([a,b]);}}
 ${ae}

@@ -1,4 +1,4 @@
-// Hexalexagon's server: sign-in, one saved copy of progress per player, and word notes. Everything else on the site is a static file.
+// Hexcessive's server: sign-in, one saved copy of progress per player, and word notes. Everything else on the site is a static file.
 // Runs on Cloudflare Workers with a D1 database (DB); site/dev.js runs this same file locally. Set-up steps: site/README.md.
 // Settings: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PEPPER (keys the hashes), and for emailed links RESEND_KEY and MAIL_FROM.
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -94,9 +94,9 @@ async function googleBack(req, env, url) {
 
 /* ----- emailed links ----- */
 async function mail(env, to, link) {
-  const text = `Tap to sign in to Hexalexagon:\n\n${link}\n\nIt works once, for 15 minutes. If you didn't ask for it, you can ignore this email.`;
+  const text = `Tap to sign in to Hexcessive:\n\n${link}\n\nIt works once, for 15 minutes. If you didn't ask for it, you can ignore this email.`;
   if (env.SEND_MAIL) return env.SEND_MAIL(to, text);   // local testing only: a function can't be set on Cloudflare
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject: 'Your Hexalexagon sign-in link', text }) });
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject: 'Your Hexcessive sign-in link', text }) });
   if (!r.ok) throw new Error('mail ' + r.status);
 }
 async function emailStart(req, env, url) {
@@ -109,7 +109,7 @@ async function emailStart(req, env, url) {
   await mail(env, email.trim(), url.origin + '/auth/email?t=' + token); return json(200, { ok: true });
 }
 // opening the link only shows a button, because mail scanners open links too and would use it up
-const emailOpen = (url) => page(200, 'Sign in to Hexalexagon', `<form method="post" action="/auth/email/use"><input type="hidden" name="t" value="${esc(url.searchParams.get('t') || '')}"><button>Sign in on this device</button></form>`);
+const emailOpen = (url) => page(200, 'Sign in to Hexcessive', `<form method="post" action="/auth/email/use"><input type="hidden" name="t" value="${esc(url.searchParams.get('t') || '')}"><button>Sign in on this device</button></form>`);
 async function emailUse(req, env, url) {
   const t = new URLSearchParams(await text(req, 1000)).get('t') || '';
   const row = await env.DB.prepare('DELETE FROM links WHERE hash = ? AND exp > ? RETURNING email_key').bind(await sha(t), Date.now()).first();

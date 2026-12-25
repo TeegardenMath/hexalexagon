@@ -8,6 +8,6 @@
   "d1_databases": [{ "binding": "DB", "database_name": "hexalexagon", "database_id": "94368040-04e2-497d-99e8-220ddc7929ec" }],
   "triggers": { "crons": ["17 4 * * *"] },
   // only at our own address, not also on workers.dev, so players never end up with progress in two places
-  "routes": [{ "pattern": "hexalexagon.com", "custom_domain": true }], "workers_dev": false, "preview_urls": false,
+  "routes": [{ "pattern": "hexcessive.com", "custom_domain": true }], "workers_dev": false, "preview_urls": false,
   "vars": { "GOOGLE_CLIENT_ID": "480646777720-nn1tv5lu14djbg7q9ta1ri2q5ibp6652.apps.googleusercontent.com", "MAIL_FROM": "" }
 }

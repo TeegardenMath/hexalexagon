@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hexalexagon</title><meta name="referrer" content="strict-origin">
+<style>:root{color-scheme:light dark}body{font:17px/1.5 system-ui,sans-serif;max-width:30rem;margin:20vh auto;padding:0 20px}</style>
+<h1>Which game are you after?</h1><p><a href="https://hexalexagons.com/">Hexalexagons</a>, the daily word game by Michelle Fullwood</p><p><a id="a" href="https://hexcessive.com/">Hexcessive</a>, which was at this address for a day</p>
+<script>
+// The game's old address, one letter from Michelle Fullwood's Hexalexagons, so visitors go there. Only browsers that played our game here, or that follow
+// a link to one of our puzzles, go to Hexcessive. Storage doesn't follow a redirect, so what they saved here is handed over in the link. Nothing is deleted.
+(async () => {
+  const NEW = 'https://hexcessive.com', HERS = 'https://hexalexagons.com/', get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const h = location.hash, go = (x) => { document.getElementById('a').href = NEW + x; location.replace(NEW + x); };
+  if (location.pathname !== '/' || /^#(bring|moved)=/.test(h)) return go((location.pathname === '/privacy' ? '/privacy' : '/') + h.replace(/^#moved=.*/, ''));
+  const seed = (s) => (/^[a-z0-9-]{1,24}$/i.test(s || '') ? String(s).toLowerCase() : ''), link = seed(h.slice(1)), A = get('hexlex:ach');
+  if (!A || !A.un || !Object.keys(A.un).length) return link ? go('/#' + link) : location.replace(HERS);
+  let buf, v = 'HXL1.'; const raw = new TextEncoder().encode(JSON.stringify(A));
+  try { buf = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); } catch (e) { buf = raw; v = 'HXL0.'; }
+  let bin = ''; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+  const last = seed(get('hexlex:last'));
+  go('/#moved=' + v + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '~' + last + '~' + (link === last ? '' : link));
+})();
+</script>
+</html>

@@ -244,7 +244,7 @@ defMedium((() => {
     // top left: crop mark, masthead overprinted on all three drums, register target, doodled sparkles
     const TL = block(300, 150, (c, drum) => {
       crop(c, drum, 7, 7, 1, 1);
-      for (const [k, dx, dy] of [['Y', 1, 0.9], ['P', 0.5, -0.3], ['B', 0, 0]]) drum(k, () => { c.font = '12px "Archivo Black", "Arial Black", sans-serif'; c.fillText('HEXALEXAGON', 11 + dx, 72 + dy); }, 0.8);
+      for (const [k, dx, dy] of [['Y', 1, 0.9], ['P', 0.5, -0.3], ['B', 0, 0]]) drum(k, () => { c.font = '12px "Archivo Black", "Arial Black", sans-serif'; c.fillText('HEXCESSIVE', 11 + dx, 72 + dy); }, 0.8);
       drum('B', () => { c.font = '700 6px "Space Mono", monospace'; c.letterSpacing = '1.1px'; c.fillText('ISSUE 06 · 3 DRUMS', 12, 82); });
       target(c, drum, 26, 112);
       spark(c, drum, 206, 17, 8, ['Y', 'P']); spark(c, drum, 222, 31, 4.5, ['P']);
@@ -577,7 +577,7 @@ defMedium((() => {
         let marks = '';
         for (const [col, dx, dy] of [[C.Y, -0.5, 0.5], [C.P, 0.5, -0.4], [C.B, 0, 0]]) marks += cm(-27, -20, 1, 1, col, dx, dy) + cm(27, -20, -1, 1, col, dx, dy) + cm(-27, 20, 1, -1, col, dx, dy) + cm(27, 20, -1, -1, col, dx, dy) + `<g transform="translate(${18 + dx} ${-1 + dy})" stroke="${col}" stroke-width=".5" fill="none" style="${MUL}"><circle r="2.4"/><path d="M-4.5 0h9M0 -4.5v9"/></g>`;
         const bar = [C.P, C.Y, C.B, '#f44b0d', '#5fae4a', '#5a3a95'].map((c, i) => `<rect x="${-21 + i * 3.6}" y="12" width="3.1" height="3" fill="${c}" style="${MUL}"/>`).join('');
-        const head = [[C.Y, 0.5, 0.5], [C.P, 0.25, -0.2], [C.B, 0, 0]].map(([c, dx, dy]) => `<text x="${-21 + dx}" y="${-8 + dy}" font-family="Archivo Black, Arial Black, sans-serif" font-size="5.6" fill="${c}" style="${MUL}">HEXALEXAGON</text>`).join('');
+        const head = [[C.Y, 0.5, 0.5], [C.P, 0.25, -0.2], [C.B, 0, 0]].map(([c, dx, dy]) => `<text x="${-21 + dx}" y="${-8 + dy}" font-family="Archivo Black, Arial Black, sans-serif" font-size="5.6" fill="${c}" style="${MUL}">HEXCESSIVE</text>`).join('');
         const stamp = `<g transform="translate(-9 4) rotate(-7)" opacity=".85"><rect x="-10" y="-4.5" width="20" height="9" rx="1" fill="none" stroke="#e0379a" stroke-width=".7"/><text x="0" y=".3" text-anchor="middle" dominant-baseline="central" font-family="Rubik Mono One, Arial Black, sans-serif" font-size="4" fill="#e0379a">№ 019</text></g>`;
         return svgW(`<rect x="-28" y="-21" width="56" height="42" fill="${C.paper}"/>${fl}${marks}${head}${stamp}${bar}<text x="22" y="17" text-anchor="end" font-family="Reenie Beanie, cursive" font-size="5.5" fill="#5e5a55" opacity=".8">19/200</text>`);
       },

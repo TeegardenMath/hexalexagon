@@ -1,0 +1,7 @@
+{
+  // The old address, hexalexagon.com: one page that forwards to Michelle Fullwood's hexalexagons.com, or sends people who played our game there, with their progress, to hexcessive.com. Deploy: npx wrangler deploy -c moved.jsonc
+  "name": "hexalexagon-moved",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./moved", "not_found_handling": "single-page-application" },
+  "routes": [{ "pattern": "hexalexagon.com", "custom_domain": true }], "workers_dev": false, "preview_urls": false
+}
