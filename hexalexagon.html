@@ -22,6 +22,8 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-botto
 h1{font:700 clamp(30px,4.4vw,44px)/1.05 Fredoka,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
 .code{color:var(--mute);font-size:14px;white-space:nowrap}
 .code b{color:var(--ink);font-weight:600;letter-spacing:.04em}
+/* every time from 0:00 to 99:59 takes the same width, or the ticking clock pushes the header's buttons onto another row and back */
+#clock{display:inline-block;min-width:4.6ch;font-variant-numeric:tabular-nums}
 .hdr-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 button{font:600 15px Inter,system-ui,sans-serif;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer;transition:transform .08s,background .15s}
 button:hover{background:var(--chip)}
@@ -982,7 +984,7 @@ function load(p) {
   pz = Object.assign({ opened: Date.now(), miss: 0, missRun: 0, run: 0, chain: 0, m: [], lastT: 0, earned: [], legacy: resumed }, sv.pz || {});
   pz.tt = []; loadedAt = Date.now(); idleSec = 0; admireSec = 0; snaked = false;
   if (!pz.rules) pz.rules = resumed ? [] : modeRules.filter((id) => modeOpen(RBY[id]));
-  if (ruleOn('fog') && !pz.fog) fogStart();
+  if (ruleOn('fog')) { if (pz.fog) fogClear(); else fogStart(); }
   store.set('hexlex:last', p.seed); noteLong(p);
   if (location.hash.slice(1) !== p.seed) history.replaceState(null, '', '#' + p.seed);
   setShare(p.seed);
@@ -16718,7 +16720,13 @@ const liveRing = (c) => { const [q, r] = CELLS[c]; return Math.max(Math.abs(q), 
 const fogHid = (c) => ruleOn('fog') && !(pz.fog || []).includes(c);
 // a selection as the player can see it: a tile still in the fog reads as ?
 const fogText = (path) => path.map((c) => (fogHid(c) ? '?' : P.letters[c])).join('');
-function fogReveal(cells, near) { if (!ruleOn('fog')) return; const s = new Set(pz.fog || []); for (const c of cells) { s.add(c); if (near) for (const n of NBR[c]) s.add(n); } pz.fog = [...s]; }
+function fogReveal(cells, near) { if (!ruleOn('fog')) return; const s = new Set(pz.fog || []); for (const c of cells) { s.add(c); if (near) for (const n of NBR[c]) s.add(n); } pz.fog = [...s]; if (near) fogClear(); }
+// the fog lifts only when a word is found (or by a hint), never by itself, so there must always be an unfound target wholly in the clear: if there isn't, lift it off the one with the fewest hidden tiles
+function fogClear() {
+  const s = new Set(pz.fog || []); let best = null;
+  for (const t of P.targets) { if (found.has(t.w)) continue; const hid = t.path.filter((c) => !s.has(c)); if (!hid.length) return; if (!best || hid.length < best.length) best = hid; }
+  if (best) pz.fog = [...s, ...best];
+}
 function fogStart() {
   // start with the tiles of one of the shortest words showing
   const t = P.targets.slice().sort((a, b) => a.w.length - b.w.length || (a.w < b.w ? -1 : 1));
@@ -17310,7 +17318,6 @@ setInterval(() => {
   if (P && !solved && !pz.out && !document.hidden && !breakOn() && (found.size || sel.length || bonusFound.length)) {
     elapsed++; $('clock').textContent = clockText(); if (elapsed % 10 === 0) save();
     if (ruleOn('blitz') && elapsed >= blitzSecs()) knockOut('time');
-    if (ruleOn('fog') && elapsed % 45 === 0) { const s = new Set(pz.fog), edge = [...s].flatMap((c) => NBR[c]).filter((c) => !s.has(c) && rem[c] > 0); if (edge.length) { fogReveal([edge[Math.floor(Math.random() * edge.length)]]); drawBoard(); } }
   } else if (P) $('clock').textContent = clockText();
 }, 1000);
 /* ---------- achievements ----------
